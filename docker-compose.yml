@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: omniserv_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-omniserv}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-omniserv_dev_password}
+      POSTGRES_DB: ${DB_NAME:-omniserv}
+      # trust para desarrollo local — sin fricción de auth en Docker Desktop Windows
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./omniserv-api/migrations:/docker-entrypoint-initdb.d/migrations
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-omniserv} -d ${DB_NAME:-omniserv}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - omniserv_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: omniserv_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redis_dev_password} --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD:-redis_dev_password}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - omniserv_net
+
+  migrate:
+    image: migrate/migrate:v4.17.1
+    container_name: omniserv_migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./omniserv-api/migrations:/migrations
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${DB_USER:-omniserv}:${DB_PASSWORD:-omniserv_dev_password}@postgres:5432/${DB_NAME:-omniserv}?sslmode=disable"
+      - "up"
+    networks:
+      - omniserv_net
+    restart: on-failure
+
+volumes:
+  postgres_data:
+
+networks:
+  omniserv_net:
+    driver: bridge

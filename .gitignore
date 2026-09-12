@@ -1,0 +1,29 @@
+# ─── Go ──────────────────────────────────────────────────────────────────────
+omniserv-api/tmp/
+omniserv-api/bin/
+omniserv-api/*.exe
+omniserv-api/keys/private.pem
+omniserv-api/build-errors.log
+
+# ─── Entorno ──────────────────────────────────────────────────────────────────
+.env
+*.env.local
+
+# ─── Docker ───────────────────────────────────────────────────────────────────
+# Mantener docker-compose.yml pero ignorar overrides locales
+docker-compose.override.yml
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── IDEs ────────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# ─── Cobertura de tests ────────────────────────────────────────────────────────
+coverage.out
+coverage.html

@@ -1,0 +1,115 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/joho/godotenv"
+	"go.uber.org/zap"
+
+	"github.com/ariel/omniserv-api/internal/platform/config"
+	"github.com/ariel/omniserv-api/internal/platform/db"
+	"github.com/ariel/omniserv-api/internal/platform/logger"
+	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/server"
+	"github.com/ariel/omniserv-api/internal/modules/auth"
+	"github.com/ariel/omniserv-api/internal/modules/pos"
+	"github.com/ariel/omniserv-api/internal/modules/sync"
+)
+
+func main() {
+	// ─── 1. Cargar .env (solo en desarrollo; en producción usar variables del OS) ──
+	for _, envFile := range []string{".env", "../.env", "../../.env"} {
+		if err := godotenv.Load(envFile); err == nil {
+			break
+		}
+	}
+
+	// ─── 2. Configuración ─────────────────────────────────────────────────────────
+	cfg, err := config.Load()
+	if err != nil {
+		panic("error cargando configuración: " + err.Error())
+	}
+
+	// ─── 3. Logger ────────────────────────────────────────────────────────────────
+	log, err := logger.New(cfg.Log.Level, cfg.Log.Format)
+	if err != nil {
+		panic("error inicializando logger: " + err.Error())
+	}
+	defer log.Sync() //nolint:errcheck
+
+	log.Info("iniciando OmniServ API",
+		zap.String("env", cfg.App.Env),
+		zap.String("version", "1.0.0"),
+	)
+
+	// ─── 4. Base de datos ─────────────────────────────────────────────────────────
+	ctx := context.Background()
+	pool, err := db.New(ctx, &cfg.Database, log)
+	if err != nil {
+		log.Fatal("no se pudo conectar a PostgreSQL", zap.Error(err))
+	}
+	defer pool.Close()
+
+	// ─── 5. Servidor HTTP ─────────────────────────────────────────────────────────
+	srv := server.New(cfg, log)
+	e := srv.Echo()
+
+	// ─── 6. Cargar clave pública JWT para middlewares ─────────────────────────────
+	pubKeyBytes, err := os.ReadFile(cfg.JWT.PublicKeyPath)
+	if err != nil {
+		log.Fatal("no se pudo leer la clave pública JWT", zap.Error(err))
+	}
+
+	// Middlewares reutilizables para las rutas protegidas
+	authMW := middleware.AuthJWT(pubKeyBytes, log)
+	tenantMW := middleware.TenantBind(log)
+
+	// ─── 7. Registrar módulos ─────────────────────────────────────────────────────
+	api := e.Group("/api/v1")
+
+	// Módulo: Auth
+	authSvc, err := auth.NewService(pool, &cfg.JWT, log)
+	if err != nil {
+		log.Fatal("error inicializando módulo auth", zap.Error(err))
+	}
+	authSvc.RegisterRoutes(api)
+
+	// Módulo: POS
+	posSvc := pos.NewService(pool, cfg, log)
+	posSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	// Módulo: Sync
+	syncSvc := sync.NewService(pool, &cfg.Sync, log)
+	syncSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	log.Info("módulos registrados: auth, pos, sync")
+
+	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
+	// El servidor arranca en goroutine para que el signal handler funcione.
+	go func() {
+		if err := srv.Start(); err != nil {
+			// ErrServerClosed es el error normal al hacer Shutdown; no es fatal.
+			log.Info("servidor HTTP detenido", zap.Error(err))
+		}
+	}()
+
+	// Esperar señal de apagado (Ctrl+C, SIGTERM de Docker/k8s)
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	sig := <-quit
+
+	log.Info("señal de apagado recibida", zap.String("signal", sig.String()))
+
+	shutdownCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Error("error en shutdown del servidor", zap.Error(err))
+	}
+
+	log.Info("OmniServ API apagado correctamente")
+}

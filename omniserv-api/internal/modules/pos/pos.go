@@ -1,0 +1,624 @@
+package pos
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/labstack/echo/v4"
+	"go.uber.org/zap"
+
+	"github.com/ariel/omniserv-api/internal/platform/config"
+	"github.com/ariel/omniserv-api/internal/platform/db"
+	"github.com/ariel/omniserv-api/internal/platform/middleware"
+)
+
+// Service implementa la lógica de caja (POS) del sistema.
+type Service struct {
+	db  *db.Pool
+	cfg *config.Config
+	log *zap.Logger
+}
+
+func NewService(pool *db.Pool, cfg *config.Config, log *zap.Logger) *Service {
+	return &Service{db: pool, cfg: cfg, log: log}
+}
+
+// RegisterRoutes registra los endpoints del módulo POS.
+func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc) {
+	pos := g.Group("/pos", authMW, tenantMW)
+
+	// Turno de caja
+	pos.POST("/shifts/open", s.handleOpenShift, middleware.RBAC("owner", "admin", "cajero"))
+	pos.POST("/shifts/:id/close", s.handleCloseShift, middleware.RBAC("owner", "admin", "cajero"))
+	pos.GET("/shifts/current", s.handleCurrentShift, middleware.RBAC("owner", "admin", "cajero"))
+
+	// Ventas
+	pos.POST("/sales", s.handleCreateSale, middleware.RBAC("owner", "admin", "cajero"))
+	pos.POST("/sales/:id/void", s.handleVoidSale, middleware.RBAC("owner", "admin"))
+	pos.GET("/sales", s.handleListSales, middleware.RBAC("owner", "admin", "cajero"))
+	pos.GET("/sales/:id", s.handleGetSale, middleware.RBAC("owner", "admin", "cajero"))
+
+	// Caja
+	pos.POST("/drawer/open", s.handleOpenDrawer, middleware.RBAC("owner", "admin", "cajero"))
+}
+
+// ─── DTOs ─────────────────────────────────────────────────────────────────────
+
+type OpenShiftRequest struct {
+	OpeningAmount float64 `json:"opening_amount" validate:"min=0"`
+	DeviceID      string  `json:"device_id"`
+}
+
+type CloseShiftRequest struct {
+	ClosingAmount float64 `json:"closing_amount" validate:"min=0"`
+	Notes         string  `json:"notes"`
+}
+
+// SaleItemRequest representa un ítem en la petición de venta desde el cliente.
+// El servidor SIEMPRE recalcula el precio; estos valores se usan para comparar.
+type SaleItemRequest struct {
+	ItemID      string  `json:"item_id"      validate:"required"`
+	Quantity    float64 `json:"quantity"     validate:"required,gt=0"`
+	DiscountPct float64 `json:"discount_pct" validate:"min=0,max=100"`
+}
+
+type PaymentRequest struct {
+	Method    string  `json:"method"    validate:"required,oneof=cash card transfer voucher"`
+	Amount    float64 `json:"amount"    validate:"required,gt=0"`
+	Reference string  `json:"reference"`
+}
+
+type CreateSaleRequest struct {
+	// event_id: UUIDv7 generado en el POS para idempotencia (reintento seguro)
+	EventID    string            `json:"event_id"    validate:"required"`
+	CustomerID string            `json:"customer_id"`
+	ShiftID    string            `json:"shift_id"    validate:"required"`
+	Items      []SaleItemRequest `json:"items"       validate:"required,min=1"`
+	Payments   []PaymentRequest  `json:"payments"    validate:"required,min=1"`
+	DeviceID   string            `json:"device_id"`
+	ClientTime *time.Time        `json:"client_time"`
+	Notes      string            `json:"notes"`
+	// El cliente puede enviar sus totales calculados para detección de drift
+	ClientSubtotal float64 `json:"client_subtotal"`
+	ClientTotal    float64 `json:"client_total"`
+}
+
+type VoidSaleRequest struct {
+	Reason       string `json:"reason"        validate:"required,min=10"`
+	AuthorizerID string `json:"authorizer_id"` // supervisor que autoriza
+}
+
+// ─── Handlers ────────────────────────────────────────────────────────────────
+
+func (s *Service) handleOpenShift(c echo.Context) error {
+	var req OpenShiftRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+
+	tenantID := middleware.GetTenantID(c)
+	cashierID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	var shiftID string
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// Verificar que no haya un turno abierto para este cajero
+		var exists bool
+		err := tx.QueryRow(ctx, `
+			SELECT EXISTS(
+			    SELECT 1 FROM cash_shifts
+			    WHERE tenant_id = $1 AND cashier_id = $2 AND status = 'open'
+			)
+		`, tenantID, cashierID).Scan(&exists)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return fmt.Errorf("ya existe un turno abierto para este cajero")
+		}
+
+		var devIDPtr *string
+		if req.DeviceID != "" {
+			devIDPtr = &req.DeviceID
+		}
+
+		return tx.QueryRow(ctx, `
+			INSERT INTO cash_shifts (tenant_id, cashier_id, device_id, opening_amount)
+			VALUES ($1, $2, $3, $4)
+			RETURNING id::text
+		`, tenantID, cashierID, devIDPtr, req.OpeningAmount).Scan(&shiftID)
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusConflict, err.Error())
+	}
+
+	s.auditAsync(tenantID, cashierID, "shift.open", "cash_shift", shiftID,
+		map[string]interface{}{"opening_amount": req.OpeningAmount}, "info")
+
+	return c.JSON(http.StatusCreated, map[string]string{
+		"shift_id": shiftID,
+		"message":  "turno de caja abierto",
+	})
+}
+
+func (s *Service) handleCloseShift(c echo.Context) error {
+	shiftID := c.Param("id")
+	var req CloseShiftRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+
+	tenantID := middleware.GetTenantID(c)
+	cashierID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	var expectedAmount float64
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// Calcular el monto esperado: apertura + suma de ventas en efectivo - devoluciones
+		err := tx.QueryRow(ctx, `
+			SELECT cs.opening_amount + COALESCE(SUM(
+			    CASE WHEN sp.method = 'cash' THEN sp.amount ELSE 0 END
+			), 0)
+			FROM cash_shifts cs
+			LEFT JOIN sales s ON s.shift_id = cs.id AND s.status = 'confirmed'
+			LEFT JOIN sale_payments sp ON sp.sale_id = s.id
+			WHERE cs.id = $1 AND cs.cashier_id = $2 AND cs.status = 'open'
+			GROUP BY cs.id, cs.opening_amount
+		`, shiftID, cashierID).Scan(&expectedAmount)
+		if err != nil {
+			return fmt.Errorf("turno no encontrado o no pertenece a este cajero")
+		}
+
+		difference := req.ClosingAmount - expectedAmount
+		_, err = tx.Exec(ctx, `
+			UPDATE cash_shifts
+			SET status = 'closed',
+			    closed_at = now(),
+			    closing_amount = $1,
+			    expected_amount = $2,
+			    difference = $3,
+			    notes = $4
+			WHERE id = $5
+		`, req.ClosingAmount, expectedAmount, difference, req.Notes, shiftID)
+		return err
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+
+	s.auditAsync(tenantID, cashierID, "shift.close", "cash_shift", shiftID,
+		map[string]interface{}{
+			"closing_amount":  req.ClosingAmount,
+			"expected_amount": expectedAmount,
+		}, "info")
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"shift_id":        shiftID,
+		"expected_amount": expectedAmount,
+		"closing_amount":  req.ClosingAmount,
+		"difference":      req.ClosingAmount - expectedAmount,
+	})
+}
+
+func (s *Service) handleCurrentShift(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	cashierID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	type ShiftResponse struct {
+		ID            string    `json:"id"`
+		OpeningAmount float64   `json:"opening_amount"`
+		OpenedAt      time.Time `json:"opened_at"`
+		Status        string    `json:"status"`
+	}
+
+	var shift ShiftResponse
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			SELECT id::text, opening_amount, opened_at, status
+			FROM cash_shifts
+			WHERE tenant_id = $1 AND cashier_id = $2 AND status = 'open'
+			LIMIT 1
+		`, tenantID, cashierID).Scan(&shift.ID, &shift.OpeningAmount, &shift.OpenedAt, &shift.Status)
+	})
+	if err == pgx.ErrNoRows {
+		return echo.NewHTTPError(http.StatusNotFound, "no hay turno abierto")
+	}
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, shift)
+}
+
+// handleCreateSale es el endpoint más crítico del sistema.
+// El servidor RECALCULA todos los precios y totales. Nunca confía en los del cliente.
+func (s *Service) handleCreateSale(c echo.Context) error {
+	var req CreateSaleRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+
+	tenantID := middleware.GetTenantID(c)
+	cashierID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	var saleID string
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// 1. Verificar que el event_id no existe (idempotencia)
+		var exists bool
+		if err := tx.QueryRow(ctx,
+			"SELECT EXISTS(SELECT 1 FROM sales WHERE tenant_id = $1 AND event_id = $2)",
+			tenantID, req.EventID,
+		).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			// Idempotente: devolver el ID existente
+			return tx.QueryRow(ctx,
+				"SELECT id::text FROM sales WHERE tenant_id = $1 AND event_id = $2",
+				tenantID, req.EventID,
+			).Scan(&saleID)
+		}
+
+		// 2. Verificar turno abierto
+		var shiftExists bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS(
+			    SELECT 1 FROM cash_shifts
+			    WHERE id = $1 AND tenant_id = $2 AND cashier_id = $3 AND status = 'open'
+			)
+		`, req.ShiftID, tenantID, cashierID).Scan(&shiftExists); err != nil {
+			return err
+		}
+		if !shiftExists {
+			return fmt.Errorf("turno de caja inválido o no pertenece al cajero")
+		}
+
+		// 3. Recalcular precios en el servidor (NUNCA del cliente)
+		type lineItem struct {
+			itemID      string
+			itemName    string
+			unitPrice   float64
+			quantity    float64
+			discountPct float64
+			taxRatePct  float64
+			lineTotal   float64
+		}
+
+		items := make([]lineItem, 0, len(req.Items))
+		var subtotal, taxTotal float64
+
+		for _, ri := range req.Items {
+			var li lineItem
+			li.itemID = ri.ItemID
+			li.quantity = ri.Quantity
+
+			// Obtener precio vigente del servidor (catálogo, no del cliente)
+			if err := tx.QueryRow(ctx, `
+				SELECT name, base_price, tax_rate_pct
+				FROM items
+				WHERE id = $1 AND tenant_id = $2 AND is_active = true AND deleted_at IS NULL
+			`, ri.ItemID, tenantID).Scan(&li.itemName, &li.unitPrice, &li.taxRatePct); err != nil {
+				return fmt.Errorf("ítem %s no encontrado o inactivo", ri.ItemID)
+			}
+
+			// Validar límite de descuento por rol/tenant
+			var maxDiscount float64
+			if err := tx.QueryRow(ctx,
+				"SELECT max_discount_pct FROM tenants WHERE id = $1", tenantID,
+			).Scan(&maxDiscount); err != nil {
+				return err
+			}
+			li.discountPct = ri.DiscountPct
+			if li.discountPct > maxDiscount {
+				return fmt.Errorf("descuento %.2f%% supera el máximo permitido %.2f%%",
+					li.discountPct, maxDiscount)
+			}
+
+			// Calcular total de línea
+			discountedPrice := li.unitPrice * (1 - li.discountPct/100)
+			lineBeforeTax := discountedPrice * li.quantity
+			lineTax := lineBeforeTax * (li.taxRatePct / 100)
+			li.lineTotal = lineBeforeTax + lineTax
+
+			subtotal += lineBeforeTax
+			taxTotal += lineTax
+			items = append(items, li)
+		}
+
+		total := subtotal + taxTotal
+
+		// 4. Verificar totales contra lo que mandó el cliente (detección de drift)
+		if req.ClientTotal > 0 {
+			drift := total - req.ClientTotal
+			if drift < -0.05 || drift > 0.05 {
+				s.log.Warn("drift de total detectado en venta",
+					zap.String("tenant_id", tenantID),
+					zap.String("cashier_id", cashierID),
+					zap.Float64("server_total", total),
+					zap.Float64("client_total", req.ClientTotal),
+				)
+				// Audit pero NO rechazar automáticamente (puede ser redondeo)
+				// En casos extremos: poner en quarantine
+			}
+		}
+
+		// 5. Verificar que los pagos cubren el total
+		var paymentTotal float64
+		for _, p := range req.Payments {
+			paymentTotal += p.Amount
+		}
+		if paymentTotal < total-0.01 {
+			return fmt.Errorf("el total de pagos (%.2f) no cubre el total de la venta (%.2f)",
+				paymentTotal, total)
+		}
+
+		// 6. Detectar reloj: calcular drift
+		var clockDrift *int
+		if req.ClientTime != nil {
+			driftSecs := int(time.Since(*req.ClientTime).Abs().Seconds())
+			maxDriftSecs := s.cfg.Sync.MaxClockDriftMins * 60
+			if driftSecs > maxDriftSecs {
+				s.log.Warn("drift de reloj excesivo en venta",
+					zap.Int("drift_seconds", driftSecs),
+					zap.String("device_id", req.DeviceID),
+				)
+			}
+			clockDrift = &driftSecs
+		}
+		_ = clockDrift // usado al registrar sync_event
+
+		// 7. Insertar venta (inmutable)
+		origin := "online"
+		if req.ClientTime != nil && time.Since(*req.ClientTime) > 30*time.Second {
+			origin = "offline"
+		}
+
+		var devIDPtr, custIDPtr *string
+		if req.DeviceID != "" {
+			devIDPtr = &req.DeviceID
+		}
+		if req.CustomerID != "" {
+			custIDPtr = &req.CustomerID
+		}
+
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO sales (
+			    tenant_id, shift_id, device_id, cashier_id, customer_id,
+			    subtotal, tax_amt, total, event_id, origin, client_time, notes
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			RETURNING id::text
+		`, tenantID, req.ShiftID, devIDPtr, cashierID, custIDPtr,
+			subtotal, taxTotal, total, req.EventID, origin, req.ClientTime, req.Notes,
+		).Scan(&saleID); err != nil {
+			return fmt.Errorf("insertar venta: %w", err)
+		}
+
+		// 8. Insertar ítems de la venta (snapshot de precios)
+		for _, li := range items {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO sale_items (sale_id, tenant_id, item_id, item_name, unit_price, quantity, discount_pct, tax_rate_pct, line_total)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			`, saleID, tenantID, li.itemID, li.itemName, li.unitPrice, li.quantity,
+				li.discountPct, li.taxRatePct, li.lineTotal,
+			); err != nil {
+				return fmt.Errorf("insertar ítem de venta: %w", err)
+			}
+		}
+
+		// 9. Insertar pagos
+		for _, p := range req.Payments {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO sale_payments (sale_id, tenant_id, method, amount, reference)
+				VALUES ($1, $2, $3, $4, $5)
+			`, saleID, tenantID, p.Method, p.Amount, p.Reference); err != nil {
+				return fmt.Errorf("insertar pago: %w", err)
+			}
+		}
+
+		// 10. Descontar inventario de forma asíncrona (no bloquea la venta)
+		// En producción: publicar evento a worker de inventario
+		// Por ahora, actualizamos dentro de la misma tx para consistencia
+		for _, li := range items {
+			if _, err := tx.Exec(ctx, `
+				UPDATE inventory
+				SET quantity = quantity - $1
+				WHERE tenant_id = $2 AND item_id = $3 AND quantity >= $1
+			`, li.quantity, tenantID, li.itemID); err != nil {
+				// No fallar la venta por esto; registrar discrepancia
+				s.log.Error("error descontando inventario",
+					zap.String("item_id", li.itemID),
+					zap.Error(err),
+				)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+	}
+
+	s.auditAsync(tenantID, cashierID, "sale.create", "sale", saleID,
+		map[string]interface{}{"event_id": req.EventID}, "info")
+
+	return c.JSON(http.StatusCreated, map[string]string{
+		"sale_id": saleID,
+		"message": "venta registrada",
+	})
+}
+
+func (s *Service) handleVoidSale(c echo.Context) error {
+	saleID := c.Param("id")
+	var req VoidSaleRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// Verificar que la venta existe y no está ya anulada
+		var status string
+		if err := tx.QueryRow(ctx,
+			"SELECT status FROM sales WHERE id = $1 AND tenant_id = $2", saleID, tenantID,
+		).Scan(&status); err != nil {
+			return fmt.Errorf("venta no encontrada")
+		}
+		if status == "voided" {
+			return fmt.Errorf("la venta ya fue anulada")
+		}
+
+		// Insertar evento de anulación (la venta no se modifica)
+		var authIDPtr *string
+		if req.AuthorizerID != "" {
+			authIDPtr = &req.AuthorizerID
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO sale_voids (sale_id, tenant_id, actor_id, authorizer_id, reason)
+			VALUES ($1, $2, $3, $4, $5)
+		`, saleID, tenantID, actorID, authIDPtr, req.Reason); err != nil {
+			return err
+		}
+
+		// Marcar la venta como anulada
+		_, err := tx.Exec(ctx,
+			"UPDATE sales SET status = 'voided' WHERE id = $1", saleID)
+		return err
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+	}
+
+	s.auditAsync(tenantID, actorID, "sale.void", "sale", saleID,
+		map[string]interface{}{"reason": req.Reason, "authorizer_id": req.AuthorizerID}, "warning")
+
+	return c.JSON(http.StatusOK, map[string]string{
+		"sale_id": saleID,
+		"message": "venta anulada",
+	})
+}
+
+func (s *Service) handleListSales(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
+
+	type SaleSummary struct {
+		ID         string    `json:"id"`
+		Total      float64   `json:"total"`
+		Status     string    `json:"status"`
+		Origin     string    `json:"origin"`
+		ServerTime time.Time `json:"server_time"`
+	}
+
+	var sales []SaleSummary
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT id::text, total, status, origin, server_time
+			FROM sales
+			WHERE tenant_id = $1
+			ORDER BY server_time DESC
+			LIMIT 50
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var s SaleSummary
+			if err := rows.Scan(&s.ID, &s.Total, &s.Status, &s.Origin, &s.ServerTime); err != nil {
+				return err
+			}
+			sales = append(sales, s)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, sales)
+}
+
+func (s *Service) handleGetSale(c echo.Context) error {
+	saleID := c.Param("id")
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
+
+	var result map[string]interface{}
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		row := tx.QueryRow(ctx, `
+			SELECT id::text, subtotal, tax_amt, total, status, origin, server_time, notes
+			FROM sales WHERE id = $1 AND tenant_id = $2
+		`, saleID, tenantID)
+		var id, status, origin, notes string
+		var subtotal, taxAmt, total float64
+		var serverTime time.Time
+		if err := row.Scan(&id, &subtotal, &taxAmt, &total, &status, &origin, &serverTime, &notes); err != nil {
+			return err
+		}
+		result = map[string]interface{}{
+			"id":          id,
+			"subtotal":    subtotal,
+			"tax_amt":     taxAmt,
+			"total":       total,
+			"status":      status,
+			"origin":      origin,
+			"server_time": serverTime,
+			"notes":       notes,
+		}
+		return nil
+	})
+	if err == pgx.ErrNoRows {
+		return echo.NewHTTPError(http.StatusNotFound, "venta no encontrada")
+	}
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, result)
+}
+
+func (s *Service) handleOpenDrawer(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	deviceID, _ := c.Get(string(middleware.CtxDeviceID)).(string)
+
+	// El comando real de apertura del cajón lo ejecuta el POS local (Tauri).
+	// Este endpoint solo registra el evento de auditoría en la nube.
+	s.auditAsync(tenantID, actorID, "cash.drawer_open", "device", deviceID,
+		map[string]interface{}{"ip": c.RealIP()}, "info")
+
+	return c.JSON(http.StatusOK, map[string]string{
+		"message": "apertura de cajón registrada",
+	})
+}
+
+func (s *Service) auditAsync(tenantID, actorID, action, resourceType, resourceID string, metadata map[string]interface{}, severity string) {
+	go func() {
+		_ = s.db.WithSuperAdmin(context.Background(), func(tx pgx.Tx) error {
+			var tenIDPtr, actIDPtr, resIDPtr *string
+			if tenantID != "" {
+				tenIDPtr = &tenantID
+			}
+			if actorID != "" {
+				actIDPtr = &actorID
+			}
+			if resourceID != "" {
+				resIDPtr = &resourceID
+			}
+			_, err := tx.Exec(context.Background(), `
+				INSERT INTO audit_logs (tenant_id, actor_id, actor_type, action, resource_type, resource_id, metadata, severity)
+				VALUES ($1, $2, 'user', $3, $4, $5, $6, $7)
+			`, tenIDPtr, actIDPtr, action, resourceType, resIDPtr, metadata, severity)
+			return err
+		})
+	}()
+}
