@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../../state/app_state.dart';
+import '../../theme/omni_theme.dart';
+import '../../utils/format.dart';
+import '../../widgets/widgets.dart';
+import '../login_screen.dart';
+
+class AjustesScreen extends StatelessWidget {
+  const AjustesScreen({super.key, required this.onLogout});
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final user = state.user;
+    final shift = state.shift;
+
+    return Scaffold(
+      backgroundColor: OmniColors.canvas,
+      appBar: AppBar(
+        title: const Text('Ajustes'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+        children: [
+          // Info del negocio
+          const Kicker('Cuenta'),
+          const SizedBox(height: 12),
+          if (user != null) ...[
+            _InfoTile(label: 'Nombre', value: user.name),
+            const Hairline(),
+            _InfoTile(label: 'Correo', value: user.email),
+            const Hairline(),
+            _InfoTile(label: 'Rol', value: user.role.toUpperCase()),
+            const Hairline(),
+            _InfoTile(label: 'Tenant ID', value: user.tenantId.substring(0, 8) + '...'),
+          ],
+
+          const SizedBox(height: 24),
+          const Kicker('Turno de caja'),
+          const SizedBox(height: 12),
+          if (shift == null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: OmniColors.roseBg,
+                border: Border.all(color: OmniColors.roseBorder),
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Text('No hay turno abierto.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: OmniColors.rose)),
+            )
+          else ...[
+            _InfoTile(label: 'Fondo inicial', value: money(shift.openingAmount)),
+            const Hairline(),
+            _InfoTile(label: 'Efectivo esperado', value: money(shift.expectedAmount)),
+            const Hairline(),
+            _InfoTile(label: 'Estado', value: 'ABIERTO'),
+          ],
+
+          const SizedBox(height: 24),
+          const Kicker('Conexión'),
+          const SizedBox(height: 12),
+          _InfoTile(label: 'API Base URL', value: 'http://10.138.246.21:8080'),
+          const Hairline(),
+          _InfoTile(label: 'Versión de app', value: '1.0.0+1'),
+
+          const SizedBox(height: 24),
+          const Kicker('Sesión'),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: OmniColors.rose, side: const BorderSide(color: OmniColors.roseBorder)),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  title: Text('Cerrar sesión', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
+                  content: const Text('¿Seguro que quieres cerrar sesión?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: OmniColors.rose),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Cerrar sesión'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true && context.mounted) {
+                await context.read<AppState>().logout();
+                if (context.mounted) {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (_) => false,
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.logout, size: 16),
+            label: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({required this.label, required this.value});
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: OmniColors.secondary)),
+            Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
+}

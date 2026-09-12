@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
 import 'agenda_screen.dart';
 import 'cobrar_screen.dart';
@@ -15,16 +17,30 @@ class ShellScreen extends StatefulWidget {
 }
 
 class _ShellScreenState extends State<ShellScreen> {
-  int index = 2;
+  int _index = 2; // Hoy es la pantalla principal
 
-  static const titles = ['Cobrar', 'Agenda', 'Operación de hoy', 'Más'];
+  static const _titles = ['Cobrar', 'Agenda', 'Operación de hoy', 'Más'];
+
+  @override
+  void initState() {
+    super.initState();
+    // Cargar datos al entrar al shell
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppState>().loadAll();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+
     final pages = [
       const CobrarScreen(),
       const AgendaScreen(),
-      HoyScreen(onCobrar: () => setState(() => index = 0)),
+      HoyScreen(
+        onCobrar: () => setState(() => _index = 0),
+        onAgenda: () => setState(() => _index = 1),
+      ),
       MasScreen(
         onLogout: () {
           Navigator.of(context).pushReplacement(
@@ -35,17 +51,21 @@ class _ShellScreenState extends State<ShellScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: index == 0 ? OmniColors.paper : OmniColors.canvas,
-      appBar: index == 0
+      backgroundColor: _index == 0 ? OmniColors.paper : OmniColors.canvas,
+      appBar: _index == 0
           ? null
           : AppBar(
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(titles[index]),
+                  Text(_titles[_index]),
                   Text(
-                    'Administrador Demo · sin turno',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: OmniColors.secondary, fontWeight: FontWeight.w500),
+                    _subtitle(state),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: OmniColors.secondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -53,24 +73,59 @@ class _ShellScreenState extends State<ShellScreen> {
                 preferredSize: Size.fromHeight(1),
                 child: Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
               ),
+              actions: [
+                // Indicador de carga
+                if (state.loadState == LoadState.loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: OmniColors.secondary))),
+                  ),
+              ],
             ),
-      body: pages[index],
+      body: IndexedStack(
+        index: _index,
+        children: pages,
+      ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
           NavigationBar(
-            selectedIndex: index,
-            onDestinationSelected: (i) => setState(() => index = i),
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
             destinations: const [
-              NavigationDestination(icon: Icon(Icons.point_of_sale_outlined), selectedIcon: Icon(Icons.point_of_sale), label: 'Cobrar'),
-              NavigationDestination(icon: Icon(Icons.calendar_today_outlined), selectedIcon: Icon(Icons.calendar_today), label: 'Agenda'),
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Hoy'),
-              NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'Más'),
+              NavigationDestination(
+                icon: Icon(Icons.point_of_sale_outlined),
+                selectedIcon: Icon(Icons.point_of_sale),
+                label: 'Cobrar',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.calendar_today_outlined),
+                selectedIcon: Icon(Icons.calendar_today),
+                label: 'Agenda',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Hoy',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.more_horiz),
+                selectedIcon: Icon(Icons.more_horiz),
+                label: 'Más',
+              ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  String _subtitle(AppState state) {
+    final user = state.user;
+    final shift = state.shift;
+    final name = user?.name ?? 'Usuario';
+    final shiftStr = shift != null ? 'turno abierto' : 'sin turno';
+    return '$name · $shiftStr';
   }
 }

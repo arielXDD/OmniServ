@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
 import 'shell_screen.dart';
 
@@ -11,20 +13,38 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final email = TextEditingController(text: 'admin@demo.com');
-  final password = TextEditingController(text: 'OmniServ2026!');
+  final _email = TextEditingController(text: 'admin@demo.com');
+  final _password = TextEditingController(text: 'OmniServ2026!');
+  bool _loading = false;
+  String? _error;
+  bool _showPass = false;
 
   @override
   void dispose() {
-    email.dispose();
-    password.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  void _enter() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const ShellScreen()),
-    );
+  Future<void> _login() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    final err = await state.login(_email.text.trim(), _password.text);
+    if (!mounted) return;
+    if (err != null) {
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const ShellScreen()),
+      );
+    }
   }
 
   @override
@@ -33,10 +53,10 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: OmniColors.canvas,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
-              padding: const EdgeInsets.all(28),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -49,41 +69,97 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Logo
                       Row(
                         children: [
                           Container(
-                            width: 32,
-                            height: 32,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: OmniColors.ink,
                               borderRadius: BorderRadius.circular(2),
                             ),
-                            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 16),
+                            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('OmniServ', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800)),
-                              Text('Tu negocio, en todas partes', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: OmniColors.muted)),
+                              Text(
+                                'OmniServ',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Tu negocio, en todas partes',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  color: OmniColors.muted,
+                                ),
+                              ),
                             ],
                           ),
                         ],
                       ),
-                      const SizedBox(height: 22),
-                      const Text('Correo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: OmniColors.secondary)),
+
+                      const SizedBox(height: 28),
+                      const _Label('Correo electrónico'),
                       const SizedBox(height: 6),
-                      TextField(controller: email, keyboardType: TextInputType.emailAddress),
-                      const SizedBox(height: 12),
-                      const Text('Contraseña', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: OmniColors.secondary)),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        enabled: !_loading,
+                      ),
+                      const SizedBox(height: 14),
+                      const _Label('Contraseña'),
                       const SizedBox(height: 6),
-                      TextField(controller: password, obscureText: true),
-                      const SizedBox(height: 16),
-                      FilledButton(onPressed: _enter, child: const Text('Iniciar sesión')),
-                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _password,
+                        obscureText: !_showPass,
+                        textInputAction: TextInputAction.done,
+                        enabled: !_loading,
+                        onSubmitted: (_) => _login(),
+                        decoration: InputDecoration(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _showPass ? Icons.visibility_off : Icons.visibility,
+                              size: 18,
+                              color: OmniColors.secondary,
+                            ),
+                            onPressed: () => setState(() => _showPass = !_showPass),
+                          ),
+                        ),
+                      ),
+
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        _ErrorBanner(_error!),
+                      ],
+
+                      const SizedBox(height: 18),
+                      FilledButton(
+                        onPressed: _loading ? null : _login,
+                        child: _loading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              )
+                            : const Text('Iniciar sesión'),
+                      ),
+
+                      const SizedBox(height: 10),
                       Text(
-                        'Cascarón visual. El contrato /api/v1 se cablea en el siguiente corte.',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: OmniColors.muted),
+                        'Conecta con http://10.138.246.21:8080',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: OmniColors.muted,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
@@ -95,4 +171,40 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: OmniColors.secondary,
+        ),
+      );
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner(this.msg);
+  final String msg;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: OmniColors.roseBg,
+          border: Border.all(color: OmniColors.roseBorder),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Text(
+          msg,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: OmniColors.rose,
+          ),
+        ),
+      );
 }

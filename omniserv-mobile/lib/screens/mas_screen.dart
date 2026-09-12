@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
+import '../utils/format.dart';
 import '../widgets/widgets.dart';
+import 'login_screen.dart';
+import 'sub/clientes_screen.dart';
+import 'sub/inventario_screen.dart';
+import 'sub/reportes_screen.dart';
+import 'sub/ajustes_screen.dart';
 
 class MasScreen extends StatelessWidget {
   const MasScreen({super.key, required this.onLogout});
@@ -9,39 +17,174 @@ class MasScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final user = state.user;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
       children: [
-        Text('Más', style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800)),
-        Text('Mismos módulos que la web. Aquí llega el contrato de sync.', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.secondary)),
-        const SizedBox(height: 16),
+        // Info del usuario
+        if (user != null) ...[
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: OmniColors.ink,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: Center(
+                  child: Text(
+                    user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(user.name, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text(user.email, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: OmniColors.muted)),
+                    StatusPill(user.role.toUpperCase()),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Hairline(),
+        ],
+
+        const SizedBox(height: 8),
+
+        // Turno actual
+        if (state.shift != null) ...[
+          _InfoRow(
+            icon: Icons.point_of_sale,
+            label: 'Turno abierto',
+            value: 'Fondo ${money(state.shift!.openingAmount)} · Efectivo esperado ${money(state.shift!.expectedAmount)}',
+            color: OmniColors.cash,
+          ),
+          const Hairline(),
+        ],
+
+        // Módulos
+        _NavRow(
+          icon: Icons.people_outline,
+          title: 'Clientes',
+          subtitle: '${state.customers.length} registrados',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ClientesScreen())),
+        ),
         const Hairline(),
-        _row(Icons.people_outline, 'Clientes', 'Fichas y historial'),
+        _NavRow(
+          icon: Icons.inventory_2_outlined,
+          title: 'Inventario',
+          subtitle: '${state.inventory.length} ítems · ${state.lowStock.length} en stock crítico',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventarioScreen())),
+        ),
         const Hairline(),
-        _row(Icons.inventory_2_outlined, 'Inventario', 'Stock y proveedores'),
+        _NavRow(
+          icon: Icons.bar_chart,
+          title: 'Reportes',
+          subtitle: 'Ventas del día y semana',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReportesScreen())),
+        ),
         const Hairline(),
-        _row(Icons.bar_chart, 'Reportes', 'Agregados, no para cobrar'),
+        _NavRow(
+          icon: Icons.settings_outlined,
+          title: 'Ajustes',
+          subtitle: 'Módulos, dispositivos y sesión',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => AjustesScreen(onLogout: onLogout),
+          )),
+        ),
         const Hairline(),
-        _row(Icons.settings_outlined, 'Ajustes', 'Módulos, MFA, dispositivos'),
-        const Hairline(),
-        const SizedBox(height: 20),
+
+        const SizedBox(height: 24),
         OutlinedButton.icon(
-          onPressed: onLogout,
+          onPressed: () async {
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                title: Text('Cerrar sesión', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
+                content: const Text('¿Seguro que quieres cerrar sesión?'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: OmniColors.rose),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Cerrar sesión'),
+                  ),
+                ],
+              ),
+            );
+            if (ok == true && context.mounted) {
+              await context.read<AppState>().logout();
+              if (context.mounted) {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (_) => false,
+                );
+              }
+            }
+          },
           icon: const Icon(Icons.logout, size: 16),
           label: const Text('Cerrar sesión'),
         ),
       ],
     );
   }
+}
 
-  Widget _row(IconData icon, String title, String sub) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: OmniColors.ink),
-      title: Text(title, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14)),
-      subtitle: Text(sub, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: OmniColors.muted)),
-      trailing: const Icon(Icons.chevron_right, color: OmniColors.muted, size: 18),
-      onTap: () {},
-    );
-  }
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: OmniColors.ink),
+        title: Text(title, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14)),
+        subtitle: Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: OmniColors.muted)),
+        trailing: const Icon(Icons.chevron_right, color: OmniColors.muted, size: 18),
+        onTap: onTap,
+      );
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.label, required this.value, this.color = OmniColors.ink});
+  final IconData icon;
+  final String label, value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+                  Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: OmniColors.secondary)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
