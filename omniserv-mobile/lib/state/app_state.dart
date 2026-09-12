@@ -211,7 +211,7 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (e) {
       return e.message;
     } catch (e) {
-      return 'Error de conexión. Verifica la red.';
+      return 'Error de conexión: $e';
     }
   }
 
