@@ -29,7 +29,8 @@ type OmniClaims struct {
 	UserID   string   `json:"uid"`
 	Role     string   `json:"role"`
 	DeviceID string   `json:"did,omitempty"`
-	Modules  []string `json:"mods,omitempty"` // módulos habilitados del tenant
+	Modules     []string `json:"mods,omitempty"`
+	MFAPending  bool     `json:"mfa_pending,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -70,6 +71,9 @@ func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
 				)
 				return echo.NewHTTPError(http.StatusUnauthorized, "token inválido o expirado")
 			}
+			if claims.MFAPending {
+				return echo.NewHTTPError(http.StatusUnauthorized, "falta completar MFA")
+			}
 
 			// Almacenar claims en el contexto de Echo
 			c.Set(string(CtxTenantID), claims.TenantID)
@@ -90,6 +94,10 @@ func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
 func TenantBind(log *zap.Logger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
+			role, _ := c.Get(string(CtxUserRole)).(string)
+			if role == "superadmin" {
+				return next(c)
+			}
 			tenantID := c.Get(string(CtxTenantID))
 			if tenantID == nil || tenantID.(string) == "" {
 				log.Error("tenant_id ausente en contexto después de auth")

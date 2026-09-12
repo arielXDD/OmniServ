@@ -18,6 +18,7 @@
     "vite": "^7.1.7"
   },
   "dependencies": {
+    "lucide": "^1.44.0",
     "lucide-svelte": "^0.544.0"
   }
 }

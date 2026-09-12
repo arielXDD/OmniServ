@@ -21,12 +21,12 @@ Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
 | API de caja, citas, CRM, inventario, sync, audit | 🟡 |
 | Web Svelte + TypeScript (nube) | 🟡 |
 | POS Tauri + SQLite cifrada + offline | ❌ |
-| App Flutter + mismo contrato de sync | ❌ |
+| App Flutter + mismo contrato de sync | 🟡 | Cascarón visual (`omniserv-mobile`); sin API ni offline |
 | Seguridad de caja (recalcular, tickets, tenant) | 🟡 |
-| Seguridad de runtime (TLS, MFA, CI, pinning) | ❌ |
+| Seguridad de runtime (TLS, MFA, CI, pinning) | 🟡 | MFA TOTP + login superadmin; falta TLS/CI |
 
 Lo que ya se puede usar: panel web contra API local, cobro online, turno, agenda, clientes, stock, reportes, pairing de dispositivos.  
-Lo que **no** está: operación sin red en terminal, móvil, MFA, cifrado de SQLite.
+Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 
 ---
 
@@ -39,7 +39,7 @@ Lo que **no** está: operación sin red en terminal, móvil, MFA, cifrado de SQL
 | Flags de módulos por tenant | ✅ | API `RequireModule` + nav y ajustes de tenant |
 | Web SvelteKit | 🟡 | **Svelte 5 + Vite + TypeScript** (mismo Svelte para Tauri). No hay SSR SvelteKit |
 | POS Tauri 2 + Svelte + SQLite | ❌ | Solo POS en navegador |
-| Móvil Flutter | ❌ | — |
+| Móvil Flutter | 🟡 | Shell login + Hoy / Cobrar / Agenda / Más |
 | Redis solo sesión / rate-limit | 🟡 | Redis en Docker; rate-limit en memoria, no Redis |
 | pnpm en frontend | ✅ | `omniserv-web` |
 
@@ -86,7 +86,7 @@ Lo que **no** está: operación sin red en terminal, móvil, MFA, cifrado de SQL
 - [x] Ocultar módulos según `tenants.modules`
 - [x] Configuración de tenant (marca, fiscal, tope de descuento)
 - [x] Alta de usuarios / cambio de rol
-- [ ] MFA en login
+- [x] MFA en login (TOTP)
 - [ ] PWA / modo offline en web
 
 ---
@@ -103,7 +103,7 @@ Lo que **no** está: operación sin red en terminal, móvil, MFA, cifrado de SQL
 | RLS + `SET LOCAL app.tenant_id` (`WithTenant`) | ✅ |
 | FORCE RLS en tablas nuevas (010) | ✅ |
 | Rol DB no superuser (`omniserv_app`) | 🟡 | Definido en migración; compose usa user de desarrollo |
-| Superadmin ≠ tenant admin | 🟡 | Tabla `superadmins`; no hay login de plataforma en la web |
+| Superadmin ≠ tenant admin | ✅ | `/auth/platform/login` + listado de tenants |
 | Queries inventory/reports sin `WithTenant` | ✅ | Corregido |
 
 ### 3.2 Auth
@@ -114,7 +114,7 @@ Lo que **no** está: operación sin red en terminal, móvil, MFA, cifrado de SQL
 | Refresh rotativo + revoke de familia en reuse | ✅ |
 | Refresh cookie HttpOnly + SameSite | ✅ |
 | Access **no** en localStorage | ✅ |
-| MFA obligatorio owner/admin | ❌ |
+| MFA obligatorio owner/admin | 🟡 | TOTP opcional; si está activo, el login lo exige. No se fuerza aún en todas las cuentas |
 | PIN de cajero (unlock local, no nube) | 🟡 | Columna `pin_hash`; no hay flujo |
 | Enrolamiento pairing un solo uso | ✅ | API + UI; falta cliente Tauri que lo use |
 | Tokens en keystore del OS | ❌ | Aplica a POS/móvil |
@@ -188,8 +188,8 @@ Trabajo que **cierra el producto en la nube** (antes de Tauri):
 2. [x] Respetar flags `tenants.modules` en API y nav
 3. [x] Alta de usuarios del tenant y cambio de rol
 4. [x] Config de tenant (tope descuento, fiscal, marca)
-5. [ ] MFA TOTP para owner/admin
-6. [ ] Login superadmin de plataforma
+5. [x] MFA TOTP para owner/admin (activar en Ajustes; login pide código)
+6. [x] Login superadmin de plataforma (`Acceso superadmin` en login)
 
 Trabajo que **el documento marca como el dolor de campo**:
 

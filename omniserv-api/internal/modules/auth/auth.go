@@ -70,18 +70,21 @@ type LoginRequest struct {
 }
 
 type LoginResponse struct {
-	AccessToken  string    `json:"access_token"`
-	TokenType    string    `json:"token_type"`
-	ExpiresIn    int       `json:"expires_in_seconds"`
-	User         UserInfo  `json:"user"`
+	AccessToken  string   `json:"access_token,omitempty"`
+	TokenType    string   `json:"token_type,omitempty"`
+	ExpiresIn    int      `json:"expires_in_seconds,omitempty"`
+	User         UserInfo `json:"user,omitempty"`
+	MFARequired  bool     `json:"mfa_required,omitempty"`
+	MFAToken     string   `json:"mfa_token,omitempty"`
 }
 
 type UserInfo struct {
 	ID       string   `json:"id"`
 	TenantID string   `json:"tenant_id"`
 	Name     string   `json:"full_name"`
-	Role     string   `json:"role"`
-	Modules  []string `json:"modules"`
+	Role        string   `json:"role"`
+	Modules     []string `json:"modules"`
+	MFAEnabled  bool     `json:"mfa_enabled,omitempty"`
 }
 
 type RefreshRequest struct {
@@ -107,6 +110,11 @@ type EnrollDeviceRequest struct {
 // RegisterRoutes registra los endpoints del módulo auth en el grupo de API.
 func (s *Service) RegisterRoutes(g *echo.Group) {
 	g.POST("/auth/login", s.handleLogin)
+	g.POST("/auth/login/mfa", s.handleLoginMFA)
+	g.POST("/auth/platform/login", s.handlePlatformLogin)
+	g.GET("/platform/tenants", s.handlePlatformTenants, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.RBAC("superadmin"))
+	g.POST("/auth/mfa/setup", s.handleMFASetup, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
+	g.POST("/auth/mfa/enable", s.handleMFAEnable, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
 	g.POST("/auth/refresh", s.handleRefresh)
 	g.POST("/auth/logout", s.handleLogout, middleware.AuthJWT(s.publicKeyPEM(), s.log))
 	g.GET("/auth/me", s.handleMe, middleware.AuthJWT(s.publicKeyPEM(), s.log))
@@ -131,9 +139,10 @@ func (s *Service) handleLogin(c echo.Context) error {
 	// Buscar usuario por email (sin tenant_id en el cuerpo, usamos el de la DB)
 	var userID, tenantID, name, role, passwordHash string
 	var modules []string
+	var mfaEnabled bool
 	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, u.password_hash, COALESCE(t.modules, '{}')
+			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, u.password_hash, COALESCE(t.modules, '{}'), u.mfa_enabled
 			FROM users u
 			JOIN tenants t ON t.id = u.tenant_id
 			WHERE u.email = $1
@@ -141,7 +150,7 @@ func (s *Service) handleLogin(c echo.Context) error {
 			  AND u.status = 'active'
 			  AND t.status = 'active'
 			LIMIT 1
-		`, req.Email).Scan(&userID, &tenantID, &name, &role, &passwordHash, &modules)
+		`, req.Email).Scan(&userID, &tenantID, &name, &role, &passwordHash, &modules, &mfaEnabled)
 	})
 	if err != nil {
 		// Timing-safe: hacer el compare igual aunque el usuario no exista
@@ -166,36 +175,41 @@ func (s *Service) handleLogin(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
 	}
 
-	// Emitir tokens
-	accessToken, err := s.issueAccessToken(userID, tenantID, role, req.Audience, req.DeviceID, modules)
-	if err != nil {
-		return fmt.Errorf("emitir access token: %w", err)
+	if mfaEnabled {
+		pending, err := s.issueAccessToken(userID, tenantID, role, req.Audience, req.DeviceID, modules, true)
+		if err != nil {
+			return fmt.Errorf("emitir mfa token: %w", err)
+		}
+		return c.JSON(http.StatusOK, LoginResponse{MFARequired: true, MFAToken: pending})
 	}
 
-	refreshToken, err := s.issueRefreshToken(ctx, userID, tenantID, req.DeviceID, req.Audience)
-	if err != nil {
-		return fmt.Errorf("emitir refresh token: %w", err)
-	}
-
-	// Actualizar last_login_at
-	go func() {
-		_ = s.db.WithTenant(context.Background(), tenantID, func(tx pgx.Tx) error {
-			_, err := tx.Exec(context.Background(),
-				"UPDATE users SET last_login_at = now() WHERE id = $1", userID)
-			return err
-		})
-	}()
-
-	// Audit: auth.login
 	s.auditAsync(context.Background(), tenantID, userID, "user", req.DeviceID,
 		"auth.login", "user", userID, map[string]interface{}{
 			"ip":       c.RealIP(),
 			"audience": req.Audience,
 		}, "info")
+	return s.respondLogin(c, ctx, userID, tenantID, name, role, req.Audience, req.DeviceID, modules)
+}
 
-	// Refresh en cookie HttpOnly; access en body
+func (s *Service) respondLogin(c echo.Context, ctx context.Context, userID, tenantID, name, role, audience, deviceID string, modules []string) error {
+	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules, false)
+	if err != nil {
+		return fmt.Errorf("emitir access token: %w", err)
+	}
+	refreshToken, err := s.issueRefreshToken(ctx, userID, tenantID, deviceID, audience)
+	if err != nil {
+		return fmt.Errorf("emitir refresh token: %w", err)
+	}
+	go func() {
+		if tenantID == "" {
+			return
+		}
+		_ = s.db.WithTenant(context.Background(), tenantID, func(tx pgx.Tx) error {
+			_, err := tx.Exec(context.Background(), "UPDATE users SET last_login_at = now() WHERE id = $1", userID)
+			return err
+		})
+	}()
 	s.setRefreshCookie(c, refreshToken)
-
 	return c.JSON(http.StatusOK, LoginResponse{
 		AccessToken: accessToken,
 		TokenType:   "Bearer",
@@ -208,6 +222,164 @@ func (s *Service) handleLogin(c echo.Context) error {
 			Modules:  modules,
 		},
 	})
+}
+
+func (s *Service) handleLoginMFA(c echo.Context) error {
+	type req struct {
+		MFAToken string `json:"mfa_token"`
+		Code     string `json:"code"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" || payload.Code == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token y code requeridos")
+	}
+	claims := &middleware.OmniClaims{}
+	token, err := jwt.ParseWithClaims(payload.MFAToken, claims, func(t *jwt.Token) (interface{}, error) {
+		return s.publicKey, nil
+	})
+	if err != nil || !token.Valid || !claims.MFAPending {
+		return echo.NewHTTPError(http.StatusUnauthorized, "mfa token inválido")
+	}
+	var secret string
+	err = s.db.WithTenant(c.Request().Context(), claims.TenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			SELECT COALESCE(mfa_secret,'') FROM users WHERE id = $1 AND mfa_enabled = true
+		`, claims.UserID).Scan(&secret)
+	})
+	if err != nil || !verifyTOTP(secret, payload.Code) {
+		s.auditAsync(context.Background(), claims.TenantID, claims.UserID, "user", "", "auth.mfa_failed", "user", claims.UserID, map[string]interface{}{}, "warning")
+		return echo.NewHTTPError(http.StatusUnauthorized, "código MFA inválido")
+	}
+	var name string
+	var modules []string
+	_ = s.db.WithTenant(c.Request().Context(), claims.TenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			SELECT u.full_name, COALESCE(t.modules, '{}')
+			FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1
+		`, claims.UserID).Scan(&name, &modules)
+	})
+	aud := "web"
+	if len(claims.Audience) > 0 {
+		aud = claims.Audience[0]
+	}
+	s.auditAsync(context.Background(), claims.TenantID, claims.UserID, "user", claims.DeviceID, "auth.login", "user", claims.UserID, map[string]interface{}{"mfa": true}, "info")
+	return s.respondLogin(c, c.Request().Context(), claims.UserID, claims.TenantID, name, claims.Role, aud, claims.DeviceID, modules)
+}
+
+func (s *Service) handleMFASetup(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	secret, err := generateTOTPSecret()
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo generar secreto")
+	}
+	var email string
+	_ = s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(c.Request().Context(), `SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
+			return err
+		}
+		_, err := tx.Exec(c.Request().Context(), `UPDATE users SET mfa_secret = $1, mfa_enabled = false WHERE id = $2`, secret, userID)
+		return err
+	})
+	return c.JSON(http.StatusOK, map[string]string{
+		"secret":     secret,
+		"otpauth_url": otpauthURL(email, secret),
+	})
+}
+
+func (s *Service) handleMFAEnable(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	type req struct {
+		Code string `json:"code"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "code requerido")
+	}
+	var secret string
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(c.Request().Context(), `SELECT COALESCE(mfa_secret,'') FROM users WHERE id = $1`, userID).Scan(&secret); err != nil {
+			return err
+		}
+		if !verifyTOTP(secret, payload.Code) {
+			return echo.NewHTTPError(http.StatusUnauthorized, "código inválido")
+		}
+		_, err := tx.Exec(c.Request().Context(), `UPDATE users SET mfa_enabled = true WHERE id = $1`, userID)
+		return err
+	})
+	if err != nil {
+		if he, ok := err.(*echo.HTTPError); ok {
+			return he
+		}
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo activar MFA")
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"mfa_enabled": true})
+}
+
+func (s *Service) handlePlatformLogin(c echo.Context) error {
+	type req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+	var id, name, hash string
+	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			SELECT id::text, full_name, password_hash FROM superadmins WHERE email = $1
+		`, payload.Email).Scan(&id, &name, &hash)
+	})
+	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(payload.Password)) != nil {
+		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
+	}
+	token, err := s.issueAccessToken(id, "", "superadmin", "admin", "", nil, false)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "token")
+	}
+	return c.JSON(http.StatusOK, LoginResponse{
+		AccessToken: token,
+		TokenType:   "Bearer",
+		ExpiresIn:   int(s.cfg.AccessExpiry.Seconds()),
+		User:        UserInfo{ID: id, Name: name, Role: "superadmin", Modules: []string{}},
+	})
+}
+
+func (s *Service) handlePlatformTenants(c echo.Context) error {
+	type row struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Slug    string `json:"slug"`
+		Status  string `json:"status"`
+		Plan    string `json:"plan"`
+		Modules []string `json:"modules"`
+	}
+	var list []row
+	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+		rows, err := tx.Query(c.Request().Context(), `
+			SELECT id::text, name, slug, status, plan, COALESCE(modules, '{}')
+			FROM tenants WHERE deleted_at IS NULL ORDER BY name
+		`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		list = []row{}
+		for rows.Next() {
+			var r row
+			if err := rows.Scan(&r.ID, &r.Name, &r.Slug, &r.Status, &r.Plan, &r.Modules); err != nil {
+				return err
+			}
+			list = append(list, r)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al listar tenants")
+	}
+	return c.JSON(http.StatusOK, list)
 }
 
 // handleRefresh rota el refresh token y emite nuevos access + refresh.
@@ -266,7 +438,7 @@ func (s *Service) handleRefresh(c echo.Context) error {
 		`, userID).Scan(&role, &modules)
 	})
 
-	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules)
+	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules, false)
 	if err != nil {
 		return fmt.Errorf("emitir access token: %w", err)
 	}
@@ -540,14 +712,28 @@ func validRole(r string) bool {
 func (s *Service) handleMe(c echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	userID := middleware.GetUserID(c)
+	if middleware.GetUserRole(c) == "superadmin" {
+		var info UserInfo
+		err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+			return tx.QueryRow(c.Request().Context(), `
+				SELECT id::text, full_name FROM superadmins WHERE id = $1
+			`, userID).Scan(&info.ID, &info.Name)
+		})
+		if err != nil {
+			return echo.NewHTTPError(http.StatusUnauthorized, "sesión inválida")
+		}
+		info.Role = "superadmin"
+		info.Modules = []string{}
+		return c.JSON(http.StatusOK, info)
+	}
 	var info UserInfo
 	info.Modules = []string{}
 	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
 		return tx.QueryRow(c.Request().Context(), `
-			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, COALESCE(t.modules, '{}')
+			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, COALESCE(t.modules, '{}'), u.mfa_enabled
 			FROM users u JOIN tenants t ON t.id = u.tenant_id
 			WHERE u.id = $1 AND u.deleted_at IS NULL
-		`, userID).Scan(&info.ID, &info.TenantID, &info.Name, &info.Role, &info.Modules)
+		`, userID).Scan(&info.ID, &info.TenantID, &info.Name, &info.Role, &info.Modules, &info.MFAEnabled)
 	})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusUnauthorized, "sesión inválida")
@@ -612,20 +798,25 @@ func (s *Service) handleEnrollDevice(c echo.Context) error {
 
 // ─── Lógica interna ───────────────────────────────────────────────────────────
 
-func (s *Service) issueAccessToken(userID, tenantID, role, audience, deviceID string, modules []string) (string, error) {
+func (s *Service) issueAccessToken(userID, tenantID, role, audience, deviceID string, modules []string, mfaPending bool) (string, error) {
 	now := time.Now()
+	exp := s.cfg.AccessExpiry
+	if mfaPending {
+		exp = 5 * time.Minute
+	}
 	claims := middleware.OmniClaims{
-		TenantID: tenantID,
-		UserID:   userID,
-		Role:     role,
-		DeviceID: deviceID,
-		Modules:  modules,
+		TenantID:    tenantID,
+		UserID:      userID,
+		Role:        role,
+		DeviceID:    deviceID,
+		Modules:     modules,
+		MFAPending:  mfaPending,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    s.cfg.Issuer,
 			Subject:   userID,
 			Audience:  []string{audience},
 			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(s.cfg.AccessExpiry)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(exp)),
 		},
 	}
 
