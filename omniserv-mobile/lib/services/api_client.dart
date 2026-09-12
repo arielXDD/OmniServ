@@ -11,10 +11,36 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const _baseUrl = 'http://10.138.246.21:8080/api/v1';
+  static const _defaultBaseUrl = 'http://192.168.100.15:8080/api/v1';
   static const _tokenKey = 'omniserv_token';
+  static const _urlKey = 'omniserv_base_url';
 
+  String _baseUrl = _defaultBaseUrl;
   String? _token;
+
+  String get baseUrl => _baseUrl;
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    _token = prefs.getString(_tokenKey);
+    final savedUrl = prefs.getString(_urlKey);
+    if (savedUrl != null && savedUrl.isNotEmpty) {
+      _baseUrl = savedUrl;
+    }
+  }
+
+  Future<void> setBaseUrl(String url) async {
+    var formatted = url.trim();
+    if (formatted.endsWith('/')) {
+      formatted = formatted.substring(0, formatted.length - 1);
+    }
+    if (!formatted.endsWith('/api/v1')) {
+      formatted = '$formatted/api/v1';
+    }
+    _baseUrl = formatted;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_urlKey, _baseUrl);
+  }
 
   Future<void> loadToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -45,7 +71,7 @@ class ApiClient {
     final res = await http.get(
       Uri.parse('$_baseUrl$path'),
       headers: _headers,
-    );
+    ).timeout(const Duration(seconds: 8));
     return _parse(res);
   }
 
@@ -54,7 +80,7 @@ class ApiClient {
       Uri.parse('$_baseUrl$path'),
       headers: _headers,
       body: jsonEncode(body),
-    );
+    ).timeout(const Duration(seconds: 8));
     return _parse(res);
   }
 
@@ -63,7 +89,7 @@ class ApiClient {
       Uri.parse('$_baseUrl$path'),
       headers: _headers,
       body: jsonEncode(body),
-    );
+    ).timeout(const Duration(seconds: 8));
     return _parse(res);
   }
 
@@ -71,7 +97,7 @@ class ApiClient {
     final res = await http.delete(
       Uri.parse('$_baseUrl$path'),
       headers: _headers,
-    );
+    ).timeout(const Duration(seconds: 8));
     return _parse(res);
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../services/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
 import 'shell_screen.dart';
@@ -153,13 +154,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
 
                       const SizedBox(height: 10),
-                      Text(
-                        'Conecta con http://10.138.246.21:8080',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          color: OmniColors.muted,
+                      InkWell(
+                        onTap: () => _showServerConfigDialog(context),
+                        borderRadius: BorderRadius.circular(2),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.dns_outlined, size: 14, color: OmniColors.muted),
+                              const SizedBox(width: 6),
+                              Text(
+                                api.baseUrl.replaceAll('/api/v1', ''),
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 11,
+                                  color: OmniColors.muted,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
@@ -168,6 +183,45 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _showServerConfigDialog(BuildContext context) {
+    final ctrl = TextEditingController(text: api.baseUrl.replaceAll('/api/v1', ''));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Configurar Servidor API'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Ingresa la dirección IP o dominio del servidor de OmniServ donde corre el API (puerto 8080):',
+              style: TextStyle(fontSize: 13, color: OmniColors.muted),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(
+                labelText: 'URL del servidor',
+                hintText: 'http://192.168.100.15:8080',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () async {
+              await api.setBaseUrl(ctrl.text.trim());
+              if (mounted) setState(() {});
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
       ),
     );
   }

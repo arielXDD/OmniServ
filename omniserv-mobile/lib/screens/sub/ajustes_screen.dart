@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../services/api_client.dart';
 import '../../state/app_state.dart';
 import '../../theme/omni_theme.dart';
 import '../../utils/format.dart';
@@ -66,7 +67,7 @@ class AjustesScreen extends StatelessWidget {
           const SizedBox(height: 24),
           const Kicker('Conexión'),
           const SizedBox(height: 12),
-          _InfoTile(label: 'API Base URL', value: 'http://10.138.246.21:8080'),
+          _InfoTile(label: 'API Base URL', value: api.baseUrl),
           const Hairline(),
           _InfoTile(label: 'Versión de app', value: '1.0.0+1'),
 

@@ -10,7 +10,7 @@ import 'theme/omni_theme.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es_MX', null);
-  await api.loadToken();
+  await api.init();
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppState(),
