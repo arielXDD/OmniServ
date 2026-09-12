@@ -23,7 +23,7 @@ func NewService(pool *db.Pool, log *zap.Logger) *Service {
 }
 
 func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc) {
-	appts := g.Group("/appointments", authMW, tenantMW)
+	appts := g.Group("/appointments", authMW, tenantMW, middleware.RequireModule("agenda"))
 
 	appts.GET("", s.handleListAppointments)
 	appts.POST("", s.handleCreateAppointment, middleware.RBAC("owner", "admin", "solo_agenda", "cajero"))

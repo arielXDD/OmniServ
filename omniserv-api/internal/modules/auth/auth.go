@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/rand"
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -75,10 +77,11 @@ type LoginResponse struct {
 }
 
 type UserInfo struct {
-	ID       string `json:"id"`
-	TenantID string `json:"tenant_id"`
-	Name     string `json:"full_name"`
-	Role     string `json:"role"`
+	ID       string   `json:"id"`
+	TenantID string   `json:"tenant_id"`
+	Name     string   `json:"full_name"`
+	Role     string   `json:"role"`
+	Modules  []string `json:"modules"`
 }
 
 type RefreshRequest struct {
@@ -106,6 +109,12 @@ func (s *Service) RegisterRoutes(g *echo.Group) {
 	g.POST("/auth/login", s.handleLogin)
 	g.POST("/auth/refresh", s.handleRefresh)
 	g.POST("/auth/logout", s.handleLogout, middleware.AuthJWT(s.publicKeyPEM(), s.log))
+	g.GET("/auth/me", s.handleMe, middleware.AuthJWT(s.publicKeyPEM(), s.log))
+	g.GET("/users", s.handleListUsers, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
+	g.POST("/users", s.handleCreateUser, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.PATCH("/users/:id", s.handlePatchUser, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.GET("/auth/devices", s.handleListDevices, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
+	g.POST("/auth/devices/pairing", s.handleCreatePairing, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.POST("/auth/devices/enroll", s.handleEnrollDevice, middleware.AuthJWT(s.publicKeyPEM(), s.log))
 }
 
@@ -121,9 +130,10 @@ func (s *Service) handleLogin(c echo.Context) error {
 
 	// Buscar usuario por email (sin tenant_id en el cuerpo, usamos el de la DB)
 	var userID, tenantID, name, role, passwordHash string
+	var modules []string
 	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT u.id, u.tenant_id, u.full_name, u.role, u.password_hash
+			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, u.password_hash, COALESCE(t.modules, '{}')
 			FROM users u
 			JOIN tenants t ON t.id = u.tenant_id
 			WHERE u.email = $1
@@ -131,7 +141,7 @@ func (s *Service) handleLogin(c echo.Context) error {
 			  AND u.status = 'active'
 			  AND t.status = 'active'
 			LIMIT 1
-		`, req.Email).Scan(&userID, &tenantID, &name, &role, &passwordHash)
+		`, req.Email).Scan(&userID, &tenantID, &name, &role, &passwordHash, &modules)
 	})
 	if err != nil {
 		// Timing-safe: hacer el compare igual aunque el usuario no exista
@@ -157,7 +167,7 @@ func (s *Service) handleLogin(c echo.Context) error {
 	}
 
 	// Emitir tokens
-	accessToken, err := s.issueAccessToken(userID, tenantID, role, req.Audience, req.DeviceID)
+	accessToken, err := s.issueAccessToken(userID, tenantID, role, req.Audience, req.DeviceID, modules)
 	if err != nil {
 		return fmt.Errorf("emitir access token: %w", err)
 	}
@@ -195,6 +205,7 @@ func (s *Service) handleLogin(c echo.Context) error {
 			TenantID: tenantID,
 			Name:     name,
 			Role:     role,
+			Modules:  modules,
 		},
 	})
 }
@@ -246,13 +257,16 @@ func (s *Service) handleRefresh(c echo.Context) error {
 
 	// Obtener rol actualizado del usuario
 	var role string
+	var modules []string
 	_ = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx,
-			"SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL", userID,
-		).Scan(&role)
+		return tx.QueryRow(ctx, `
+			SELECT u.role, COALESCE(t.modules, '{}')
+			FROM users u JOIN tenants t ON t.id = u.tenant_id
+			WHERE u.id = $1 AND u.deleted_at IS NULL
+		`, userID).Scan(&role, &modules)
 	})
 
-	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID)
+	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules)
 	if err != nil {
 		return fmt.Errorf("emitir access token: %w", err)
 	}
@@ -289,7 +303,7 @@ func (s *Service) handleLogout(c echo.Context) error {
 		Value:    "",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   !isLocalRequest(c),
 		Path:     "/api/v1/auth",
 		SameSite: http.SameSiteLaxMode,
 	})
@@ -300,6 +314,245 @@ func (s *Service) handleLogout(c echo.Context) error {
 		"auth.logout", "user", userID, map[string]interface{}{"ip": c.RealIP()}, "info")
 
 	return c.JSON(http.StatusOK, map[string]string{"message": "sesión cerrada"})
+}
+
+func (s *Service) handleListUsers(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	type row struct {
+		ID       string `json:"id"`
+		FullName string `json:"full_name"`
+		Email    string `json:"email"`
+		Role     string `json:"role"`
+		Status   string `json:"status"`
+	}
+	var list []row
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(c.Request().Context(), `
+			SELECT id::text, full_name, email, role, status FROM users
+			WHERE tenant_id = $1 AND deleted_at IS NULL
+			ORDER BY full_name
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		list = []row{}
+		for rows.Next() {
+			var r row
+			if err := rows.Scan(&r.ID, &r.FullName, &r.Email, &r.Role, &r.Status); err != nil {
+				return err
+			}
+			list = append(list, r)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al listar usuarios")
+	}
+	return c.JSON(http.StatusOK, list)
+}
+
+func (s *Service) handleListDevices(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	type row struct {
+		ID        string  `json:"id"`
+		Name      string  `json:"name"`
+		Type      string  `json:"type"`
+		Status    string  `json:"status"`
+		Pairing   *string `json:"pairing_code"`
+		ExpiresAt *time.Time `json:"pairing_expires_at"`
+	}
+	var list []row
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(c.Request().Context(), `
+			SELECT id::text, name, type, status, pairing_code, pairing_expires_at
+			FROM devices WHERE tenant_id = $1 ORDER BY created_at DESC
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		list = []row{}
+		for rows.Next() {
+			var r row
+			if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Status, &r.Pairing, &r.ExpiresAt); err != nil {
+				return err
+			}
+			list = append(list, r)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al listar dispositivos")
+	}
+	return c.JSON(http.StatusOK, list)
+}
+
+func (s *Service) handleCreatePairing(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	type req struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+	if payload.Name == "" {
+		payload.Name = "Terminal POS"
+	}
+	if payload.Type != "pos" && payload.Type != "mobile" {
+		payload.Type = "pos"
+	}
+	code := randomPairingCode()
+	var id string
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			INSERT INTO devices (tenant_id, enrolled_by, name, type, pairing_code, pairing_expires_at, status)
+			VALUES ($1, $2, $3, $4, $5, now() + interval '15 minutes', 'pending')
+			RETURNING id::text
+		`, tenantID, userID, payload.Name, payload.Type, code).Scan(&id)
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo crear pairing")
+	}
+	s.auditAsync(context.Background(), tenantID, userID, "user", id, "auth.device_pairing_created", "device", id, map[string]interface{}{"name": payload.Name}, "info")
+	return c.JSON(http.StatusCreated, map[string]string{"device_id": id, "pairing_code": code})
+}
+
+func randomPairingCode() string {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "FALLBACK1"
+	}
+	out := make([]byte, 8)
+	for i := range out {
+		out[i] = alphabet[int(b[i])%len(alphabet)]
+	}
+	return string(out)
+}
+
+func (s *Service) handleCreateUser(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	type req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+		FullName string `json:"full_name"`
+		Role     string `json:"role"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+	if payload.Email == "" || payload.FullName == "" || len(payload.Password) < 8 {
+		return echo.NewHTTPError(http.StatusBadRequest, "email, nombre y password (≥8) requeridos")
+	}
+	if !validRole(payload.Role) {
+		return echo.NewHTTPError(http.StatusBadRequest, "rol inválido")
+	}
+	if payload.Role == "owner" && middleware.GetUserRole(c) != "owner" {
+		return echo.NewHTTPError(http.StatusForbidden, "solo un owner puede crear otro owner")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(payload.Password), 12)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
+	}
+	var id string
+	err = s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			INSERT INTO users (tenant_id, email, password_hash, full_name, role, status)
+			VALUES ($1, $2, $3, $4, $5, 'active')
+			RETURNING id::text
+		`, tenantID, payload.Email, string(hash), payload.FullName, payload.Role).Scan(&id)
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusConflict, "no se pudo crear (email duplicado?)")
+	}
+	s.auditAsync(context.Background(), tenantID, actorID, "user", "", "user.created", "user", id, map[string]interface{}{"role": payload.Role}, "info")
+	return c.JSON(http.StatusCreated, map[string]string{"id": id})
+}
+
+func (s *Service) handlePatchUser(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	id := c.Param("id")
+	type req struct {
+		Role   *string `json:"role"`
+		Status *string `json:"status"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+	if payload.Role != nil && !validRole(*payload.Role) {
+		return echo.NewHTTPError(http.StatusBadRequest, "rol inválido")
+	}
+	if payload.Status != nil && *payload.Status != "active" && *payload.Status != "suspended" {
+		return echo.NewHTTPError(http.StatusBadRequest, "status inválido")
+	}
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		if payload.Role != nil && *payload.Role != "owner" {
+			var owners int
+			if err := tx.QueryRow(c.Request().Context(), `
+				SELECT COUNT(*) FROM users WHERE tenant_id = $1 AND role = 'owner' AND deleted_at IS NULL AND id <> $2
+			`, tenantID, id).Scan(&owners); err != nil {
+				return err
+			}
+			var current string
+			_ = tx.QueryRow(c.Request().Context(), `SELECT role FROM users WHERE id = $1`, id).Scan(&current)
+			if current == "owner" && owners == 0 {
+				return echo.NewHTTPError(http.StatusConflict, "no se puede quitar el último owner")
+			}
+		}
+		if payload.Role != nil {
+			if _, err := tx.Exec(c.Request().Context(), `UPDATE users SET role = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Role, id, tenantID); err != nil {
+				return err
+			}
+		}
+		if payload.Status != nil {
+			if _, err := tx.Exec(c.Request().Context(), `UPDATE users SET status = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Status, id, tenantID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		if he, ok := err.(*echo.HTTPError); ok {
+			return he
+		}
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo actualizar")
+	}
+	s.auditAsync(context.Background(), tenantID, actorID, "user", "", "user.role_changed", "user", id, map[string]interface{}{}, "warning")
+	return c.JSON(http.StatusOK, map[string]string{"id": id})
+}
+
+func validRole(r string) bool {
+	switch r {
+	case "owner", "admin", "cajero", "tecnico", "solo_agenda":
+		return true
+	}
+	return false
+}
+
+func (s *Service) handleMe(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	var info UserInfo
+	info.Modules = []string{}
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, COALESCE(t.modules, '{}')
+			FROM users u JOIN tenants t ON t.id = u.tenant_id
+			WHERE u.id = $1 AND u.deleted_at IS NULL
+		`, userID).Scan(&info.ID, &info.TenantID, &info.Name, &info.Role, &info.Modules)
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusUnauthorized, "sesión inválida")
+	}
+	return c.JSON(http.StatusOK, info)
 }
 
 // handleEnrollDevice enrola un dispositivo POS o móvil con un código de pairing.
@@ -359,13 +612,14 @@ func (s *Service) handleEnrollDevice(c echo.Context) error {
 
 // ─── Lógica interna ───────────────────────────────────────────────────────────
 
-func (s *Service) issueAccessToken(userID, tenantID, role, audience, deviceID string) (string, error) {
+func (s *Service) issueAccessToken(userID, tenantID, role, audience, deviceID string, modules []string) (string, error) {
 	now := time.Now()
 	claims := middleware.OmniClaims{
 		TenantID: tenantID,
 		UserID:   userID,
 		Role:     role,
 		DeviceID: deviceID,
+		Modules:  modules,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    s.cfg.Issuer,
 			Subject:   userID,
@@ -471,15 +725,21 @@ func (s *Service) detectAndRevokeFamily(ctx context.Context, tokenHash string) {
 }
 
 func (s *Service) setRefreshCookie(c echo.Context, token string) {
+	secure := s.cfg.Issuer != "" && !isLocalRequest(c)
 	c.SetCookie(&http.Cookie{
 		Name:     "refresh_token",
 		Value:    token,
 		MaxAge:   int(s.cfg.RefreshExpiry.Seconds()),
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   secure,
 		Path:     "/api/v1/auth",
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+func isLocalRequest(c echo.Context) bool {
+	h := c.Request().Host
+	return strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")
 }
 
 func (s *Service) readRefreshToken(c echo.Context) string {

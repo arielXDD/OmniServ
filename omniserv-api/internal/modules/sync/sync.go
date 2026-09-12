@@ -29,7 +29,7 @@ func NewService(pool *db.Pool, cfg *config.SyncConfig, log *zap.Logger) *Service
 }
 
 func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc) {
-	sync := g.Group("/sync", authMW, tenantMW)
+	sync := g.Group("/sync", authMW, tenantMW, middleware.RequireModule("pos", "inventory"))
 
 	// Enviar un batch de eventos offline
 	sync.POST("/batch", s.handleSyncBatch, middleware.RBAC("owner", "admin", "cajero"))

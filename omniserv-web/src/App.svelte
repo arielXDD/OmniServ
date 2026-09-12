@@ -1,0 +1,561 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import {
+    Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
+    LogOut, Sparkles, Store,
+  } from 'lucide-svelte';
+  import { api, login, logout, getUser, tryRefresh } from './lib/api';
+  import type {
+    Tab, CatalogItem, CartLine, Shift, Appointment, Customer,
+    InventoryRow, Supplier, Overview, RecentSale, User, Staff, Device, TenantSettings,
+  } from './lib/types';
+  import Inicio from './views/Inicio.svelte';
+  import Pos from './views/Pos.svelte';
+  import Citas from './views/Citas.svelte';
+  import Clientes from './views/Clientes.svelte';
+  import Inventario from './views/Inventario.svelte';
+  import Reportes from './views/Reportes.svelte';
+  import Config from './views/Config.svelte';
+
+  let user = $state<User | null>(null);
+  let tab = $state<Tab>('inicio');
+  let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
+  let loading = $state(true);
+
+  let catalog = $state<CatalogItem[]>([]);
+  let cart = $state<CartLine[]>([]);
+  let shift = $state<Shift | null>(null);
+  let appointments = $state<Appointment[]>([]);
+  let customers = $state<Customer[]>([]);
+  let inventory = $state<InventoryRow[]>([]);
+  let suppliers = $state<Supplier[]>([]);
+  let overview = $state<Overview | null>(null);
+  let salesHistory = $state<RecentSale[]>([]);
+  let staff = $state<Staff[]>([]);
+  let devices = $state<Device[]>([]);
+  let lastPairing = $state<string | null>(null);
+  let tenant = $state<TenantSettings | null>(null);
+
+  let email = $state('admin@demo.com');
+  let password = $state('OmniServ2026!');
+  let shiftModal = $state(false);
+  let closeModal = $state(false);
+  let openingAmount = $state('2000.00');
+  let closingAmount = $state('');
+
+  function notify(msg: string, type: 'success' | 'error' = 'success') {
+    toast = { msg, type };
+    setTimeout(() => { toast = null; }, 3200);
+  }
+
+  async function loadAll() {
+    if (!getUser() && !user) return;
+    const wrap = async <T,>(p: Promise<T>, fallback: T): Promise<T> => {
+      try { return await p; } catch { return fallback; }
+    };
+    try {
+      shift = await api<Shift>('/pos/shifts/current');
+    } catch {
+      shift = null;
+    }
+    const cat = await wrap(api<{ items: CatalogItem[] }>('/sync/catalog'), { items: [] });
+    catalog = cat.items || [];
+    appointments = await wrap(api<Appointment[]>('/appointments'), []);
+    customers = await wrap(api<Customer[]>('/customers'), []);
+    inventory = await wrap(api<InventoryRow[]>('/inventory'), []);
+    suppliers = await wrap(api<Supplier[]>('/inventory/suppliers'), []);
+    overview = await wrap(api<Overview>('/reports/overview'), null);
+    salesHistory = await wrap(api<RecentSale[]>('/reports/sales'), []);
+    staff = await wrap(api<Staff[]>('/users'), []);
+    devices = await wrap(api<Device[]>('/auth/devices'), []);
+    tenant = await wrap(api<TenantSettings>('/tenant'), null);
+    if (tenant && user) user = { ...user, modules: tenant.modules };
+  }
+
+  onMount(async () => {
+    const restored = await tryRefresh();
+    if (restored) {
+      // refresh no devuelve user; el access token basta para cargar datos
+      const u = getUser();
+      if (!u) {
+        // claims no están en memoria; login fresco si no hay user
+        // no hay /me — el usuario debe entrar de nuevo si no hay sesión completa
+      }
+    }
+    user = getUser();
+    if (user) await loadAll();
+    loading = false;
+  });
+
+  async function onLogin(e: Event) {
+    e.preventDefault();
+    try {
+      const data = await login(email, password);
+      user = data.user;
+      tab = data.user.role === 'cajero' ? 'pos' : 'inicio';
+      notify(`Bienvenido, ${data.user.full_name}`);
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Credenciales inválidas', 'error');
+    }
+  }
+
+  async function onLogout() {
+    await logout();
+    user = null;
+    cart = [];
+    shift = null;
+    tab = 'inicio';
+  }
+
+  function askOpenShift() {
+    shiftModal = true;
+  }
+
+  async function openShift() {
+    const amount = Number(openingAmount);
+    if (Number.isNaN(amount) || amount < 0) {
+      notify('Monto inválido', 'error');
+      return;
+    }
+    try {
+      await api('/pos/shifts/open', 'POST', { opening_amount: amount });
+      shiftModal = false;
+      notify('Turno de caja abierto');
+      await loadAll();
+      tab = 'pos';
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo abrir turno', 'error');
+    }
+  }
+
+  function addToCart(item: CatalogItem) {
+    const existing = cart.find((c) => c.item.id === item.id);
+    if (existing) existing.quantity += 1;
+    else cart = [...cart, { item, quantity: 1, discountPct: 0 }];
+  }
+
+  function updateQty(id: string, delta: number) {
+    cart = cart
+      .map((c) => (c.item.id === id ? { ...c, quantity: c.quantity + delta } : c))
+      .filter((c) => c.quantity > 0);
+  }
+
+  function removeFromCart(id: string) {
+    cart = cart.filter((c) => c.item.id !== id);
+  }
+
+  function setDiscount(id: string, pct: number) {
+    const n = Math.min(100, Math.max(0, pct));
+    cart = cart.map((c) => (c.item.id === id ? { ...c, discountPct: n } : c));
+  }
+
+  async function openDrawer() {
+    try {
+      await api('/pos/drawer/open', 'POST');
+      notify('Apertura de cajón registrada');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo abrir cajón', 'error');
+    }
+  }
+
+  async function processSale(method: 'cash' | 'card' | 'transfer', customerId: string) {
+    if (cart.length === 0) return notify('El carrito está vacío', 'error');
+    if (!shift) return notify('Abre un turno de caja primero', 'error');
+    let total = 0;
+    const items = cart.map((c) => {
+      const line = c.item.base_price * (1 - c.discountPct / 100) * (1 + (c.item.tax_rate_pct || 16) / 100) * c.quantity;
+      total += line;
+      return { item_id: c.item.id, quantity: c.quantity, discount_pct: c.discountPct };
+    });
+    try {
+      await api('/pos/sales', 'POST', {
+        event_id: crypto.randomUUID(),
+        shift_id: shift.id,
+        customer_id: customerId || undefined,
+        items,
+        payments: [{ method, amount: Math.round(total * 100) / 100 }],
+      });
+      notify('Venta cobrada');
+      cart = [];
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al cobrar', 'error');
+    }
+  }
+
+  async function closeShift() {
+    if (!shift) return;
+    const amount = Number(closingAmount);
+    if (Number.isNaN(amount) || amount < 0) {
+      notify('Monto de cierre inválido', 'error');
+      return;
+    }
+    try {
+      await api(`/pos/shifts/${shift.id}/close`, 'POST', { closing_amount: amount, notes: '' });
+      closeModal = false;
+      notify('Turno cerrado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo cerrar', 'error');
+    }
+  }
+
+  async function voidSale(id: string) {
+    const reason = window.prompt('Motivo de anulación (mín. 10 caracteres)');
+    if (!reason || reason.trim().length < 10) {
+      notify('Motivo demasiado corto', 'error');
+      return;
+    }
+    try {
+      await api(`/pos/sales/${id}/void`, 'POST', { reason: reason.trim() });
+      notify('Ticket anulado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo anular', 'error');
+    }
+  }
+
+  async function createAppt(payload: { customer_id: string; staff_id: string; serviceId: string; start: string; notes: string }) {
+    const start = new Date(payload.start);
+    const end = new Date(start.getTime() + 45 * 60 * 1000);
+    try {
+      await api('/appointments', 'POST', {
+        customer_id: payload.customer_id || null,
+        staff_id: payload.staff_id,
+        scheduled_start: start.toISOString(),
+        scheduled_end: end.toISOString(),
+        notes: payload.notes,
+        item_ids: [payload.serviceId],
+      });
+      notify('Cita agendada');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo agendar', 'error');
+    }
+  }
+
+  async function updateAppt(id: string, status: string) {
+    try {
+      await api(`/appointments/${id}/status`, 'PATCH', { status });
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  }
+
+  async function createCustomer(payload: { full_name: string; phone: string; email: string; notes: string }) {
+    try {
+      await api('/customers', 'POST', payload);
+      notify('Cliente guardado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al guardar', 'error');
+    }
+  }
+
+  async function updateCustomer(id: string, payload: { full_name: string; phone: string; email: string; notes: string }) {
+    try {
+      await api(`/customers/${id}`, 'PATCH', payload);
+      notify('Ficha actualizada');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al actualizar', 'error');
+    }
+  }
+
+  async function customerHistory(id: string) {
+    return api(id ? `/customers/${id}/history` : '/customers');
+  }
+
+  async function createSupplier(payload: Record<string, string>) {
+    try {
+      await api('/inventory/suppliers', 'POST', payload);
+      notify('Proveedor registrado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  }
+
+  async function createItem(payload: { name: string; type: string; base_price: number; track_inventory: boolean; min_stock: number; initial_qty: number }) {
+    try {
+      await api('/catalog/items', 'POST', payload);
+      notify('Ítem creado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al crear ítem', 'error');
+    }
+  }
+
+  async function adjustStock(itemId: string, delta: number) {
+    try {
+      await api('/inventory/adjust', 'POST', { item_id: itemId, delta, note: 'ajuste manual' });
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo ajustar', 'error');
+    }
+  }
+
+  async function saveTenant(payload: Partial<TenantSettings>) {
+    try {
+      tenant = await api<TenantSettings>('/tenant', 'PATCH', payload);
+      if (user) user = { ...user, modules: tenant.modules };
+      notify('Ajustes guardados. Vuelve a entrar para aplicar módulos en el token.');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo guardar', 'error');
+    }
+  }
+
+  async function createUser(payload: { email: string; password: string; full_name: string; role: string }) {
+    try {
+      await api('/users', 'POST', payload);
+      notify('Usuario creado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo crear', 'error');
+    }
+  }
+
+  async function patchUser(id: string, payload: { role?: string; status?: string }) {
+    try {
+      await api(`/users/${id}`, 'PATCH', payload);
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo actualizar', 'error');
+    }
+  }
+
+  function hasMod(flag: string): boolean {
+    const mods = tenant?.modules ?? user?.modules ?? [];
+    if (!mods.length) return true;
+    const need = flag === 'citas' || flag === 'agenda' ? ['agenda', 'citas']
+      : flag === 'inventario' || flag === 'inventory' ? ['inventory', 'inventario']
+      : flag === 'clientes' || flag === 'crm' ? ['crm', 'clientes']
+      : flag === 'pos' ? ['pos', 'caja']
+      : [flag];
+    return mods.some((m) => need.includes(m.toLowerCase()));
+  }
+
+  async function createPairing(name: string, type: string) {
+    try {
+      const res = await api<{ pairing_code: string }>('/auth/devices/pairing', 'POST', { name, type });
+      lastPairing = res.pairing_code;
+      notify('Código generado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error de pairing', 'error');
+    }
+  }
+
+  const canCharge = $derived(user?.role === 'owner' || user?.role === 'admin' || user?.role === 'cajero');
+  const showMgmt = $derived(user?.role === 'owner' || user?.role === 'admin');
+  const navOps = $derived((() => {
+    const items: { id: Tab; label: string }[] = [];
+    if (canCharge && hasMod('pos')) items.push({ id: 'pos', label: 'Cobrar' });
+    if (hasMod('agenda')) items.push({ id: 'citas', label: 'Agenda' });
+    if (!showMgmt) items.push({ id: 'inicio', label: 'Hoy' });
+    return items;
+  })());
+  const navMgmt = $derived((() => {
+    const items: { id: Tab; label: string }[] = [{ id: 'inicio', label: 'Hoy' }];
+    if (hasMod('crm')) items.push({ id: 'clientes', label: 'Clientes' });
+    if (hasMod('inventory')) items.push({ id: 'inventario', label: 'Inventario' });
+    items.push({ id: 'reportes', label: 'Reportes' });
+    items.push({ id: 'config', label: 'Ajustes' });
+    return items;
+  })());
+</script>
+
+{#if loading}
+  <div class="boot">Cargando OmniServ…</div>
+{:else if !user}
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="logo"><Sparkles size={18} color="#fff" /></div>
+        <div>
+          <h1>OmniServ</h1>
+          <p>Tu negocio, en todas partes</p>
+        </div>
+      </div>
+      <form onsubmit={onLogin}>
+        <label for="login-email">Correo</label>
+        <input id="login-email" type="email" bind:value={email} required />
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" type="password" bind:value={password} required />
+        <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
+      </form>
+    </div>
+  </div>
+{:else}
+  <div class="shell" class:pos-mode={tab === 'pos'}>
+    <aside>
+      <div>
+        <div class="brand-side">
+          <div class="logo"><Sparkles size={16} color="#fff" /></div>
+          <div>
+            <h1>{tenant?.brand_name || tenant?.name || 'OmniServ'}</h1>
+            <p>{shift ? 'Caja abierta' : 'Caja cerrada'}</p>
+          </div>
+        </div>
+        <p class="nav-label">Mostrador</p>
+        <nav>
+          {#each navOps as n}
+            <button class="nav-item" class:active={tab === n.id} onclick={() => (tab = n.id)}>
+              {#if n.id === 'pos'}<ShoppingCart size={17} />
+              {:else if n.id === 'inicio'}<Home size={17} />
+              {:else}<Calendar size={17} />{/if}
+              {n.label}
+            </button>
+          {/each}
+        </nav>
+        {#if showMgmt}
+          <p class="nav-label">Gestión</p>
+          <nav>
+            {#each navMgmt as n}
+              <button class="nav-item" class:active={tab === n.id} onclick={() => (tab = n.id)}>
+                {#if n.id === 'inicio'}<Home size={17} />
+                {:else if n.id === 'clientes'}<Users size={17} />
+                {:else if n.id === 'inventario'}<Package size={17} />
+                {:else if n.id === 'config'}<Settings size={17} />
+                {:else}<BarChart2 size={17} />{/if}
+                {n.label}
+              </button>
+            {/each}
+          </nav>
+        {/if}
+      </div>
+      <div class="side-foot">
+        <div class="store">
+          <div class="store-ico"><Store size={14} /></div>
+          <div>
+            <div class="store-name">{user.full_name.split(' ')[0]}</div>
+            <div class="store-sub">{user.role}</div>
+          </div>
+        </div>
+        <button class="nav-item" onclick={onLogout}><LogOut size={15} /> Cerrar sesión</button>
+      </div>
+    </aside>
+    <main>
+      {#if tab !== 'pos'}
+        <header>
+          <div>
+            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : 'Reportes'}</h2>
+            <p>{user.full_name} · {shift ? 'turno abierto' : 'sin turno'}</p>
+          </div>
+          <div class="hdr-actions">
+            {#if shift}
+              <button class="btn-outline" onclick={() => { closingAmount = String(overview?.shift.expected_amount ?? shift.opening_amount); closeModal = true; }}>Cerrar turno</button>
+            {:else}
+              <button class="btn-solid" onclick={askOpenShift}>Abrir turno</button>
+            {/if}
+          </div>
+        </header>
+      {/if}
+      <div class="body">
+        {#if tab === 'inicio'}
+          <Inicio {overview} {appointments} {shift} onGoto={(t) => (tab = t)} onOpenShift={askOpenShift} />
+        {:else if tab === 'pos'}
+          <Pos {catalog} {cart} {shift} {customers} onAdd={addToCart} onQty={updateQty} onDiscount={setDiscount} onRemove={removeFromCart} onPay={processSale} onOpenShift={askOpenShift} onDrawer={openDrawer} onCloseShift={() => { closingAmount = String(overview?.shift.expected_amount ?? shift?.opening_amount ?? 0); closeModal = true; }} />
+        {:else if tab === 'citas'}
+          <Citas {appointments} {catalog} {customers} {staff} onCreate={createAppt} onStatus={updateAppt} onSync={loadAll} />
+        {:else if tab === 'clientes'}
+          <Clientes {customers} onCreate={createCustomer} onUpdate={updateCustomer} onHistory={customerHistory} />
+        {:else if tab === 'inventario'}
+          <Inventario {inventory} {suppliers} onSupplier={createSupplier} onItem={createItem} onAdjust={adjustStock} onSync={loadAll} />
+        {:else if tab === 'reportes'}
+          <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} />
+        {:else if tab === 'config'}
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
+        {/if}
+      </div>
+    </main>
+  </div>
+{/if}
+
+{#if toast}
+  <div class="toast">
+    {toast.msg}
+  </div>
+{/if}
+
+{#if shiftModal}
+  <div class="modal-bg" role="presentation">
+    <form class="modal" onsubmit={(e) => { e.preventDefault(); openShift(); }}>
+      <h3>Abrir turno de caja</h3>
+      <p>Fondo inicial en efectivo. Queda en el audit log.</p>
+      <label for="open-amt">Fondo</label>
+      <input id="open-amt" inputmode="decimal" bind:value={openingAmount} />
+      <div class="modal-acts">
+        <button type="button" class="btn-outline" onclick={() => (shiftModal = false)}>Cancelar</button>
+        <button type="submit" class="btn-solid">Abrir turno</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+{#if closeModal}
+  <div class="modal-bg" role="presentation">
+    <form class="modal" onsubmit={(e) => { e.preventDefault(); closeShift(); }}>
+      <h3>Cerrar turno</h3>
+      <p>Cuenta el efectivo real. El sistema compara contra el esperado.</p>
+      <label for="close-amt">Efectivo en caja</label>
+      <input id="close-amt" inputmode="decimal" bind:value={closingAmount} />
+      <div class="modal-acts">
+        <button type="button" class="btn-outline" onclick={() => (closeModal = false)}>Cancelar</button>
+        <button type="submit" class="btn-solid">Cerrar turno</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+<style>
+  .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-card { width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--divider-subtle); border-radius: 4px; }
+  .login-card form { display: flex; flex-direction: column; gap: 8px; }
+  .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
+  .brand, .brand-side { display: flex; align-items: center; gap: 10px; }
+  .brand { margin-bottom: 22px; }
+  .brand h1, .brand-side h1 { font-size: 18px; font-weight: 800; }
+  .brand p, .brand-side p { font-size: 11px; color: var(--text-muted); }
+  .logo { width: 32px; height: 32px; background: #0f172a; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+  .shell { display: flex; height: 100vh; overflow: hidden; }
+  aside { width: 230px; border-right: 1px solid var(--divider-subtle); display: flex; flex-direction: column; justify-content: space-between; padding: 20px 14px; }
+  .brand-side { padding: 0 6px 18px; border-bottom: 1px solid var(--divider-line); }
+  nav { margin-top: 14px; display: flex; flex-direction: column; gap: 3px; }
+  .nav-label {
+    margin: 16px 6px 6px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .pos-mode aside { background: #f4f1ea; }
+  .side-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--divider-line); }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.45);
+    display: flex; align-items: center; justify-content: center; z-index: 40;
+  }
+  .modal {
+    width: min(400px, 92vw); background: #fff; padding: 24px;
+    border: 2px solid #0f172a; display: flex; flex-direction: column; gap: 8px;
+  }
+  .modal h3 { font-size: 18px; font-weight: 800; }
+  .modal p { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+  .modal-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .store { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--divider-subtle); border-radius: 2px; }
+  .store-ico { width: 26px; height: 26px; background: #475569; color: #fff; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+  .store-name { font-size: 12px; font-weight: 700; }
+  .store-sub { font-size: 10px; color: var(--text-muted); text-transform: capitalize; }
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  header { height: 64px; border-bottom: 1px solid var(--divider-subtle); display: flex; align-items: center; justify-content: space-between; padding: 0 36px; }
+  header h2 { font-size: 18px; font-weight: 800; }
+  header p { font-size: 12px; color: var(--text-secondary); }
+  .hdr-actions { display: flex; align-items: center; gap: 12px; }
+  .body { flex: 1; overflow: hidden; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff; padding: 11px 16px; font-size: 13px; font-weight: 600; border-radius: 2px; z-index: 20; }
+</style>

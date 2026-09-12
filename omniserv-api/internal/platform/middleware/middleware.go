@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"go.uber.org/zap"
 )
@@ -19,6 +20,7 @@ const (
 	CtxDeviceID  ContextKey = "device_id"
 	CtxAudience  ContextKey = "audience"
 	CtxRequestID ContextKey = "request_id"
+	CtxModules   ContextKey = "modules"
 )
 
 // OmniClaims extiende los claims estándar de JWT con los campos de OmniServ.
@@ -74,6 +76,7 @@ func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
 			c.Set(string(CtxUserID), claims.UserID)
 			c.Set(string(CtxUserRole), claims.Role)
 			c.Set(string(CtxDeviceID), claims.DeviceID)
+			c.Set(string(CtxModules), claims.Modules)
 
 			return next(c)
 		}
@@ -134,8 +137,7 @@ func RequestID() echo.MiddlewareFunc {
 // generateRequestID genera un ID de request simple usando timestamp + random.
 // En producción usar uuid.New().String() del paquete google/uuid.
 func generateRequestID() string {
-	// Importar uuid en implementación real
-	return "req-" + strings.ReplaceAll(strings.ToLower("placeholder-uuid"), " ", "")
+	return uuid.NewString()
 }
 
 // GetTenantID extrae el tenant_id del contexto Echo de forma segura.
@@ -154,4 +156,47 @@ func GetUserID(c echo.Context) string {
 func GetUserRole(c echo.Context) string {
 	v, _ := c.Get(string(CtxUserRole)).(string)
 	return v
+}
+
+func NormalizeModule(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "citas", "agenda":
+		return "agenda"
+	case "inventario", "inventory", "stock":
+		return "inventory"
+	case "crm", "clientes":
+		return "crm"
+	case "pos", "caja":
+		return "pos"
+	default:
+		return strings.ToLower(name)
+	}
+}
+
+func HasModule(mods []string, want string) bool {
+	need := NormalizeModule(want)
+	for _, m := range mods {
+		if NormalizeModule(m) == need {
+			return true
+		}
+	}
+	return false
+}
+
+// RequireModule bloquea el endpoint si el tenant no tiene el flag.
+func RequireModule(names ...string) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			raw, _ := c.Get(string(CtxModules)).([]string)
+			if len(raw) == 0 {
+				return next(c)
+			}
+			for _, n := range names {
+				if HasModule(raw, n) {
+					return next(c)
+				}
+			}
+			return echo.NewHTTPError(http.StatusForbidden, "módulo no habilitado para este tenant")
+		}
+	}
 }

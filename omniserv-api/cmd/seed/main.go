@@ -110,6 +110,12 @@ func main() {
 					($1, $2, 'PRD-001', '75010002', 'Shampoo Hidratante 250ml', 'Shampoo orgánico para cuidado capilar', 'product', 'pza', 180.00, 16.00, 90.00, true, true)
 				ON CONFLICT DO NOTHING;
 			`, tenantID, catID)
+			_, _ = tx.Exec(ctx, `
+				INSERT INTO inventory (tenant_id, item_id, quantity, min_stock)
+				SELECT $1, id, 8, 5 FROM items
+				WHERE tenant_id = $1 AND track_inventory = true
+				ON CONFLICT (tenant_id, item_id) DO NOTHING
+			`, tenantID)
 		}
 
 		return nil

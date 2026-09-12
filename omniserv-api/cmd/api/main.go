@@ -17,9 +17,13 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/server"
 	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
+	"github.com/ariel/omniserv-api/internal/modules/catalog"
+	"github.com/ariel/omniserv-api/internal/modules/crm"
 	"github.com/ariel/omniserv-api/internal/modules/inventory"
 	"github.com/ariel/omniserv-api/internal/modules/pos"
+	"github.com/ariel/omniserv-api/internal/modules/reports"
 	"github.com/ariel/omniserv-api/internal/modules/sync"
+	"github.com/ariel/omniserv-api/internal/modules/tenant"
 )
 
 func main() {
@@ -96,7 +100,20 @@ func main() {
 	invSvc := inventory.NewService(pool, log)
 	invSvc.RegisterRoutes(api, authMW, tenantMW)
 
-	log.Info("módulos registrados: auth, pos, sync, appointments, inventory")
+	// Módulo: Reports / Analytics
+	reportsSvc := reports.NewService(pool, log)
+	reportsSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	crmSvc := crm.NewService(pool, log)
+	crmSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	catalogSvc := catalog.NewService(pool, log)
+	catalogSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	tenantSvc := tenant.NewService(pool, log)
+	tenantSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant")
 
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.

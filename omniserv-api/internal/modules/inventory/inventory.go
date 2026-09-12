@@ -1,16 +1,17 @@
 package inventory
 
 import (
-	"context"
 	"net/http"
+	"time"
 
 	"github.com/ariel/omniserv-api/internal/platform/db"
+	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v4"
 	"go.uber.org/zap"
 )
 
-// Service maneja las rutas de inventario.
 type Service struct {
 	db  *db.Pool
 	log *zap.Logger
@@ -24,58 +25,107 @@ func NewService(pool *db.Pool, log *zap.Logger) *Service {
 }
 
 func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc) {
-	grp := g.Group("/inventory", authMW, tenantMW)
+	grp := g.Group("/inventory", authMW, tenantMW, middleware.RequireModule("inventory"))
 
-	grp.GET("", s.listInventory)
-	grp.POST("/suppliers", s.createSupplier)
-	grp.GET("/suppliers", s.listSuppliers)
-	grp.POST("/purchase-orders", s.createPurchaseOrder)
+	grp.GET("", s.listInventory, middleware.RBAC("owner", "admin", "cajero"))
+	grp.POST("/adjust", s.adjustStock, middleware.RBAC("owner", "admin"))
+	grp.POST("/suppliers", s.createSupplier, middleware.RBAC("owner", "admin"))
+	grp.GET("/suppliers", s.listSuppliers, middleware.RBAC("owner", "admin", "cajero"))
+	grp.POST("/purchase-orders", s.createPurchaseOrder, middleware.RBAC("owner", "admin"))
+}
+
+type invItem struct {
+	ItemID    string    `json:"item_id"`
+	Name      string    `json:"name"`
+	SKU       string    `json:"sku"`
+	Quantity  float64   `json:"quantity"`
+	Reserved  float64   `json:"reserved"`
+	MinStock  float64   `json:"min_stock"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type supplier struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	ContactName string `json:"contact_name"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
+	Status      string `json:"status"`
 }
 
 func (s *Service) listInventory(c echo.Context) error {
-	tenantID, ok := c.Get("tenant_id").(string)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized, "no tenant context")
-	}
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
 
-	query := `
-		SELECT item_id, quantity, reserved, min_stock, updated_at
-		FROM inventory
-		WHERE tenant_id = $1
-	`
-	rows, err := s.db.Query(c.Request().Context(), query, tenantID)
+	var results []invItem
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT i.item_id::text, COALESCE(it.name, ''), COALESCE(it.sku, ''),
+			       i.quantity, i.reserved, i.min_stock, i.updated_at
+			FROM inventory i
+			LEFT JOIN items it ON it.id = i.item_id
+			WHERE i.tenant_id = $1
+			ORDER BY it.name
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		results = []invItem{}
+		for rows.Next() {
+			var row invItem
+			if err := rows.Scan(&row.ItemID, &row.Name, &row.SKU, &row.Quantity, &row.Reserved, &row.MinStock, &row.UpdatedAt); err != nil {
+				return err
+			}
+			results = append(results, row)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		s.log.Error("error al listar inventario", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "error al consultar inventario")
 	}
-	defer rows.Close()
-
-	type invItem struct {
-		ItemID    string  `json:"item_id"`
-		Quantity  float64 `json:"quantity"`
-		Reserved  float64 `json:"reserved"`
-		MinStock  float64 `json:"min_stock"`
-		UpdatedAt string  `json:"updated_at"`
-	}
-
-	var results []invItem
-	for rows.Next() {
-		var i invItem
-		if err := rows.Scan(&i.ItemID, &i.Quantity, &i.Reserved, &i.MinStock, &i.UpdatedAt); err != nil {
-			s.log.Error("error escaneando inventario", zap.Error(err))
-			continue
-		}
-		results = append(results, i)
-	}
-
 	return c.JSON(http.StatusOK, results)
 }
 
-func (s *Service) createSupplier(c echo.Context) error {
-	tenantID, ok := c.Get("tenant_id").(string)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized, "no tenant context")
+func (s *Service) adjustStock(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	type req struct {
+		ItemID string  `json:"item_id"`
+		Delta  float64 `json:"delta"`
+		Note   string  `json:"note"`
 	}
+	var payload req
+	if err := c.Bind(&payload); err != nil || payload.ItemID == "" || payload.Delta == 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "item_id y delta requeridos")
+	}
+	ctx := c.Request().Context()
+	var qtyAfter float64
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `
+			UPDATE inventory SET quantity = quantity + $1
+			WHERE tenant_id = $2 AND item_id = $3
+			RETURNING quantity
+		`, payload.Delta, tenantID, payload.ItemID).Scan(&qtyAfter); err != nil {
+			return err
+		}
+		movType := "adjustment"
+		_, err := tx.Exec(ctx, `
+			INSERT INTO inventory_movements (tenant_id, item_id, type, delta, qty_after, note, actor_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`, tenantID, payload.ItemID, movType, payload.Delta, qtyAfter, payload.Note, actorID)
+		return err
+	})
+	if err != nil {
+		s.log.Error("adjust stock", zap.Error(err))
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, "no se pudo ajustar stock")
+	}
+	return c.JSON(http.StatusOK, map[string]float64{"quantity": qtyAfter})
+}
+
+func (s *Service) createSupplier(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
 
 	type req struct {
 		Name        string `json:"name"`
@@ -89,18 +139,18 @@ func (s *Service) createSupplier(c echo.Context) error {
 	if err := c.Bind(&payload); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid payload")
 	}
-
 	if payload.Name == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "supplier name is required")
 	}
 
-	query := `
-		INSERT INTO suppliers (tenant_id, name, contact_name, email, phone, address)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id
-	`
 	var id string
-	err := s.db.QueryRow(c.Request().Context(), query, tenantID, payload.Name, payload.ContactName, payload.Email, payload.Phone, payload.Address).Scan(&id)
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			INSERT INTO suppliers (tenant_id, name, contact_name, email, phone, address)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			RETURNING id::text
+		`, tenantID, payload.Name, payload.ContactName, payload.Email, payload.Phone, payload.Address).Scan(&id)
+	})
 	if err != nil {
 		s.log.Error("error creando proveedor", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "error al crear proveedor")
@@ -110,61 +160,47 @@ func (s *Service) createSupplier(c echo.Context) error {
 }
 
 func (s *Service) listSuppliers(c echo.Context) error {
-	tenantID, ok := c.Get("tenant_id").(string)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized, "no tenant context")
-	}
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
 
-	query := `
-		SELECT id, name, contact_name, email, phone, status
-		FROM suppliers
-		WHERE tenant_id = $1 AND deleted_at IS NULL
-	`
-	rows, err := s.db.Query(c.Request().Context(), query, tenantID)
+	var results []supplier
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT id::text, name, COALESCE(contact_name,''), COALESCE(email,''), COALESCE(phone,''), status
+			FROM suppliers
+			WHERE tenant_id = $1 AND deleted_at IS NULL
+			ORDER BY name
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		results = []supplier{}
+		for rows.Next() {
+			var supp supplier
+			if err := rows.Scan(&supp.ID, &supp.Name, &supp.ContactName, &supp.Email, &supp.Phone, &supp.Status); err != nil {
+				return err
+			}
+			results = append(results, supp)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		s.log.Error("error listando proveedores", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
 	}
-	defer rows.Close()
-
-	type supplier struct {
-		ID          string `json:"id"`
-		Name        string `json:"name"`
-		ContactName string `json:"contact_name"`
-		Email       string `json:"email"`
-		Phone       string `json:"phone"`
-		Status      string `json:"status"`
-	}
-
-	var results []supplier
-	for rows.Next() {
-		var supp supplier
-		if err := rows.Scan(&supp.ID, &supp.Name, &supp.ContactName, &supp.Email, &supp.Phone, &supp.Status); err != nil {
-			s.log.Error("error escaneando proveedor", zap.Error(err))
-			continue
-		}
-		results = append(results, supp)
-	}
-
-	if results == nil {
-		results = []supplier{}
-	}
-
 	return c.JSON(http.StatusOK, results)
 }
 
 func (s *Service) createPurchaseOrder(c echo.Context) error {
-	tenantID, ok := c.Get("tenant_id").(string)
-	if !ok {
-		return echo.NewHTTPError(http.StatusUnauthorized, "no tenant context")
-	}
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
 
 	type poItem struct {
 		ItemID   string  `json:"item_id"`
 		Quantity float64 `json:"quantity"`
 		UnitCost float64 `json:"unit_cost"`
 	}
-
 	type req struct {
 		SupplierID string   `json:"supplier_id"`
 		Items      []poItem `json:"items"`
@@ -174,7 +210,6 @@ func (s *Service) createPurchaseOrder(c echo.Context) error {
 	if err := c.Bind(&payload); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid payload")
 	}
-
 	if _, err := uuid.Parse(payload.SupplierID); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid supplier_id format")
 	}
@@ -182,56 +217,38 @@ func (s *Service) createPurchaseOrder(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "purchase order must have items")
 	}
 
-	// Calculate total amount
 	var totalAmount float64
 	for _, item := range payload.Items {
 		totalAmount += item.Quantity * item.UnitCost
 	}
 
-	// Start transaction
-	tx, err := s.db.Begin(c.Request().Context())
-	if err != nil {
-		s.log.Error("error iniciando tx", zap.Error(err))
-		return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
-	}
-	defer tx.Rollback(context.Background())
-
-	// Setting tenant context in RLS
-	_, err = tx.Exec(c.Request().Context(), "SET LOCAL app.current_tenant = $1", tenantID)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "error configurando contexto RLS")
-	}
-
-	// Insert PO
 	var poID string
-	err = tx.QueryRow(c.Request().Context(), 
-		"INSERT INTO purchase_orders (tenant_id, supplier_id, total_amount, status) VALUES ($1, $2, $3, 'draft') RETURNING id",
-		tenantID, payload.SupplierID, totalAmount).Scan(&poID)
-	
-	if err != nil {
-		s.log.Error("error insertando purchase_order", zap.Error(err))
-		return echo.NewHTTPError(http.StatusInternalServerError, "error creando PO")
-	}
-
-	// Insert PO items
-	for _, item := range payload.Items {
-		subtotal := item.Quantity * item.UnitCost
-		_, err = tx.Exec(c.Request().Context(),
-			"INSERT INTO purchase_order_items (tenant_id, purchase_order_id, item_id, quantity, unit_cost, subtotal) VALUES ($1, $2, $3, $4, $5, $6)",
-			tenantID, poID, item.ItemID, item.Quantity, item.UnitCost, subtotal)
-		if err != nil {
-			s.log.Error("error insertando po_item", zap.Error(err))
-			return echo.NewHTTPError(http.StatusInternalServerError, "error insertando items de la PO")
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx,
+			`INSERT INTO purchase_orders (tenant_id, supplier_id, total_amount, status)
+			 VALUES ($1, $2, $3, 'draft') RETURNING id::text`,
+			tenantID, payload.SupplierID, totalAmount).Scan(&poID); err != nil {
+			return err
 		}
-	}
-
-	if err := tx.Commit(c.Request().Context()); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "error al confirmar transaccion")
+		for _, item := range payload.Items {
+			subtotal := item.Quantity * item.UnitCost
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO purchase_order_items (tenant_id, purchase_order_id, item_id, quantity, unit_cost, subtotal)
+				 VALUES ($1, $2, $3, $4, $5, $6)`,
+				tenantID, poID, item.ItemID, item.Quantity, item.UnitCost, subtotal); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		s.log.Error("error creando PO", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "error creando orden de compra")
 	}
 
 	return c.JSON(http.StatusCreated, map[string]interface{}{
-		"id": poID,
-		"status": "draft",
+		"id":           poID,
+		"status":       "draft",
 		"total_amount": totalAmount,
 	})
 }

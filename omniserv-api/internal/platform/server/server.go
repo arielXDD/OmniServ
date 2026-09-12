@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v4"
 	echomw "github.com/labstack/echo/v4/middleware"
 	"go.uber.org/zap"
+	"golang.org/x/time/rate"
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -83,6 +84,21 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 		XFrameOptions:         "DENY",
 		HSTSMaxAge:            31536000,
 		ContentSecurityPolicy: "default-src 'self'",
+	}))
+
+	e.Server.ReadHeaderTimeout = 5 * time.Second
+	e.Server.ReadTimeout = 15 * time.Second
+	e.Server.WriteTimeout = 30 * time.Second
+	e.Server.IdleTimeout = 60 * time.Second
+
+	e.Use(echomw.RateLimiterWithConfig(echomw.RateLimiterConfig{
+		Store: echomw.NewRateLimiterMemoryStoreWithConfig(echomw.RateLimiterMemoryStoreConfig{
+			Rate:  rate.Limit(cfg.RateLimit.PerSecond),
+			Burst: cfg.RateLimit.Burst,
+		}),
+		IdentifierExtractor: func(c echo.Context) (string, error) {
+			return c.RealIP(), nil
+		},
 	}))
 
 	// Body limit: evitar payloads gigantes

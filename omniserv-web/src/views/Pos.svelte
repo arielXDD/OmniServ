@@ -1,0 +1,264 @@
+<script lang="ts">
+  import { Plus, Minus, Trash2, Banknote, CreditCard } from 'lucide-svelte';
+  import type { CatalogItem, CartLine, Shift, Customer } from '../lib/types';
+  import { money } from '../lib/format';
+
+  let { catalog, cart, shift, customers, onAdd, onQty, onRemove, onPay, onOpenShift, onCloseShift }: {
+    catalog: CatalogItem[];
+    cart: CartLine[];
+    shift: Shift | null;
+    customers: Customer[];
+    onAdd: (i: CatalogItem) => void;
+    onQty: (id: string, d: number) => void;
+    onDiscount: (id: string, pct: number) => void;
+    onRemove: (id: string) => void;
+    onDrawer: () => void;
+    onPay: (m: 'cash' | 'card' | 'transfer', customerId: string) => void;
+    onOpenShift: () => void;
+    onCloseShift: () => void;
+  } = $props();
+
+  let customerId = $state('');
+
+  let q = $state('');
+  const items = $derived(
+    catalog.filter((i) => i.is_active && (!q || i.name.toLowerCase().includes(q.toLowerCase()))),
+  );
+
+  function lineTotal(c: CartLine): number {
+    return c.item.base_price * (1 - c.discountPct / 100) * (1 + (c.item.tax_rate_pct || 16) / 100) * c.quantity;
+  }
+  const total = $derived(cart.reduce((s, c) => s + lineTotal(c), 0));
+</script>
+
+<div class="pos" class:locked={!shift}>
+  {#if !shift}
+    <div class="lock">
+      <p class="kicker">Caja</p>
+      <h2>Abre el turno para cobrar</h2>
+      <p>Sin turno no hay ticket. El fondo queda auditado.</p>
+      <button class="pay-btn dark" onclick={onOpenShift}>Abrir turno</button>
+    </div>
+  {/if}
+
+  <div class="floor">
+    <div class="toolbar">
+      <input bind:value={q} placeholder="Buscar servicio o producto" aria-label="Buscar catálogo" />
+      {#if shift}
+        <button class="close-shift" type="button" onclick={onDrawer}>Cajón</button>
+        <button class="close-shift" type="button" onclick={onCloseShift}>Cerrar turno</button>
+      {/if}
+    </div>
+    {#if !items.length}
+      <p class="empty-state">Nada en catálogo para mostrar.</p>
+    {:else}
+      <div class="grid">
+        {#each items as item}
+          <button class="tile" onclick={() => onAdd(item)} disabled={!shift}>
+            <span class="kind">{item.type === 'service' ? 'SERVICIO' : 'PRODUCTO'}</span>
+            <span class="name">{item.name}</span>
+            <span class="price">{money(item.base_price)}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  <aside class="ticket">
+    <div class="ticket-head">
+      <span>TICKET</span>
+      <span>{cart.length} línea{cart.length === 1 ? '' : 's'}</span>
+    </div>
+    <div class="lines">
+      {#if !cart.length}
+        <p class="hint">Toca un ítem para agregarlo.</p>
+      {:else}
+        {#each cart as c}
+          <div class="line">
+            <div class="nm">
+              <strong>{c.item.name}</strong>
+              <span>{money(c.item.base_price)} c/u
+                {#if c.discountPct > 0} · -{c.discountPct}%{/if}
+              </span>
+              <label class="disc">
+                Desc.%
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={c.discountPct}
+                  oninput={(e) => onDiscount(c.item.id, Number((e.currentTarget as HTMLInputElement).value) || 0)}
+                />
+              </label>
+            </div>
+            <div class="qty">
+              <button type="button" onclick={() => onQty(c.item.id, -1)} aria-label="Quitar uno"><Minus size={18} /></button>
+              <span>{c.quantity}</span>
+              <button type="button" onclick={() => onQty(c.item.id, 1)} aria-label="Agregar uno"><Plus size={18} /></button>
+            </div>
+            <span class="lt">{money(lineTotal(c))}</span>
+            <button class="rm" type="button" onclick={() => onRemove(c.item.id)} aria-label="Quitar"><Trash2 size={18} /></button>
+          </div>
+        {/each}
+      {/if}
+    </div>
+    <div class="pay">
+      <div class="tot">
+        <span>A cobrar</span>
+        <strong>{money(total)}</strong>
+      </div>
+      <label class="cust" for="pos-cust">Cliente</label>
+      <select id="pos-cust" bind:value={customerId}>
+        <option value="">Mostrador</option>
+        {#each customers as c}
+          <option value={c.id}>{c.full_name}</option>
+        {/each}
+      </select>
+      <p class="fine">El servidor recalcula precio e IVA. Este total es una vista previa.</p>
+      <button class="pay-btn cash" disabled={!shift || !cart.length} onclick={() => onPay('cash', customerId)}>
+        <Banknote size={22} /> Efectivo
+      </button>
+      <button class="pay-btn dark" disabled={!shift || !cart.length} onclick={() => onPay('card', customerId)}>
+        <CreditCard size={22} /> Tarjeta
+      </button>
+      <button class="pay-btn xfer" disabled={!shift || !cart.length} onclick={() => onPay('transfer', customerId)}>
+        Transferencia
+      </button>
+    </div>
+  </aside>
+</div>
+
+<style>
+  .pos { display: flex; height: 100%; position: relative; background: #f4f1ea; }
+  .floor { flex: 1; padding: 16px 18px; overflow-y: auto; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; }
+  .toolbar input {
+    flex: 1;
+    font-size: 16px;
+    padding: 14px 16px;
+    border: 2px solid #0f172a;
+    box-shadow: none;
+    background: #fff;
+  }
+  .close-shift {
+    border: 2px solid #0f172a;
+    padding: 0 14px;
+    font-weight: 800;
+    background: #fff;
+    font-size: 13px;
+  }
+  .cust { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-family: var(--font-sans); }
+  .pay select { font-size: 15px; padding: 10px; border: 2px solid #0f172a; box-shadow: none; }
+  .pay-btn.xfer { background: #5b21b6; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+  }
+  .tile {
+    min-height: 118px;
+    padding: 14px;
+    background: #fff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 8px;
+  }
+  .tile:hover:not(:disabled) { background: #0f172a; color: #fff; }
+  .tile:disabled { opacity: 0.45; }
+  .kind { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: inherit; opacity: 0.55; }
+  .name { font-size: 16px; font-weight: 800; line-height: 1.2; flex: 1; }
+  .price { font-family: var(--font-mono); font-size: 18px; font-weight: 800; }
+  .ticket {
+    width: min(420px, 42vw);
+    background: #fffdf7;
+    border-left: 2px solid #0f172a;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-mono);
+  }
+  .ticket-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    border-bottom: 2px dashed #0f172a;
+  }
+  .lines { flex: 1; overflow-y: auto; padding: 8px 12px; }
+  .hint { padding: 24px 8px; color: #64748b; font-size: 14px; font-family: var(--font-sans); }
+  .line {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px dashed #64748b;
+  }
+  .nm { display: flex; flex-direction: column; font-family: var(--font-sans); }
+  .nm strong { font-size: 15px; }
+  .nm span { font-size: 12px; color: #64748b; }
+  .disc { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-top: 4px; color: #475569; }
+  .disc input { width: 56px; padding: 4px 6px; border: 1px solid #64748b; font-size: 13px; box-shadow: none; }
+  .qty { display: flex; align-items: center; gap: 4px; }
+  .qty button {
+    width: 40px;
+    height: 40px;
+    border: 2px solid #0f172a;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qty span { width: 28px; text-align: center; font-size: 18px; font-weight: 800; }
+  .lt { font-size: 15px; font-weight: 800; }
+  .rm { color: #be123c; padding: 8px; }
+  .pay {
+    padding: 16px;
+    border-top: 2px solid #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tot { display: flex; justify-content: space-between; align-items: baseline; }
+  .tot span { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .tot strong { font-size: 34px; font-weight: 800; letter-spacing: -1px; }
+  .fine { font-family: var(--font-sans); font-size: 11px; color: #64748b; }
+  .pay-btn {
+    width: 100%;
+    height: 56px;
+    font-size: 18px;
+    font-weight: 800;
+    font-family: var(--font-sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 2px;
+    color: #fff;
+  }
+  .pay-btn.cash { background: #047857; }
+  .pay-btn.dark { background: #0f172a; }
+  .pay-btn:disabled { opacity: 0.35; }
+  .lock {
+    position: absolute;
+    inset: 0;
+    background: rgba(244, 241, 234, 0.92);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 48px;
+    max-width: 520px;
+  }
+  .lock .kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; }
+  .lock h2 { font-size: 32px; font-weight: 800; margin: 8px 0 10px; }
+  .lock p { color: #475569; margin-bottom: 18px; font-size: 16px; }
+  .lock .pay-btn { width: auto; padding: 0 28px; }
+</style>

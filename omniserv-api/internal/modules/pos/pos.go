@@ -28,7 +28,7 @@ func NewService(pool *db.Pool, cfg *config.Config, log *zap.Logger) *Service {
 
 // RegisterRoutes registra los endpoints del módulo POS.
 func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc) {
-	pos := g.Group("/pos", authMW, tenantMW)
+	pos := g.Group("/pos", authMW, tenantMW, middleware.RequireModule("pos"))
 
 	// Turno de caja
 	pos.POST("/shifts/open", s.handleOpenShift, middleware.RBAC("owner", "admin", "cajero"))
