@@ -15,6 +15,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/logger"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/ariel/omniserv-api/internal/platform/server"
+	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
 	"github.com/ariel/omniserv-api/internal/modules/pos"
 	"github.com/ariel/omniserv-api/internal/modules/sync"
@@ -86,7 +87,11 @@ func main() {
 	syncSvc := sync.NewService(pool, &cfg.Sync, log)
 	syncSvc.RegisterRoutes(api, authMW, tenantMW)
 
-	log.Info("módulos registrados: auth, pos, sync")
+	// Módulo: Appointments
+	apptSvc := appointments.NewService(pool, log)
+	apptSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	log.Info("módulos registrados: auth, pos, sync, appointments")
 
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.
