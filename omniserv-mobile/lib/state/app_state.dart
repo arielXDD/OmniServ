@@ -202,8 +202,15 @@ class AppState extends ChangeNotifier {
   // ─── Auth Actions ─────────────────────────────────────────────────────
   Future<String?> login(String email, String password) async {
     try {
-      final data = await api.post('/auth/login', {'email': email, 'password': password});
-      await api.saveToken(data['token']);
+      final data = await api.post('/auth/login', {
+        'email': email,
+        'password': password,
+        'audience': 'mobile',
+      });
+      final token = data['access_token'] ?? data['token'];
+      if (token != null) {
+        await api.saveToken(token);
+      }
       final meData = await api.get('/auth/me');
       _set(() => user = User.fromJson(meData));
       await loadAll();
