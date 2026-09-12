@@ -11,7 +11,7 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const _defaultBaseUrl = 'http://192.168.100.15:8080/api/v1';
+  static const _defaultBaseUrl = 'http://localhost:8080/api/v1';
   static const _tokenKey = 'omniserv_token';
   static const _urlKey = 'omniserv_base_url';
 
