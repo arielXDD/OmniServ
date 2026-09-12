@@ -138,11 +138,58 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<String?> updateCustomer(String id, {
+    required String fullName,
+    String? phone,
+    String? email,
+    String? notes,
+  }) async {
+    try {
+      await api.patch('/customers/$id', {
+        'full_name': fullName,
+        'phone': phone ?? '',
+        'email': email ?? '',
+        'notes': notes ?? '',
+      });
+      await _loadCustomers();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al actualizar cliente';
+    }
+  }
+
+  Future<CustomerHistory?> getCustomerHistory(String customerId) async {
+    try {
+      final data = await api.get('/customers/$customerId/history');
+      return CustomerHistory.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _loadInventory() async {
     try {
       final data = await api.get('/inventory');
       _set(() => inventory = (data as List? ?? []).map((i) => InventoryItem.fromJson(i)).toList());
     } catch (_) {}
+  }
+
+  Future<String?> adjustStock(String itemId, double delta, {String? note}) async {
+    try {
+      await api.post('/inventory/adjust', {
+        'item_id': itemId,
+        'delta': delta,
+        'note': note ?? 'Ajuste desde app móvil',
+      });
+      await Future.wait([_loadInventory(), _loadOverview()]);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al ajustar inventario';
+    }
   }
 
   Future<void> _loadOverview() async {
@@ -272,6 +319,21 @@ class AppState extends ChangeNotifier {
       return e.message;
     } catch (_) {
       return 'Error al registrar venta';
+    }
+  }
+
+  Future<String?> voidSale(String saleId, {String? reason}) async {
+    try {
+      await api.post('/pos/sales/$saleId/void', {
+        'reason': reason ?? 'Anulación desde app móvil',
+      });
+      await Future.wait([_loadShift(), _loadOverview()]);
+      toast('Ticket anulado');
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al anular ticket';
     }
   }
 

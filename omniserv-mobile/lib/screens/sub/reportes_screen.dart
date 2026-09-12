@@ -10,11 +10,64 @@ import '../../widgets/widgets.dart';
 class ReportesScreen extends StatelessWidget {
   const ReportesScreen({super.key});
 
+  void _confirmVoid(BuildContext context, RecentSale sale) {
+    final reasonCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Anular ticket #${sale.ticketNumber}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Esta acción creará un evento de anulación (sale_voids) auditado. El ticket original permanece en el historial.',
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.muted),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Motivo de anulación (opcional)',
+                hintText: 'Ej. Error en cobro / Devolución',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: OmniColors.rose),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final state = context.read<AppState>();
+              final err = await state.voidSale(sale.id, reason: reasonCtrl.text.trim());
+              if (err != null && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(err), backgroundColor: OmniColors.rose),
+                );
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Ticket anulado con éxito'), backgroundColor: OmniColors.cash),
+                );
+              }
+            },
+            child: const Text('Confirmar anulación'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final r = state.overview;
     final mono = Theme.of(context).extension<OmniTokens>()!.mono;
+    final canVoid = state.user?.role == 'owner' || state.user?.role == 'admin';
 
     return Scaffold(
       backgroundColor: OmniColors.canvas,
@@ -77,7 +130,12 @@ class ReportesScreen extends StatelessWidget {
             if ((r?.recentSales ?? []).isEmpty)
               const EmptyHint('Sin ventas registradas.')
             else
-              ...r!.recentSales.map((s) => _SaleRow(sale: s, mono: mono)),
+              ...r!.recentSales.map((s) => _SaleRow(
+                    sale: s,
+                    mono: mono,
+                    canVoid: canVoid,
+                    onVoid: () => _confirmVoid(context, s),
+                  )),
 
             const SizedBox(height: 24),
             const Hairline(),
@@ -141,9 +199,17 @@ class _KpiCard extends StatelessWidget {
 }
 
 class _SaleRow extends StatelessWidget {
-  const _SaleRow({required this.sale, required this.mono});
+  const _SaleRow({
+    required this.sale,
+    required this.mono,
+    required this.canVoid,
+    required this.onVoid,
+  });
+
   final RecentSale sale;
   final TextStyle mono;
+  final bool canVoid;
+  final VoidCallback onVoid;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -167,6 +233,14 @@ class _SaleRow extends StatelessWidget {
                 StatusPill(payLabel(sale.payMethod)),
                 const SizedBox(width: 8),
                 Text(money(sale.total), style: mono.copyWith(fontSize: 13, fontWeight: FontWeight.w800)),
+                if (canVoid && sale.status != 'voided') ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.cancel_outlined, size: 18, color: OmniColors.rose),
+                    tooltip: 'Anular ticket',
+                    onPressed: onVoid,
+                  ),
+                ],
               ],
             ),
           ),

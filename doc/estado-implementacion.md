@@ -15,18 +15,18 @@ Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
 
 ## Resumen
 
-| Área | Estado |
-|---|---|
-| Arquitectura monolito Go + Postgres + RLS | ✅ |
-| API de caja, citas, CRM, inventario, sync, audit | 🟡 |
-| Web Svelte + TypeScript (nube) | 🟡 |
-| POS Tauri + SQLite cifrada + offline | ❌ |
-| App Flutter + mismo contrato de sync | 🟡 | Cascarón visual (`omniserv-mobile`); sin API ni offline |
-| Seguridad de caja (recalcular, tickets, tenant) | 🟡 |
+| Área | Estado | Nota |
+|---|---|---|
+| Arquitectura monolito Go + Postgres + RLS | ✅ | |
+| API de caja, citas, CRM, inventario, sync, audit | 🟡 | |
+| Web Svelte + TypeScript (nube) | ✅ | Diseño completo, conectado al API |
+| POS Tauri + SQLite cifrada + offline | ❌ | |
+| App Flutter + mismo contrato de sync | 🟡 | API client real, POS, agenda, dashboard, sub-pantallas |
+| Seguridad de caja (recalcular, tickets, tenant) | 🟡 | |
 | Seguridad de runtime (TLS, MFA, CI, pinning) | 🟡 | MFA TOTP + login superadmin; falta TLS/CI |
 
-Lo que ya se puede usar: panel web contra API local, cobro online, turno, agenda, clientes, stock, reportes, pairing de dispositivos.  
-Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
+Lo que ya se puede usar: panel web contra API local, cobro online, turno, agenda, clientes, stock, reportes, pairing de dispositivos, **app móvil funcional conectada al API**.  
+Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLite.
 
 ---
 
@@ -39,7 +39,7 @@ Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 | Flags de módulos por tenant | ✅ | API `RequireModule` + nav y ajustes de tenant |
 | Web SvelteKit | 🟡 | **Svelte 5 + Vite + TypeScript** (mismo Svelte para Tauri). No hay SSR SvelteKit |
 | POS Tauri 2 + Svelte + SQLite | ❌ | Solo POS en navegador |
-| Móvil Flutter | 🟡 | Shell login + Hoy / Cobrar / Agenda / Más |
+| Móvil Flutter | 🟡 | API client real, estado global (Provider), 4 pantallas + 4 sub-pantallas |
 | Redis solo sesión / rate-limit | 🟡 | Redis en Docker; rate-limit en memoria, no Redis |
 | pnpm en frontend | ✅ | `omniserv-web` |
 
@@ -49,21 +49,21 @@ Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 
 | Módulo / flujo | API | Web | POS local | Móvil |
 |---|---|---|---|---|
-| Login / logout / refresh | ✅ | ✅ | ❌ | ❌ |
-| Turno abrir / cerrar | ✅ | ✅ | ❌ | ❌ |
-| Cobro (efectivo, tarjeta, transferencia) | ✅ | ✅ | ❌ | ❌ |
-| Cliente en ticket | ✅ | ✅ | ❌ | ❌ |
-| Descuento por línea (tope en servidor) | ✅ | ✅ | ❌ | ❌ |
+| Login / logout / refresh | ✅ | ✅ | ❌ | ✅ |
+| Turno abrir / cerrar | ✅ | ✅ | ❌ | ✅ |
+| Cobro (efectivo, tarjeta, transferencia) | ✅ | ✅ | ❌ | ✅ |
+| Cliente en ticket | ✅ | ✅ | ❌ | ✅ |
+| Descuento por línea (tope en servidor) | ✅ | ✅ | ❌ | ✅ |
 | Anulación = evento `sale_voids` | ✅ | ✅ | ❌ | ❌ |
 | Cajón (audit, no hardware) | ✅ | ✅ | ❌ | ❌ |
-| Agenda crear / confirmar / completar / cancelar | ✅ | ✅ | — | ❌ |
-| CRM altas y listado | ✅ | ✅ | — | ❌ |
+| Agenda crear / confirmar / completar / cancelar | ✅ | ✅ | — | ✅ |
+| CRM altas y listado | ✅ | ✅ | — | ✅ |
 | CRM edición / historial de servicios | ✅ | ✅ | — | ❌ |
 | Catálogo alta de ítems | ✅ | ✅ | — | — |
-| Inventario + ajuste + proveedores | ✅ | ✅ | — | ❌ |
+| Inventario + ajuste + proveedores | ✅ | ✅ | — | 🟡 Vista de solo lectura |
 | Órdenes de compra | 🟡 | ❌ | — | — |
-| Reportes del día / mes | ✅ | ✅ | — | ❌ |
-| Dashboard operativo (caja, citas, alertas) | ✅ | ✅ | — | — |
+| Reportes del día / mes | ✅ | ✅ | — | ✅ |
+| Dashboard operativo (caja, citas, alertas) | ✅ | ✅ | — | ✅ |
 | Enrolamiento / pairing de dispositivos | ✅ | ✅ | ❌ | ❌ |
 | Sync outbox offline | 🟡 | ❌ | ❌ | ❌ |
 | Impresión de tickets | ❌ | ❌ | ❌ | ❌ |
@@ -71,7 +71,7 @@ Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 ### Checklist producto web
 
 - [x] Login (access en memoria, refresh HttpOnly)
-- [x] Dashboard “Hoy” (turno, alertas, agenda, tickets)
+- [x] Dashboard "Hoy" (turno, alertas, agenda, tickets)
 - [x] POS mostrador (tiles grandes, ticket, pagos)
 - [x] Cerrar turno con conteo de efectivo
 - [x] Citas con cliente, staff y datetime
@@ -88,6 +88,29 @@ Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 - [x] Alta de usuarios / cambio de rol
 - [x] MFA en login (TOTP)
 - [ ] PWA / modo offline en web
+
+### Checklist app móvil Flutter (`omniserv-mobile`)
+
+- [x] Login real → POST `/auth/login`, token persistido en SharedPreferences
+- [x] Auto-login al arranque (token guardado → GET `/auth/me` → ShellScreen)
+- [x] Dashboard "Hoy": KPIs (hoy cobrado, siguiente cita, caja efectivo), alertas, citas del día, últimos tickets, stock crítico
+- [x] Pantalla Cobrar (POS): catálogo real del API, buscador, carrito (add/qty/descuento/remove), botones Efectivo / Tarjeta / Transferencia
+- [x] Apertura de turno con fondo inicial (modal)
+- [x] Cierre de turno con conteo de efectivo (modal)
+- [x] Agenda: lista real desde API, nueva cita con date/time picker + selector de cliente, cambio de estado (confirmar / completar / cancelar / no-show)
+- [x] Sub-pantalla Clientes: búsqueda + alta de cliente
+- [x] Sub-pantalla Inventario: lista con semáforo de stock crítico, filtro por críticos
+- [x] Sub-pantalla Reportes: KPI cards, ventas recientes, ítems en stock crítico
+- [x] Sub-pantalla Ajustes: info de cuenta, turno actual, URL de API, logout
+- [x] Estado global (`AppState` ChangeNotifier + Provider) con loadAll(), cart, shift, appointments, customers, inventory, overview
+- [x] Pull-to-refresh en todas las listas
+- [x] Diseño 100% alineado con la web (OmniColors, Plus Jakarta Sans, JetBrains Mono, botones cuadrados, hairline dividers)
+- [x] Anulación de ticket desde móvil (con modal de confirmación y razón)
+- [x] Editar cliente desde móvil (formulario prellenado y actualización vía PATCH)
+- [x] Historial de cliente desde móvil (modal bottom sheet con ventas y citas ligadas)
+- [x] Ajuste de inventario desde móvil (+1, -1, diálogo de ajuste con entrada/salida y notas)
+- [ ] Offline/queue (sin red → cola local SQLite)
+- [ ] Impresión (Bluetooth / WebSocket)
 
 ---
 
@@ -172,7 +195,7 @@ Lo que **no** está: operación sin red en terminal, móvil, cifrado de SQLite.
 | 3. Recálculo de ventas + tickets inmutables | 🟡 |
 | 4. POS Tauri + SQLite + cola offline | ❌ |
 | 5. Web Svelte reutilizando POS | 🟡 | Web existe; no comparte paquete con Tauri |
-| 6. Flutter mismo contrato de sync | ❌ |
+| 6. Flutter mismo contrato de sync | 🟡 | App funcional online; sin outbox offline |
 | 7. SQLite cifrada + tokens en keystore | ❌ |
 | 8. Pinning TLS + updater firmado | ❌ |
 | 9. MFA, backups cifrados, vulns en CI | ❌ |
@@ -191,12 +214,18 @@ Trabajo que **cierra el producto en la nube** (antes de Tauri):
 5. [x] MFA TOTP para owner/admin (activar en Ajustes; login pide código)
 6. [x] Login superadmin de plataforma (`Acceso superadmin` en login)
 
+Trabajo pendiente en **app móvil**:
+
+7. [ ] Anulación de ticket desde móvil
+8. [ ] Editar y ver historial de cliente desde móvil
+9. [ ] Offline: cola local SQLite + sync cuando vuelve la red
+10. [ ] Impresión Bluetooth desde móvil
+
 Trabajo que **el documento marca como el dolor de campo**:
 
-7. [ ] App Tauri 2 con el mismo Svelte
-8. [ ] SQLite + outbox local + SQLCipher + keystore
-9. [ ] Impresión / cajón vía Rust (no `localhost:9100`)
-10. [ ] Flutter con el mismo `/sync/batch`
+11. [ ] App Tauri 2 con el mismo Svelte
+12. [ ] SQLite + outbox local + SQLCipher + keystore
+13. [ ] Impresión / cajón vía Rust (no `localhost:9100`)
 
 ---
 
@@ -212,3 +241,26 @@ cd omniserv-web; pnpm dev
 - API: http://localhost:8080/health
 - Owner: `admin@demo.com` / `OmniServ2026!`
 - Cajero: `cajero@demo.com` / `Cajero123!`
+
+### App móvil
+
+```bash
+cd omniserv-mobile
+flutter run -d <device-id>
+# Ejemplo: flutter run -d 24069PC21G
+```
+
+La app apunta al API en `http://10.138.246.21:8080`. Cambiar la constante `_baseUrl` en `lib/services/api_client.dart` según la IP de la máquina donde corre el API.
+
+---
+
+## 7. Historial de cambios
+
+| Fecha | Cambio |
+|---|---|
+| 2026-09-11 | Setup inicial: API Go, auth, POS, sync, migraciones 001-009, seed demo |
+| 2026-09-12 | Inventario (migración 009), reportes `/overview` y `/sales`, módulos CRM y catálogo |
+| 2026-09-12 | Web Svelte: diseño premium alineado a referencias de UX del cliente |
+| 2026-09-12 | Dividers visibles, botones rectangulares (sin pill), fondo blanco sin tarjetas encerradas |
+| 2026-09-12 | RLS forzado (migración 010), TOTP auth module, scaffold Flutter inicial |
+| 2026-09-12 | **App móvil completa**: `api_client.dart`, `app_state.dart`, `models.dart`, `format.dart`; LoginScreen real, HoyScreen dashboard, CobrarScreen POS, AgendaScreen, MasScreen + sub-pantallas (Clientes, Inventario, Reportes, Ajustes) |

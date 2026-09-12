@@ -363,7 +363,7 @@ class _TicketPanel extends StatelessWidget {
             // Cliente
             if (state.customers.isNotEmpty) ...[
               DropdownButtonFormField<String>(
-                value: selectedCustomerId.isEmpty ? null : selectedCustomerId,
+                initialValue: selectedCustomerId.isEmpty ? null : selectedCustomerId,
                 decoration: const InputDecoration(labelText: 'Cliente', isDense: true),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Mostrador')),

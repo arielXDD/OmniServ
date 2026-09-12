@@ -118,12 +118,14 @@ class Customer {
   final String fullName;
   final String? phone;
   final String? email;
+  final String? notes;
 
   const Customer({
     required this.id,
     required this.fullName,
     this.phone,
     this.email,
+    this.notes,
   });
 
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
@@ -131,6 +133,22 @@ class Customer {
         fullName: j['full_name'] ?? j['name'] ?? '',
         phone: j['phone'],
         email: j['email'],
+        notes: j['notes'],
+      );
+}
+
+class CustomerHistory {
+  final List<RecentSale> sales;
+  final List<Appointment> appointments;
+
+  const CustomerHistory({
+    required this.sales,
+    required this.appointments,
+  });
+
+  factory CustomerHistory.fromJson(Map<String, dynamic> j) => CustomerHistory(
+        sales: (j['sales'] as List? ?? []).map((s) => RecentSale.fromJson(s)).toList(),
+        appointments: (j['appointments'] as List? ?? []).map((a) => Appointment.fromJson(a)).toList(),
       );
 }
 
@@ -152,11 +170,11 @@ class InventoryItem {
   bool get isLow => quantity <= minStock;
 
   factory InventoryItem.fromJson(Map<String, dynamic> j) => InventoryItem(
-        id: j['id'] ?? '',
-        name: j['name'] ?? '',
+        id: (j['item_id'] ?? j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
         quantity: (j['quantity'] ?? 0).toInt(),
         minStock: (j['min_stock'] ?? 0).toInt(),
-        unit: j['unit'] ?? 'pz',
+        unit: (j['unit'] ?? 'pz').toString(),
       );
 }
 
