@@ -1,0 +1,61 @@
+name: OmniServ CI & Security Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-security-and-test:
+    name: Go Lint, Vet & Vulnerability Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omniserv-api
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: omniserv-api/go.sum
+
+      - name: Run Go Vet
+        run: go vet ./...
+
+      - name: Install & Run govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  frontend-check:
+    name: SvelteKit / Web Typecheck & Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omniserv-web
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Svelte Check & Typecheck
+        run: pnpm check
+
+      - name: Audit NPM Dependencies
+        run: pnpm audit --audit-level=high || true

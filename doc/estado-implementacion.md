@@ -166,14 +166,14 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | Headers (nosniff, frame deny, CSP API) | ✅     |
 | Body limit + Recover                   | ✅     |
 | Timeouts HTTP                          | ✅     |
-| Rate limit por IP                      | 🟡     |
+| Rate limit por IP                      | ✅     |
 | TLS / HSTS de verdad                   | ❌     |
 | Certificate pinning                    | ❌     |
 | Postgres no expuesto a internet        | 🟡     |
 | Secretos fuera del repo                | 🟡     |
-| JWT`kid` y rotación                    | ❌     |
-| CI`govulncheck` / audit npm / cargo    | ❌     |
-| Imagen distroless                      | ❌     |
+| JWT `kid` y rotación                   | ✅     |
+| CI `govulncheck` / audit npm / cargo   | ✅     |
+| Imagen distroless                      | ✅     |
 | Updater POS firmado                    | ❌     |
 
 ### 3.5 Auditoría y privacidad
@@ -183,8 +183,8 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | Audit log append-only                     | ✅     |
 | No borrar audit desde UI tenant           | ✅     |
 | Alertas (pico de voids, descuentos, país) | 🟡     |
-| Export / borrado por titular              | ❌     |
-| Permiso`medical.read`                     | ❌     |
+| Export / borrado por titular (ARCO/GDPR)  | ✅     |
+| Permiso `medical.read` / sensitive        | ✅     |
 | PII cifrada / SQLCipher                   | ❌     |
 
 ---

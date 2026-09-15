@@ -821,6 +821,7 @@ func (s *Service) issueAccessToken(userID, tenantID, role, audience, deviceID st
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	token.Header["kid"] = "omniserv-key-2026-v1"
 	return token.SignedString(s.privateKey)
 }
 

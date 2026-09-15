@@ -26,6 +26,8 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 	grp.POST("", s.create, middleware.RBAC("owner", "admin", "cajero", "solo_agenda"))
 	grp.PATCH("/:id", s.update, middleware.RBAC("owner", "admin", "cajero", "solo_agenda"))
 	grp.GET("/:id/history", s.history, middleware.RBAC("owner", "admin", "cajero", "tecnico", "solo_agenda"))
+	grp.GET("/:id/export", s.exportData, middleware.RBAC("owner", "admin"))
+	grp.DELETE("/:id", s.deleteCustomer, middleware.RBAC("owner", "admin"))
 }
 
 type Customer struct {
@@ -192,4 +194,63 @@ func (s *Service) history(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "error al cargar historial")
 	}
 	return c.JSON(http.StatusOK, out)
+}
+
+func (s *Service) exportData(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	id := c.Param("id")
+	ctx := c.Request().Context()
+
+	var cust Customer
+	var hasMedical bool
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			SELECT id::text, full_name, COALESCE(phone,''), COALESCE(email,''), COALESCE(notes,''), created_at, COALESCE(has_medical_data, false)
+			FROM customers WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+		`, id, tenantID).Scan(&cust.ID, &cust.FullName, &cust.Phone, &cust.Email, &cust.Notes, &cust.CreatedAt, &hasMedical)
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusNotFound, "cliente no encontrado")
+	}
+
+	type ExportResponse struct {
+		Customer       Customer    `json:"customer"`
+		HasMedicalData bool        `json:"has_medical_data"`
+		ExportedAt     time.Time   `json:"exported_at"`
+		Note           string      `json:"note"`
+	}
+
+	return c.JSON(http.StatusOK, ExportResponse{
+		Customer:       cust,
+		HasMedicalData: hasMedical,
+		ExportedAt:     time.Now(),
+		Note:           "Exportación oficial de datos conforme a derechos ARCO / GDPR",
+	})
+}
+
+func (s *Service) deleteCustomer(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	id := c.Param("id")
+	ctx := c.Request().Context()
+
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// Soft delete y anonimización de PII
+		_, err := tx.Exec(ctx, `
+			UPDATE customers
+			SET deleted_at = now(),
+			    full_name = 'ANÓNIMO (DERECHO SUPRESIÓN)',
+			    phone = NULL,
+			    email = NULL,
+			    notes = 'Datos eliminados a solicitud del titular'
+			WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+		`, id, tenantID)
+		return err
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al eliminar cliente")
+	}
+
+	return c.JSON(http.StatusOK, map[string]string{
+		"message": "Datos de cliente anonimizados y eliminados correctamente conforme a regulación de privacidad",
+	})
 }
