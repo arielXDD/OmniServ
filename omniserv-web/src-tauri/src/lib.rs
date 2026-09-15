@@ -21,6 +21,15 @@ pub struct LocalCatalogItem {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct LocalShift {
+    pub shift_id: String,
+    pub cashier_id: String,
+    pub opening_amount: f64,
+    pub opened_at: String,
+    pub status: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct OutboxEvent {
     pub id: i64,
     pub event_id: String,
@@ -47,6 +56,23 @@ pub fn init_db(state: State<DbState>) -> Result<String, String> {
         CREATE TABLE IF NOT EXISTS local_config (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS local_shift (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            shift_id TEXT NOT NULL,
+            cashier_id TEXT NOT NULL,
+            opening_amount REAL NOT NULL,
+            opened_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+        );
+
+        CREATE TABLE IF NOT EXISTS local_customers (
+            id TEXT PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            phone TEXT,
+            email TEXT,
+            notes TEXT
         );
 
         CREATE TABLE IF NOT EXISTS catalog_cache (
@@ -134,6 +160,52 @@ pub fn get_local_catalog(state: State<DbState>) -> Result<Vec<LocalCatalogItem>,
     }
 
     Ok(items)
+}
+
+#[tauri::command]
+pub fn save_local_shift(shift: LocalShift, state: State<DbState>) -> Result<(), String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT OR REPLACE INTO local_shift (id, shift_id, cashier_id, opening_amount, opened_at, status)
+         VALUES (1, ?1, ?2, ?3, ?4, ?5)",
+        params![shift.shift_id, shift.cashier_id, shift.opening_amount, shift.opened_at, shift.status],
+    )
+    .map_err(|e| format!("Error guardando turno local: {}", e))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_local_shift(state: State<DbState>) -> Result<Option<LocalShift>, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare("SELECT shift_id, cashier_id, opening_amount, opened_at, status FROM local_shift WHERE id = 1 AND status = 'open'")
+        .map_err(|e| e.to_string())?;
+
+    let mut rows = stmt
+        .query_map([], |row| {
+            Ok(LocalShift {
+                shift_id: row.get(0)?,
+                cashier_id: row.get(1)?,
+                opening_amount: row.get(2)?,
+                opened_at: row.get(3)?,
+                status: row.get(4)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    if let Some(row) = rows.next() {
+        Ok(Some(row.map_err(|e| e.to_string())?))
+    } else {
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+pub fn close_local_shift(state: State<DbState>) -> Result<(), String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    conn.execute("UPDATE local_shift SET status = 'closed' WHERE id = 1", [])
+        .map_err(|e| format!("Error cerrando turno local: {}", e))?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -273,6 +345,9 @@ pub fn run() {
             init_db,
             cache_catalog,
             get_local_catalog,
+            save_local_shift,
+            get_local_shift,
+            close_local_shift,
             enqueue_outbox_event,
             get_pending_outbox_count,
             sync_outbox_to_api,

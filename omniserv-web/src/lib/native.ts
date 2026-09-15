@@ -35,6 +35,14 @@ async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Prom
   }
 }
 
+export interface LocalShift {
+  shift_id: string;
+  cashier_id: string;
+  opening_amount: number;
+  opened_at: string;
+  status: string;
+}
+
 export const NativePOS = {
   isNative: isTauriEnvironment,
 
@@ -51,6 +59,20 @@ export const NativePOS = {
 
   async getLocalCatalog(): Promise<LocalCatalogItem[] | null> {
     return await invokeTauri<LocalCatalogItem[]>('get_local_catalog');
+  },
+
+  async saveLocalShift(shift: LocalShift): Promise<boolean> {
+    const res = await invokeTauri<void>('save_local_shift', { shift });
+    return res !== null;
+  },
+
+  async getLocalShift(): Promise<LocalShift | null> {
+    return await invokeTauri<LocalShift>('get_local_shift');
+  },
+
+  async closeLocalShift(): Promise<boolean> {
+    const res = await invokeTauri<void>('close_local_shift');
+    return res !== null;
   },
 
   async enqueueSale(payload: Record<string, unknown>): Promise<string | null> {
