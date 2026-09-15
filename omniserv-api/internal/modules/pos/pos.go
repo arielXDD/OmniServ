@@ -609,6 +609,18 @@ func (s *Service) handleOpenDrawer(c echo.Context) error {
 }
 
 func (s *Service) auditAsync(tenantID, actorID, action, resourceType, resourceID string, metadata map[string]interface{}, severity string) {
+	// Detección proactiva de anomalías y alertas de seguridad
+	if severity == "warning" || severity == "critical" || action == "sale.void" || action == "cash.drawer_open" {
+		s.log.Warn("SECURITY_AUDIT_ALERT: Evento de seguridad detectado",
+			zap.String("action", action),
+			zap.String("severity", severity),
+			zap.String("tenant_id", tenantID),
+			zap.String("actor_id", actorID),
+			zap.String("resource_id", resourceID),
+			zap.Any("metadata", metadata),
+		)
+	}
+
 	go func() {
 		_ = s.db.WithSuperAdmin(context.Background(), func(tx pgx.Tx) error {
 			var tenIDPtr, actIDPtr, resIDPtr *string

@@ -953,6 +953,17 @@ func (s *Service) publicKeyPEM() []byte {
 
 // auditAsync registra un evento de auditoría de forma asíncrona (no bloquea el handler).
 func (s *Service) auditAsync(ctx context.Context, tenantID, actorID, actorType, deviceID, action, resourceType, resourceID string, metadata map[string]interface{}, severity string) {
+	if severity == "warning" || severity == "critical" || action == "auth.login_failed" || action == "auth.mfa_failed" {
+		s.log.Warn("SECURITY_AUTH_ALERT: Alerta de autenticación/seguridad detectada",
+			zap.String("action", action),
+			zap.String("severity", severity),
+			zap.String("tenant_id", tenantID),
+			zap.String("actor_id", actorID),
+			zap.String("device_id", deviceID),
+			zap.Any("metadata", metadata),
+		)
+	}
+
 	go func() {
 		_ = s.db.WithSuperAdmin(context.Background(), func(tx pgx.Tx) error {
 			var tenIDPtr, actIDPtr, devIDPtr, resIDPtr *string

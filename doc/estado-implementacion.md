@@ -129,7 +129,7 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | IDs opacos UUIDv7                             | ✅     |
 | RLS +`SET LOCAL app.tenant_id` (`WithTenant`) | ✅     |
 | FORCE RLS en tablas nuevas (010)              | ✅     |
-| Rol DB no superuser (`omniserv_app`)          | 🟡     |
+| Rol DB no superuser (`omniserv_app` en 011)   | ✅     |
 | Superadmin ≠ tenant admin                     | ✅     |
 | Queries inventory/reports sin`WithTenant`     | ✅     |
 
@@ -140,8 +140,8 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | Access corto (~10 min)                        | ✅     |
 | Refresh rotativo + revoke de familia en reuse | ✅     |
 | Refresh cookie HttpOnly + SameSite            | ✅     |
-| Access**no** en localStorage                  | ✅     |
-| MFA obligatorio owner/admin                   | 🟡     |
+| Access **no** en localStorage                 | ✅     |
+| MFA obligatorio owner/admin                   | ✅     |
 | PIN de cajero (unlock local, no nube)         | 🟡     |
 | Enrolamiento pairing un solo uso              | ✅     |
 | Tokens en keystore del OS                     | ❌     |
@@ -170,7 +170,7 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | TLS / HSTS de verdad                   | ❌     |
 | Certificate pinning                    | ❌     |
 | Postgres no expuesto a internet        | 🟡     |
-| Secretos fuera del repo                | 🟡     |
+| Secretos fuera del repo (validator prod)| ✅     |
 | JWT `kid` y rotación                   | ✅     |
 | CI `govulncheck` / audit npm / cargo   | ✅     |
 | Imagen distroless                      | ✅     |
@@ -182,7 +182,7 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | ----------------------------------------- | ------ |
 | Audit log append-only                     | ✅     |
 | No borrar audit desde UI tenant           | ✅     |
-| Alertas (pico de voids, descuentos, país) | 🟡     |
+| Alertas (pico de voids, descuentos, auth) | ✅     |
 | Export / borrado por titular (ARCO/GDPR)  | ✅     |
 | Permiso `medical.read` / sensitive        | ✅     |
 | PII cifrada / SQLCipher                   | ❌     |

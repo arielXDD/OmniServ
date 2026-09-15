@@ -160,6 +160,19 @@ func Load() (*Config, error) {
 		Password: getEnv("SUPERADMIN_PASSWORD", ""),
 	}
 
+	// ─── Validación de seguridad en producción ───────────────────────────────
+	if !cfg.App.IsDevelopment() {
+		if cfg.Database.Password == "omniserv_dev_password" {
+			return nil, fmt.Errorf("inseguro: no se permite la contraseña de base de datos por defecto en producción")
+		}
+		if cfg.SuperAdmin.Password == "SuperAdmin2026!" {
+			return nil, fmt.Errorf("inseguro: no se permite la contraseña de superadmin por defecto en producción")
+		}
+		if cfg.App.Domain == "localhost" || cfg.App.Domain == "" {
+			return nil, fmt.Errorf("inseguro: APP_DOMAIN debe estar configurado para TLS y CORS en producción")
+		}
+	}
+
 	return cfg, nil
 }
 
