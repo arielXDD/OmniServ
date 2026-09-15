@@ -226,9 +226,12 @@
   async function printTicketById(saleId: string) {
     try {
       const t = await api<TicketResponse>(`/pos/sales/${saleId}/ticket`);
-      activeTicket = t;
+      if (t) {
+        activeTicket = t;
+      }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'No se pudo cargar ticket', 'error');
+      console.error('Error al obtener comprobante de ticket:', err);
+      notify(err instanceof Error ? `Ticket: ${err.message}` : 'No se pudo cargar el ticket', 'error');
     }
   }
 
