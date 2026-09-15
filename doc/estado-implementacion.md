@@ -49,13 +49,13 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 
 | Módulo / flujo                                  | API | Web | POS local | Móvil                          |
 | ----------------------------------------------- | --- | --- | --------- | ------------------------------ |
-| Login / logout / refresh                        | ✅  | ✅  | ❌        | ✅                             |
-| Turno abrir / cerrar                            | ✅  | ✅  | ❌        | ✅                             |
-| Cobro (efectivo, tarjeta, transferencia)        | ✅  | ✅  | ❌        | ✅                             |
-| Cliente en ticket                               | ✅  | ✅  | ❌        | ✅                             |
-| Descuento por línea (tope en servidor)          | ✅  | ✅  | ❌        | ✅                             |
-| Anulación = evento`sale_voids`                  | ✅  | ✅  | ❌        | ✅                             |
-| Cajón (audit, no hardware)                      | ✅  | ✅  | ❌        | ✅ Auditado                    |
+| Login / logout / refresh                        | ✅  | ✅  | 🟡        | ✅                             |
+| Turno abrir / cerrar                            | ✅  | ✅  | 🟡        | ✅                             |
+| Cobro (efectivo, tarjeta, transferencia)        | ✅  | ✅  | 🟡        | ✅                             |
+| Cliente en ticket                               | ✅  | ✅  | 🟡        | ✅                             |
+| Descuento por línea (tope en servidor)          | ✅  | ✅  | 🟡        | ✅                             |
+| Anulación = evento`sale_voids`                  | ✅  | ✅  | 🟡        | ✅                             |
+| Cajón (audit, no hardware)                      | ✅  | ✅  | 🟡        | ✅ Auditado                    |
 | Agenda crear / confirmar / completar / cancelar | ✅  | ✅  | —         | ✅                             |
 | CRM altas y listado                             | ✅  | ✅  | —         | ✅                             |
 | CRM edición / historial de servicios            | ✅  | ✅  | —         | ✅                             |
@@ -64,9 +64,9 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | Órdenes de compra                               | ✅  | ❌  | —         | —                              |
 | Reportes del día / mes                          | ✅  | ✅  | —         | ✅                             |
 | Dashboard operativo (caja, citas, alertas)      | ✅  | ✅  | —         | ✅                             |
-| Enrolamiento / pairing de dispositivos          | ✅  | ✅  | ❌        | ✅                             |
-| Sync outbox offline                             | ✅  | ❌  | ❌        | ✅ Cola outbox local + sync    |
-| Impresión de tickets                            | ✅  | ✅  | ❌        | ✅ ESC/POS + visor térmico     |
+| Enrolamiento / pairing de dispositivos          | ✅  | ✅  | 🟡        | ✅                             |
+| Sync outbox offline                             | ✅  | ❌  | 🟡        | ✅ Cola outbox local + sync    |
+| Impresión de tickets                            | ✅  | ✅  | 🟡        | ✅ ESC/POS + visor térmico     |
 
 ### Checklist producto web
 

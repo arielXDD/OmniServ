@@ -5,6 +5,7 @@
     LogOut, Sparkles, Store,
   } from 'lucide-svelte';
   import { api, login, logout, getUser, tryRefresh } from './lib/api';
+  import { NativePOS } from './lib/native';
   import type {
     Tab, CatalogItem, CartLine, Shift, Appointment, Customer, CustomerHistory,
     InventoryRow, Supplier, Overview, RecentSale, User, Staff, Device, TenantSettings, TicketResponse,
@@ -61,6 +62,18 @@
     }
     const cat = await wrap(api<{ items: CatalogItem[] }>('/sync/catalog'), { items: [] });
     catalog = cat.items || [];
+    if (NativePOS.isNative() && catalog.length > 0) {
+      const itemsToCache = catalog.map((i) => ({
+        id: i.id,
+        sku: i.sku,
+        name: i.name,
+        item_type: i.type,
+        base_price: i.base_price,
+        tax_rate_pct: i.tax_rate_pct,
+        is_active: i.is_active,
+      }));
+      await NativePOS.cacheCatalog(itemsToCache);
+    }
     appointments = await wrap(api<Appointment[]>('/appointments'), []);
     customers = await wrap(api<Customer[]>('/customers'), []);
     inventory = await wrap(api<InventoryRow[]>('/inventory'), []);
@@ -74,6 +87,9 @@
   }
 
   onMount(async () => {
+    if (NativePOS.isNative()) {
+      await NativePOS.init();
+    }
     const restored = await tryRefresh();
     if (restored) {
       // refresh no devuelve user; el access token basta para cargar datos
@@ -153,6 +169,9 @@
 
   async function openDrawer() {
     try {
+      if (NativePOS.isNative()) {
+        await NativePOS.openDrawer();
+      }
       await api('/pos/drawer/open', 'POST');
       notify('Apertura de cajón registrada');
     } catch (err) {
@@ -169,14 +188,16 @@
       total += line;
       return { item_id: c.item.id, quantity: c.quantity, discount_pct: c.discountPct };
     });
+    const salePayload = {
+      event_id: crypto.randomUUID(),
+      shift_id: shift.id,
+      customer_id: customerId || undefined,
+      items,
+      payments: [{ method, amount: Math.round(total * 100) / 100 }],
+    };
+
     try {
-      const res = await api<{ sale_id: string; ticket_number: number }>('/pos/sales', 'POST', {
-        event_id: crypto.randomUUID(),
-        shift_id: shift.id,
-        customer_id: customerId || undefined,
-        items,
-        payments: [{ method, amount: Math.round(total * 100) / 100 }],
-      });
+      const res = await api<{ sale_id: string; ticket_number: number }>('/pos/sales', 'POST', salePayload);
       notify('Venta cobrada');
       cart = [];
       await loadAll();
@@ -184,6 +205,15 @@
         await printTicketById(res.sale_id);
       }
     } catch (err) {
+      // Si falla la red y estamos en POS local, guardar en outbox SQLite
+      if (NativePOS.isNative()) {
+        const enqueuedId = await NativePOS.enqueueSale(salePayload);
+        if (enqueuedId) {
+          notify('Venta guardada localmente (Modo Offline)', 'success');
+          cart = [];
+          return;
+        }
+      }
       notify(err instanceof Error ? err.message : 'Error al cobrar', 'error');
     }
   }
