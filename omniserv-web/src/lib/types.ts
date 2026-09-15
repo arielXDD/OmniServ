@@ -116,6 +116,17 @@ export interface Supplier {
   status: string;
 }
 
+export interface PurchaseOrder {
+  id: string;
+  supplier_id: string;
+  supplier_name: string;
+  status: 'draft' | 'sent' | 'received' | 'cancelled';
+  total_amount: number;
+  item_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface RecentSale {
   id: string;
   ticket_number: number;

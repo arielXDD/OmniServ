@@ -3,11 +3,12 @@
   import type { CatalogItem, CartLine, Shift, Customer } from '../lib/types';
   import { money } from '../lib/format';
 
-  let { catalog, cart, shift, customers, onAdd, onQty, onDiscount, onRemove, onDrawer, onPay, onOpenShift, onCloseShift }: {
+  let { catalog, cart, shift, customers, pendingOutboxCount = 0, onAdd, onQty, onDiscount, onRemove, onDrawer, onPay, onOpenShift, onCloseShift, onSyncOutbox }: {
     catalog: CatalogItem[];
     cart: CartLine[];
     shift: Shift | null;
     customers: Customer[];
+    pendingOutboxCount?: number;
     onAdd: (i: CatalogItem) => void;
     onQty: (id: string, d: number) => void;
     onDiscount: (id: string, pct: number) => void;
@@ -16,6 +17,7 @@
     onPay: (m: 'cash' | 'card' | 'transfer', customerId: string) => void;
     onOpenShift: () => void;
     onCloseShift: () => void;
+    onSyncOutbox?: () => void;
   } = $props();
 
   let customerId = $state('');
@@ -44,6 +46,11 @@
   <div class="floor">
     <div class="toolbar">
       <input bind:value={q} placeholder="Buscar servicio o producto" aria-label="Buscar catálogo" />
+      {#if pendingOutboxCount > 0}
+        <button class="outbox-badge" type="button" onclick={onSyncOutbox} title="Sincronizar eventos pendientes con el servidor">
+          🔄 Sync ({pendingOutboxCount} pendientes)
+        </button>
+      {/if}
       {#if shift}
         <button class="close-shift" type="button" onclick={onDrawer}>Cajón</button>
         <button class="close-shift" type="button" onclick={onCloseShift}>Cerrar turno</button>
@@ -147,6 +154,21 @@
     font-weight: 800;
     background: #fff;
     font-size: 13px;
+  }
+  .outbox-badge {
+    border: 2px solid #d97706;
+    background: #fef3c7;
+    color: #92400e;
+    padding: 0 14px;
+    font-weight: 800;
+    font-size: 13px;
+    border-radius: 2px;
+    cursor: pointer;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
   }
   .cust { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-family: var(--font-sans); }
   .pay select { font-size: 15px; padding: 10px; border: 2px solid #0f172a; box-shadow: none; }

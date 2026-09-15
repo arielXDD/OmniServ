@@ -61,11 +61,11 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 | CRM edición / historial de servicios            | ✅  | ✅  | —         | ✅                             |
 | Catálogo alta de ítems                          | ✅  | ✅  | —         | ✅                             |
 | Inventario + ajuste + proveedores               | ✅  | ✅  | —         | ✅                             |
-| Órdenes de compra                               | ✅  | ❌  | —         | —                              |
+| Órdenes de compra                               | ✅  | ✅  | —         | —                              |
 | Reportes del día / mes                          | ✅  | ✅  | —         | ✅                             |
 | Dashboard operativo (caja, citas, alertas)      | ✅  | ✅  | —         | ✅                             |
 | Enrolamiento / pairing de dispositivos          | ✅  | ✅  | 🟡        | ✅                             |
-| Sync outbox offline                             | ✅  | ❌  | 🟡        | ✅ Cola outbox local + sync    |
+| Sync outbox offline                             | ✅  | ✅  | 🟡        | ✅ Cola outbox local + sync    |
 | Impresión de tickets                            | ✅  | ✅  | 🟡        | ✅ ESC/POS + visor térmico     |
 
 ### Checklist producto web
@@ -80,12 +80,12 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 - [x] Inventario, alta de ítem, ajuste ±1, proveedores
 - [x] Reportes + anular ticket + ver/imprimir ticket
 - [x] Pairing de dispositivos
-- [ ] UI de órdenes de compra
+- [x] UI de órdenes de compra (creación, estados y reabastecimiento directo a inventario)
 - [x] Ocultar módulos según `tenants.modules`
 - [x] Configuración de tenant (marca, fiscal, tope de descuento)
 - [x] Alta de usuarios / cambio de rol
 - [x] MFA en login (TOTP)
-- [ ] PWA / modo offline en web
+- [x] Outbox offline sync en web y POS local (localStorage / SQLite fallback a /sync/batch)
 
 ### Checklist app móvil Flutter (`omniserv-mobile`)
 

@@ -6,9 +6,10 @@
   } from 'lucide-svelte';
   import { api, login, logout, getUser, tryRefresh } from './lib/api';
   import { NativePOS } from './lib/native';
+  import { WebOutbox } from './lib/outbox';
   import type {
     Tab, CatalogItem, CartLine, Shift, Appointment, Customer, CustomerHistory,
-    InventoryRow, Supplier, Overview, RecentSale, User, Staff, Device, TenantSettings, TicketResponse,
+    InventoryRow, Supplier, PurchaseOrder, Overview, RecentSale, User, Staff, Device, TenantSettings, TicketResponse,
   } from './lib/types';
   import Inicio from './views/Inicio.svelte';
   import Pos from './views/Pos.svelte';
@@ -22,6 +23,7 @@
   let tab = $state<Tab>('inicio');
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
+  let pendingOutbox = $state(0);
 
   let catalog = $state<CatalogItem[]>([]);
   let cart = $state<CartLine[]>([]);
@@ -30,6 +32,7 @@
   let customers = $state<Customer[]>([]);
   let inventory = $state<InventoryRow[]>([]);
   let suppliers = $state<Supplier[]>([]);
+  let purchaseOrders = $state<PurchaseOrder[]>([]);
   let overview = $state<Overview | null>(null);
   let salesHistory = $state<RecentSale[]>([]);
   let staff = $state<Staff[]>([]);
@@ -78,6 +81,7 @@
     customers = await wrap(api<Customer[]>('/customers'), []);
     inventory = await wrap(api<InventoryRow[]>('/inventory'), []);
     suppliers = await wrap(api<Supplier[]>('/inventory/suppliers'), []);
+    purchaseOrders = await wrap(api<PurchaseOrder[]>('/inventory/purchase-orders'), []);
     overview = await wrap(api<Overview>('/reports/overview'), null);
     salesHistory = await wrap(api<RecentSale[]>('/reports/sales'), []);
     staff = await wrap(api<Staff[]>('/users'), []);
@@ -205,14 +209,15 @@
         await printTicketById(res.sale_id);
       }
     } catch (err) {
-      // Si falla la red y estamos en POS local, guardar en outbox SQLite
-      if (NativePOS.isNative()) {
-        const enqueuedId = await NativePOS.enqueueSale(salePayload);
-        if (enqueuedId) {
-          notify('Venta guardada localmente (Modo Offline)', 'success');
-          cart = [];
-          return;
-        }
+      // Si falla la red, guardar en outbox offline (Tauri SQLite o Web localStorage)
+      try {
+        await WebOutbox.enqueue('sale.create', salePayload);
+        pendingOutbox = await WebOutbox.getPendingCount();
+        notify('Venta guardada localmente (Modo Offline)', 'success');
+        cart = [];
+        return;
+      } catch (enqueueErr) {
+        console.error('Failed to enqueue sale to outbox:', enqueueErr);
       }
       notify(err instanceof Error ? err.message : 'Error al cobrar', 'error');
     }
@@ -336,7 +341,44 @@
       await api('/inventory/adjust', 'POST', { item_id: itemId, delta, note: 'ajuste manual' });
       await loadAll();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'No se pudo ajustar', 'error');
+      notify(err instanceof Error ? err.message : 'Error al ajustar', 'error');
+    }
+  }
+
+  async function createPurchaseOrder(supplierId: string, items: { item_id: string; quantity: number; unit_cost: number }[]) {
+    try {
+      await api('/inventory/purchase-orders', 'POST', { supplier_id: supplierId, items });
+      notify('Orden de compra generada');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al crear orden de compra', 'error');
+    }
+  }
+
+  async function updatePOStatus(poId: string, status: string) {
+    try {
+      await api(`/inventory/purchase-orders/${poId}/status`, 'PATCH', { status });
+      notify(status === 'received' ? 'Orden recibida e ingresada al stock' : 'Estado de orden actualizado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error al actualizar orden', 'error');
+    }
+  }
+
+  async function syncOutboxQueue() {
+    try {
+      const res = await WebOutbox.sync();
+      if (res.synced > 0) {
+        notify(`Sincronizados ${res.synced} de ${res.total} eventos offline con éxito.`);
+        await loadAll();
+      } else if (res.total === 0) {
+        notify('No hay eventos pendientes por sincronizar.');
+      } else {
+        notify(`Error al sincronizar: ${res.errors.join(', ')}`, 'error');
+      }
+      pendingOutbox = await WebOutbox.getPendingCount();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error de sincronización', 'error');
     }
   }
 
@@ -501,13 +543,38 @@
         {#if tab === 'inicio'}
           <Inicio {overview} {appointments} {shift} onGoto={(t) => (tab = t)} onOpenShift={askOpenShift} />
         {:else if tab === 'pos'}
-          <Pos {catalog} {cart} {shift} {customers} onAdd={addToCart} onQty={updateQty} onDiscount={setDiscount} onRemove={removeFromCart} onPay={processSale} onOpenShift={askOpenShift} onDrawer={openDrawer} onCloseShift={() => { closingAmount = String(overview?.shift.expected_amount ?? shift?.opening_amount ?? 0); closeModal = true; }} />
+          <Pos
+            {catalog}
+            {cart}
+            {shift}
+            {customers}
+            pendingOutboxCount={pendingOutbox}
+            onAdd={addToCart}
+            onQty={updateQty}
+            onDiscount={setDiscount}
+            onRemove={removeFromCart}
+            onPay={processSale}
+            onOpenShift={askOpenShift}
+            onDrawer={openDrawer}
+            onCloseShift={() => { closingAmount = String(overview?.shift.expected_amount ?? shift?.opening_amount ?? 0); closeModal = true; }}
+            onSyncOutbox={syncOutboxQueue}
+          />
         {:else if tab === 'citas'}
           <Citas {appointments} {catalog} {customers} {staff} onCreate={createAppt} onStatus={updateAppt} onSync={loadAll} />
         {:else if tab === 'clientes'}
           <Clientes {customers} onCreate={createCustomer} onUpdate={updateCustomer} onHistory={customerHistory} />
         {:else if tab === 'inventario'}
-          <Inventario {inventory} {suppliers} onSupplier={createSupplier} onItem={createItem} onAdjust={adjustStock} onSync={loadAll} />
+          <Inventario
+            {inventory}
+            {suppliers}
+            {purchaseOrders}
+            onSupplier={createSupplier}
+            onItem={createItem}
+            onAdjust={adjustStock}
+            onSync={loadAll}
+            onCreatePO={createPurchaseOrder}
+            onPOStatus={updatePOStatus}
+          />
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
