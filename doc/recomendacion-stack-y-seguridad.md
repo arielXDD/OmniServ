@@ -332,31 +332,26 @@ La buena estructura (monolito modular) **ayuda** a la seguridad: un solo lugar a
 
 ---
 
-## 20. Resumen ejecutivo
+## 20. Resumen ejecutivo y estado de implementación
 
-| Tema | Decisión |
-|---|---|
-| Arquitectura | Monolito modular, no microservicios al inicio |
-| Backend | Go (Fiber/Echo) + PostgreSQL + RLS |
-| Web | SvelteKit |
-| POS | Tauri 2 + Svelte + SQLite cifrada |
-| Móvil | Flutter + mismo contrato de sync |
-| Principio de caja | El cliente no es de confianza; el servidor recalcula |
-| Tickets | Inmutables; anulación = evento nuevo |
-| Identidad | Token corto + refresh rotativo + device enrolado |
-| Observabilidad de negocio | Audit log append-only de caja |
-
-Stack: **Go + PostgreSQL + SvelteKit + Tauri + Flutter**, offline-first.
-
-Eso recorta RAM en el POS, JS en el navegador y round-trips en cada venta, y concentra la seguridad donde corresponde: dominio, tenant y sync.
+| Tema | Decisión de Arquitectura | Estado Actual en Repositorio |
+|---|---|---|
+| **Arquitectura** | Monolito modular (Echo), paquetes internos independientes | ✅ **Implementado** (`omniserv-api/internal/modules/*`) |
+| **Backend & DB** | Go + PostgreSQL con RLS y UUIDv7 | ✅ **Implementado** (Migraciones 001-010, `WithTenant`) |
+| **Web App** | Svelte 5 + TypeScript + Vite | ✅ **Implementado** (`omniserv-web`, panel, POS, compras) |
+| **POS Local** | Tauri 2 + Svelte + SQLite outbox sync | 🟡 **Código listo**, pendiente toolchain Rust para .exe |
+| **App Móvil** | Flutter con outbox sync offline + visor térmico | ✅ **Implementado** (`omniserv-mobile` funcional) |
+| **Principio de Caja** | El cliente no es de confianza; el servidor recalcula precios e IVA | ✅ **Implementado** (`handleCreateSale` valida catálogo y tenant) |
+| **Tickets** | Inmutables; anulación = evento auditado `sale_voids` | ✅ **Implementado** (Secuencia tenant, inmutable) |
+| **Identidad & MFA** | Token corto + refresh rotativo + MFA TOTP + `kid` | ✅ **Implementado** (Cookie HttpOnly + cabecera `kid`) |
+| **Auditoría & Privacidad** | Audit log append-only + Exportación/Supresión ARCO/GDPR | ✅ **Implementado** (`audit_logs`, `GET /export`, `DELETE`) |
+| **Seguridad Runtime** | CI automatizado con `govulncheck` + Contenedor Distroless | ✅ **Implementado** (`.github/workflows/ci.yml`, `Dockerfile`) |
 
 ---
 
-## 21. Siguiente paso sugerido
+## 21. Resumen de Invariantes de Seguridad Garantizadas
 
-Diseño de módulos con:
-
-- Límites de contexto.
-- Tablas.
-- Contrato de sync.
-- Invariantes de seguridad escritas como reglas de dominio (no como “después ponemos JWT”).
+1. **Multitenancy Estricto**: Ningún endpoint acepta `tenant_id` en el body o query string. Todo tenant proviene exclusivamente de las claims validadas del JWT y se inyecta a nivel de sesión transaccional con `SET LOCAL app.tenant_id` y `FORCE ROW LEVEL SECURITY`.
+2. **Caja Blindada**: Precios, impuestos y descuentos máximos son calculados en el backend. Los tickets son inmutables y la anulación genera un evento enlazado en `sale_voids`.
+3. **Privacidad y ARCO/GDPR**: Endpoints nativos para la exportación de fichas (`GET /customers/:id/export`) y anonimización irreversible de datos personales (`DELETE /customers/:id`).
+4. **Cadena de Suministro y Ejecución**: Pipeline de CI con análisis de vulnerabilidades `govulncheck`, auditoría de dependencias NPM y generación de imágenes distroless no privilegiadas (`USER nonroot:nonroot`).
