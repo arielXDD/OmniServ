@@ -16,14 +16,25 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController(text: 'admin@demo.com');
   final _password = TextEditingController(text: 'OmniServ2026!');
+  final _mfaCode = TextEditingController();
+  final _pairingCode = TextEditingController();
+  final _deviceName = TextEditingController(text: 'Terminal Móvil');
+
   bool _loading = false;
   String? _error;
   bool _showPass = false;
+
+  bool _mfaRequired = false;
+  String? _mfaToken;
+  bool _isPairingMode = false;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _mfaCode.dispose();
+    _pairingCode.dispose();
+    _deviceName.dispose();
     super.dispose();
   }
 
@@ -34,7 +45,73 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     final state = context.read<AppState>();
-    final err = await state.login(_email.text.trim(), _password.text);
+    final res = await state.login(_email.text.trim(), _password.text);
+    if (!mounted) return;
+
+    if (res.mfaRequired) {
+      setState(() {
+        _loading = false;
+        _mfaRequired = true;
+        _mfaToken = res.mfaToken;
+        _error = null;
+      });
+      return;
+    }
+
+    if (res.error != null) {
+      setState(() {
+        _loading = false;
+        _error = res.error;
+      });
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const ShellScreen()),
+      );
+    }
+  }
+
+  Future<void> _verifyMFA() async {
+    if (_loading || _mfaToken == null) return;
+    if (_mfaCode.text.trim().isEmpty) {
+      setState(() => _error = 'Ingresa el código de 6 dígitos');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    final state = context.read<AppState>();
+    final err = await state.loginMFA(_mfaToken!, _mfaCode.text.trim());
+    if (!mounted) return;
+
+    if (err != null) {
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const ShellScreen()),
+      );
+    }
+  }
+
+  Future<void> _enroll() async {
+    if (_loading) return;
+    if (_pairingCode.text.trim().isEmpty) {
+      setState(() => _error = 'Ingresa el código de vinculación');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    final err = await state.enrollDevice(
+      pairingCode: _pairingCode.text.trim(),
+      deviceName: _deviceName.text.trim().isNotEmpty ? _deviceName.text.trim() : 'Terminal Móvil',
+    );
     if (!mounted) return;
     if (err != null) {
       setState(() {
@@ -46,6 +123,16 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const ShellScreen()),
       );
     }
+  }
+
+  void _resetMfa() {
+    setState(() {
+      _mfaRequired = false;
+      _mfaToken = null;
+      _mfaCode.clear();
+      _error = null;
+      _loading = false;
+    });
   }
 
   @override
@@ -66,124 +153,299 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Logo
-                      Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: OmniColors.ink,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-                          ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'OmniServ',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                'Tu negocio, en todas partes',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
-                                  color: OmniColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 28),
-                      const _Label('Correo electrónico'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autocorrect: false,
-                        enabled: !_loading,
-                      ),
-                      const SizedBox(height: 14),
-                      const _Label('Contraseña'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _password,
-                        obscureText: !_showPass,
-                        textInputAction: TextInputAction.done,
-                        enabled: !_loading,
-                        onSubmitted: (_) => _login(),
-                        decoration: InputDecoration(
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showPass ? Icons.visibility_off : Icons.visibility,
-                              size: 18,
-                              color: OmniColors.secondary,
-                            ),
-                            onPressed: () => setState(() => _showPass = !_showPass),
-                          ),
-                        ),
-                      ),
-
-                      if (_error != null) ...[
-                        const SizedBox(height: 12),
-                        _ErrorBanner(_error!),
-                      ],
-
-                      const SizedBox(height: 18),
-                      FilledButton(
-                        onPressed: _loading ? null : _login,
-                        child: _loading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                              )
-                            : const Text('Iniciar sesión'),
-                      ),
-
-                      const SizedBox(height: 10),
-                      InkWell(
-                        onTap: () => _showServerConfigDialog(context),
-                        borderRadius: BorderRadius.circular(2),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.dns_outlined, size: 14, color: OmniColors.muted),
-                              const SizedBox(width: 6),
-                              Text(
-                                api.baseUrl.replaceAll('/api/v1', ''),
-                                style: GoogleFonts.jetBrainsMono(
-                                  fontSize: 11,
-                                  color: OmniColors.muted,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: _mfaRequired
+                      ? _buildMfaForm()
+                      : _isPairingMode
+                          ? _buildPairingForm()
+                          : _buildLoginForm(),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLoginForm() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Logo
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: OmniColors.ink,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'OmniServ',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'Tu negocio, en todas partes',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: OmniColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 28),
+        const _Label('Correo electrónico'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          enabled: !_loading,
+        ),
+        const SizedBox(height: 14),
+        const _Label('Contraseña'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _password,
+          obscureText: !_showPass,
+          textInputAction: TextInputAction.done,
+          enabled: !_loading,
+          onSubmitted: (_) => _login(),
+          decoration: InputDecoration(
+            suffixIcon: IconButton(
+              icon: Icon(
+                _showPass ? Icons.visibility_off : Icons.visibility,
+                size: 18,
+                color: OmniColors.secondary,
+              ),
+              onPressed: () => setState(() => _showPass = !_showPass),
+            ),
+          ),
+        ),
+
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorBanner(_error!),
+        ],
+
+        const SizedBox(height: 18),
+        FilledButton(
+          onPressed: _loading ? null : _login,
+          child: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+              : const Text('Iniciar sesión'),
+        ),
+
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.devices_other, size: 16),
+          label: const Text('Vincular terminal (Código PIN)'),
+          onPressed: () => setState(() {
+            _isPairingMode = true;
+            _error = null;
+          }),
+        ),
+
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: () => _showServerConfigDialog(context),
+          borderRadius: BorderRadius.circular(2),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.dns_outlined, size: 14, color: OmniColors.muted),
+                const SizedBox(width: 6),
+                Text(
+                  api.baseUrl.replaceAll('/api/v1', ''),
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11,
+                    color: OmniColors.muted,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPairingForm() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: OmniColors.ink,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Icon(Icons.qr_code, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Vincular Terminal',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  'Enrolamiento rápido',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: OmniColors.muted),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Genera un código de 8 caracteres desde el panel Web (Ajustes > Dispositivos) e ingrésalo aquí:',
+          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.muted, height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        const _Label('Código de vinculación (8 caracteres)'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _pairingCode,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 8,
+          style: GoogleFonts.jetBrainsMono(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 3),
+          textAlign: TextAlign.center,
+          decoration: const InputDecoration(counterText: '', hintText: 'ABCD1234'),
+        ),
+        const SizedBox(height: 12),
+        const _Label('Nombre del dispositivo'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _deviceName,
+          decoration: const InputDecoration(hintText: 'Ej. Tablet Salón 1'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorBanner(_error!),
+        ],
+        const SizedBox(height: 18),
+        FilledButton(
+          onPressed: _loading ? null : _enroll,
+          child: _loading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Text('Vincular y Entrar'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => setState(() {
+            _isPairingMode = false;
+            _error = null;
+          }),
+          child: const Text('Volver a inicio de sesión normal'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMfaForm() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: OmniColors.cash,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Icon(Icons.security, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Doble Factor (MFA)',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  'Seguridad requerida',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: OmniColors.muted),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Ingresa el código de 6 dígitos generado por tu app de autenticación (Google Authenticator, Microsoft Auth, etc.):',
+          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.muted, height: 1.4),
+        ),
+        const SizedBox(height: 20),
+        const _Label('Código de 6 dígitos'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _mfaCode,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          autofocus: true,
+          maxLength: 6,
+          style: GoogleFonts.jetBrainsMono(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 4),
+          textAlign: TextAlign.center,
+          enabled: !_loading,
+          onSubmitted: (_) => _verifyMFA(),
+          decoration: const InputDecoration(
+            counterText: '',
+            hintText: '000000',
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorBanner(_error!),
+        ],
+        const SizedBox(height: 18),
+        FilledButton(
+          onPressed: _loading ? null : _verifyMFA,
+          child: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+              : const Text('Verificar y entrar'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _loading ? null : _resetMfa,
+          child: const Text('Volver al inicio de sesión'),
+        ),
+      ],
     );
   }
 

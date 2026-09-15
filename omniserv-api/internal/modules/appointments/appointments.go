@@ -27,18 +27,19 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 
 	appts.GET("", s.handleListAppointments)
 	appts.POST("", s.handleCreateAppointment, middleware.RBAC("owner", "admin", "solo_agenda", "cajero"))
+	appts.PATCH("/:id", s.handleUpdateStatus, middleware.RBAC("owner", "admin", "solo_agenda", "cajero", "tecnico"))
 	appts.PATCH("/:id/status", s.handleUpdateStatus, middleware.RBAC("owner", "admin", "solo_agenda", "cajero", "tecnico"))
 }
 
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
 
 type CreateAppointmentRequest struct {
-	CustomerID      *string   `json:"customer_id"`
-	StaffID         string    `json:"staff_id" validate:"required"`
-	ScheduledStart  time.Time `json:"scheduled_start" validate:"required"`
-	ScheduledEnd    time.Time `json:"scheduled_end" validate:"required"`
-	Notes           string    `json:"notes"`
-	ItemIDs         []string  `json:"item_ids" validate:"required,min=1"`
+	CustomerID     *string   `json:"customer_id"`
+	StaffID        string    `json:"staff_id"`
+	ScheduledStart time.Time `json:"scheduled_start" validate:"required"`
+	ScheduledEnd   time.Time `json:"scheduled_end"`
+	Notes          string    `json:"notes"`
+	ItemIDs        []string  `json:"item_ids"`
 }
 
 type AppointmentResponse struct {
@@ -110,12 +111,21 @@ func (s *Service) handleCreateAppointment(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
 	}
 
-	if !req.ScheduledStart.Before(req.ScheduledEnd) {
-		return echo.NewHTTPError(http.StatusBadRequest, "la fecha de inicio debe ser anterior a la de fin")
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	if req.StaffID == "" {
+		req.StaffID = actorID
 	}
 
-	tenantID := middleware.GetTenantID(c)
-	ctx := c.Request().Context()
+	if req.ScheduledStart.IsZero() {
+		return echo.NewHTTPError(http.StatusBadRequest, "scheduled_start es requerido")
+	}
+
+	if req.ScheduledEnd.IsZero() || !req.ScheduledEnd.After(req.ScheduledStart) {
+		req.ScheduledEnd = req.ScheduledStart.Add(30 * time.Minute)
+	}
 
 	var apptID string
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {

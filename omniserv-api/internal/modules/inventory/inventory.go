@@ -32,6 +32,8 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 	grp.POST("/suppliers", s.createSupplier, middleware.RBAC("owner", "admin"))
 	grp.GET("/suppliers", s.listSuppliers, middleware.RBAC("owner", "admin", "cajero"))
 	grp.POST("/purchase-orders", s.createPurchaseOrder, middleware.RBAC("owner", "admin"))
+	grp.GET("/purchase-orders", s.listPurchaseOrders, middleware.RBAC("owner", "admin", "cajero"))
+	grp.PATCH("/purchase-orders/:id/status", s.updatePurchaseOrderStatus, middleware.RBAC("owner", "admin"))
 }
 
 type invItem struct {
@@ -250,5 +252,145 @@ func (s *Service) createPurchaseOrder(c echo.Context) error {
 		"id":           poID,
 		"status":       "draft",
 		"total_amount": totalAmount,
+	})
+}
+
+type purchaseOrderRow struct {
+	ID           string    `json:"id"`
+	SupplierID   string    `json:"supplier_id"`
+	SupplierName string    `json:"supplier_name"`
+	Status       string    `json:"status"`
+	TotalAmount  float64   `json:"total_amount"`
+	ItemCount    int       `json:"item_count"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (s *Service) listPurchaseOrders(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
+
+	var results []purchaseOrderRow
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT po.id::text, po.supplier_id::text, COALESCE(s.name, ''),
+			       po.status, po.total_amount,
+			       (SELECT COUNT(*) FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id),
+			       po.created_at, po.updated_at
+			FROM purchase_orders po
+			LEFT JOIN suppliers s ON s.id = po.supplier_id
+			WHERE po.tenant_id = $1
+			ORDER BY po.created_at DESC
+			LIMIT 100
+		`, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		results = []purchaseOrderRow{}
+		for rows.Next() {
+			var r purchaseOrderRow
+			if err := rows.Scan(&r.ID, &r.SupplierID, &r.SupplierName, &r.Status, &r.TotalAmount, &r.ItemCount, &r.CreatedAt, &r.UpdatedAt); err != nil {
+				return err
+			}
+			results = append(results, r)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		s.log.Error("error listando órdenes de compra", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al consultar órdenes de compra")
+	}
+	return c.JSON(http.StatusOK, results)
+}
+
+func (s *Service) updatePurchaseOrderStatus(c echo.Context) error {
+	id := c.Param("id")
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	ctx := c.Request().Context()
+
+	type req struct {
+		Status string `json:"status" validate:"required,oneof=draft sent received cancelled"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil || payload.Status == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "status inválido (draft, sent, received, cancelled)")
+	}
+
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		var currentStatus string
+		if err := tx.QueryRow(ctx, `
+			SELECT status FROM purchase_orders WHERE id = $1 AND tenant_id = $2
+		`, id, tenantID).Scan(&currentStatus); err != nil {
+			return echo.NewHTTPError(http.StatusNotFound, "orden de compra no encontrada")
+		}
+
+		if currentStatus == "received" && payload.Status != "received" {
+			return echo.NewHTTPError(http.StatusBadRequest, "una orden ya recibida no puede cambiar de estado")
+		}
+
+		// Si pasa a 'received', sumamos el stock a inventario
+		if payload.Status == "received" && currentStatus != "received" {
+			rows, err := tx.Query(ctx, `
+				SELECT item_id::text, quantity FROM purchase_order_items WHERE purchase_order_id = $1 AND tenant_id = $2
+			`, id, tenantID)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+
+			type itemQty struct {
+				itemID string
+				qty    float64
+			}
+			var items []itemQty
+			for rows.Next() {
+				var it itemQty
+				if err := rows.Scan(&it.itemID, &it.qty); err != nil {
+					return err
+				}
+				items = append(items, it)
+			}
+			rows.Close()
+
+			for _, it := range items {
+				var qtyAfter float64
+				if err := tx.QueryRow(ctx, `
+					UPDATE inventory SET quantity = quantity + $1, updated_at = now()
+					WHERE tenant_id = $2 AND item_id = $3
+					RETURNING quantity
+				`, it.qty, tenantID, it.itemID).Scan(&qtyAfter); err != nil {
+					// Si el registro de inventario no existía, lo insertamos
+					qtyAfter = it.qty
+					_, _ = tx.Exec(ctx, `
+						INSERT INTO inventory (tenant_id, item_id, quantity, min_stock)
+						VALUES ($1, $2, $3, 0)
+						ON CONFLICT (tenant_id, item_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity
+					`, tenantID, it.itemID, it.qty)
+				}
+
+				_, _ = tx.Exec(ctx, `
+					INSERT INTO inventory_movements (tenant_id, item_id, type, delta, qty_after, note, actor_id)
+					VALUES ($1, $2, 'purchase_receive', $3, $4, $5, $6)
+				`, tenantID, it.itemID, it.qty, qtyAfter, "Recepción OC "+id, actorID)
+			}
+		}
+
+		_, err := tx.Exec(ctx, `
+			UPDATE purchase_orders SET status = $1, updated_at = now()
+			WHERE id = $2 AND tenant_id = $3
+		`, payload.Status, id, tenantID)
+		return err
+	})
+
+	if err != nil {
+		s.log.Error("error actualizando estado de PO", zap.Error(err))
+		return err
+	}
+
+	return c.JSON(http.StatusOK, map[string]string{
+		"message": "estado de orden de compra actualizado",
+		"status":  payload.Status,
 	})
 }

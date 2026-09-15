@@ -92,6 +92,11 @@ export interface Customer {
   created_at: string;
 }
 
+export interface CustomerHistory {
+  sales: { id: string; total: number; status: string; created_at: string }[];
+  appointments: { id: string; scheduled_start: string; status: string; notes: string }[];
+}
+
 export interface InventoryRow {
   item_id: string;
   name: string;
@@ -145,4 +150,27 @@ export interface Overview {
     expected_amount: number;
     opened_at?: string;
   };
+}
+
+export interface TicketResponse {
+  business_name: string;
+  fiscal_id?: string;
+  ticket_number: string;
+  date: string;
+  cashier_name: string;
+  customer_name?: string;
+  items: {
+    name: string;
+    quantity: number;
+    unit_price: number;
+    discount_pct: number;
+    line_total: number;
+  }[];
+  subtotal: number;
+  discount_amt: number;
+  tax_amt: number;
+  total: number;
+  pay_method: string;
+  plain_text: string;
+  status: string;
 }

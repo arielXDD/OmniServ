@@ -8,6 +8,7 @@ import '../widgets/widgets.dart';
 import 'login_screen.dart';
 import 'sub/clientes_screen.dart';
 import 'sub/inventario_screen.dart';
+import 'sub/proveedores_screen.dart';
 import 'sub/reportes_screen.dart';
 import 'sub/ajustes_screen.dart';
 
@@ -88,6 +89,13 @@ class MasScreen extends StatelessWidget {
           title: 'Inventario',
           subtitle: '${state.inventory.length} ítems · ${state.lowStock.length} en stock crítico',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventarioScreen())),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.store_outlined,
+          title: 'Proveedores',
+          subtitle: '${state.suppliers.length} registrados',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProveedoresScreen())),
         ),
         const Hairline(),
         _NavRow(

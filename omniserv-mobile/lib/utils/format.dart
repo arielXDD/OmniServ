@@ -6,6 +6,10 @@ final _dateShort = DateFormat('dd MMM', 'es_MX');
 
 String money(double v) => _mxn.format(v);
 
+String dateYmd(DateTime dt) {
+  return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+}
+
 String timeHm(String iso) {
   try {
     return _hm.format(DateTime.parse(iso).toLocal());

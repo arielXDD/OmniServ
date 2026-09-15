@@ -31,6 +31,14 @@ class ApiClient {
 
   Future<void> setBaseUrl(String url) async {
     var formatted = url.trim();
+    if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
+      formatted = 'http://$formatted';
+    }
+    // Corregir si se escribió punto en vez de dos puntos antes del puerto (ej: 192.168.2.81.8080 -> 192.168.2.81:8080)
+    final dotPortRegex = RegExp(r'^(https?://\d+\.\d+\.\d+\.\d+)\.(\d{2,5})(.*)$');
+    if (dotPortRegex.hasMatch(formatted)) {
+      formatted = formatted.replaceAllMapped(dotPortRegex, (m) => '${m[1]}:${m[2]}${m[3]}');
+    }
     if (formatted.endsWith('/')) {
       formatted = formatted.substring(0, formatted.length - 1);
     }

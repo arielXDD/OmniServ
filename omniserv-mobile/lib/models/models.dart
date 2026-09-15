@@ -22,6 +22,14 @@ class User {
         role: j['role'] ?? 'staff',
         tenantId: j['tenant_id'] ?? '',
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'name': name,
+        'role': role,
+        'tenant_id': tenantId,
+      };
 }
 
 class CatalogItem {
@@ -49,6 +57,15 @@ class CatalogItem {
         taxRatePct: (j['tax_rate_pct'] ?? 16).toDouble(),
         isActive: j['is_active'] ?? true,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'type': type,
+        'base_price': basePrice,
+        'tax_rate_pct': taxRatePct,
+        'is_active': isActive,
+      };
 }
 
 class CartLine {
@@ -84,6 +101,13 @@ class Shift {
         expectedAmount: (j['expected_amount'] ?? 0).toDouble(),
         isOpen: j['status'] == 'open',
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'opening_amount': openingAmount,
+        'expected_amount': expectedAmount,
+        'status': isOpen ? 'open' : 'closed',
+      };
 }
 
 class Appointment {
@@ -135,6 +159,14 @@ class Customer {
         email: j['email'],
         notes: j['notes'],
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'full_name': fullName,
+        'phone': phone,
+        'email': email,
+        'notes': notes,
+      };
 }
 
 class CustomerHistory {
@@ -236,4 +268,40 @@ class Overview {
         recentSales: (j['recent_sales'] as List? ?? []).map((s) => RecentSale.fromJson(s)).toList(),
         shift: j['shift'] ?? {'open': false, 'expected_amount': 0},
       );
+}
+
+class Supplier {
+  final String id;
+  final String name;
+  final String contactName;
+  final String email;
+  final String phone;
+  final String status;
+
+  const Supplier({
+    required this.id,
+    required this.name,
+    required this.contactName,
+    required this.email,
+    required this.phone,
+    required this.status,
+  });
+
+  factory Supplier.fromJson(Map<String, dynamic> j) => Supplier(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        contactName: (j['contact_name'] ?? '').toString(),
+        email: (j['email'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        status: (j['status'] ?? 'active').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'contact_name': contactName,
+        'email': email,
+        'phone': phone,
+        'status': status,
+      };
 }

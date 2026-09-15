@@ -17,6 +17,7 @@ class AgendaScreen extends StatefulWidget {
 class _AgendaScreenState extends State<AgendaScreen> {
   bool _showForm = false;
   bool _saving = false;
+  String? _statusFilter;
 
   final _notesCtrl = TextEditingController();
   DateTime _selectedDate = DateTime.now().add(const Duration(hours: 1));
@@ -92,6 +93,9 @@ class _AgendaScreenState extends State<AgendaScreen> {
     final state = context.watch<AppState>();
     final appts = List<Appointment>.from(state.appointments)
       ..sort((a, b) => a.scheduledStart.compareTo(b.scheduledStart));
+    final filteredAppts = _statusFilter == null
+        ? appts
+        : appts.where((a) => a.status == _statusFilter).toList();
 
     return RefreshIndicator(
       color: OmniColors.ink,
@@ -175,12 +179,56 @@ class _AgendaScreenState extends State<AgendaScreen> {
           ],
 
           const SizedBox(height: 16),
+          const Hairline(),
+          const SizedBox(height: 12),
+
+          // Chips de filtro
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _FilterChip(
+                  label: 'Todas',
+                  selected: _statusFilter == null,
+                  onTap: () => setState(() => _statusFilter = null),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Pendientes',
+                  selected: _statusFilter == 'pending',
+                  onTap: () => setState(() => _statusFilter = 'pending'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Confirmadas',
+                  selected: _statusFilter == 'confirmed',
+                  onTap: () => setState(() => _statusFilter = 'confirmed'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Completadas',
+                  selected: _statusFilter == 'completed',
+                  onTap: () => setState(() => _statusFilter = 'completed'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Canceladas',
+                  selected: _statusFilter == 'cancelled',
+                  onTap: () => setState(() => _statusFilter = 'cancelled'),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          const Hairline(),
+          const SizedBox(height: 12),
 
           // Lista de citas
-          if (appts.isEmpty)
-            const EmptyHint('No hay citas registradas.')
+          if (filteredAppts.isEmpty)
+            const EmptyHint('No hay citas que coincidan con el filtro.')
           else
-            ...appts.map((a) => _ApptCard(
+            ...filteredAppts.map((a) => _ApptCard(
               appt: a,
               onStatusChange: (status) => context.read<AppState>().updateAppointmentStatus(a.id, status),
             )),
@@ -318,6 +366,37 @@ class _StatusMenu extends StatelessWidget {
         const PopupMenuItem(value: 'no_show', child: Text('No show')),
         const PopupMenuItem(value: 'cancelled', child: Text('Cancelar')),
       ],
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(2),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? OmniColors.ink : OmniColors.paper,
+          border: Border.all(color: selected ? OmniColors.ink : OmniColors.dividerStrong),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? Colors.white : OmniColors.ink,
+          ),
+        ),
+      ),
     );
   }
 }

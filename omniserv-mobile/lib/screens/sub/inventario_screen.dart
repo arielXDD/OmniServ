@@ -17,6 +17,74 @@ class _InventarioScreenState extends State<InventarioScreen> {
   String _search = '';
   String? _adjustingItemId;
 
+  bool _showForm = false;
+  bool _savingItem = false;
+  String _itemType = 'product'; // 'product' | 'service'
+  final _nameCtrl = TextEditingController();
+  final _priceCtrl = TextEditingController();
+  final _skuCtrl = TextEditingController();
+  final _initialQtyCtrl = TextEditingController(text: '0');
+  final _minStockCtrl = TextEditingController(text: '2');
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _priceCtrl.dispose();
+    _skuCtrl.dispose();
+    _initialQtyCtrl.dispose();
+    _minStockCtrl.dispose();
+    super.dispose();
+  }
+
+  void _clearForm() {
+    _nameCtrl.clear();
+    _priceCtrl.clear();
+    _skuCtrl.clear();
+    _initialQtyCtrl.text = '0';
+    _minStockCtrl.text = '2';
+    _itemType = 'product';
+  }
+
+  Future<void> _saveNewItem(AppState state) async {
+    final name = _nameCtrl.text.trim();
+    final price = double.tryParse(_priceCtrl.text.trim()) ?? 0;
+    if (name.isEmpty || price <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa un nombre y precio válidos'), backgroundColor: OmniColors.rose),
+      );
+      return;
+    }
+
+    setState(() => _savingItem = true);
+    final initialQty = double.tryParse(_initialQtyCtrl.text.trim()) ?? 0;
+    final minStock = double.tryParse(_minStockCtrl.text.trim()) ?? 0;
+
+    final err = await state.createCatalogItem(
+      name: name,
+      type: _itemType,
+      sku: _skuCtrl.text.trim(),
+      basePrice: price,
+      trackInventory: _itemType == 'product',
+      initialQty: initialQty,
+      minStock: minStock,
+    );
+
+    if (mounted) {
+      setState(() => _savingItem = false);
+      if (err != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err), backgroundColor: OmniColors.rose),
+        );
+      } else {
+        _clearForm();
+        setState(() => _showForm = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('¡Ítem registrado en catálogo!'), backgroundColor: OmniColors.cash),
+        );
+      }
+    }
+  }
+
   Future<void> _adjust(AppState state, InventoryItem item, double delta) async {
     setState(() => _adjustingItemId = item.id);
     final err = await state.adjustStock(item.id, delta);
@@ -156,6 +224,17 @@ class _InventarioScreenState extends State<InventarioScreen> {
           child: Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
         ),
         actions: [
+          if (canAdjust)
+            IconButton(
+              tooltip: 'Nuevo ítem / producto',
+              icon: Icon(_showForm ? Icons.close : Icons.add),
+              onPressed: () {
+                setState(() {
+                  _showForm = !_showForm;
+                  if (!_showForm) _clearForm();
+                });
+              },
+            ),
           IconButton(
             tooltip: 'Solo críticos',
             icon: Icon(
@@ -168,6 +247,106 @@ class _InventarioScreenState extends State<InventarioScreen> {
       ),
       body: Column(
         children: [
+          if (_showForm) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'ALTA DE PRODUCTO / SERVICIO',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: OmniColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _itemType == 'product' ? OmniColors.ink : Colors.transparent,
+                            foregroundColor: _itemType == 'product' ? Colors.white : OmniColors.ink,
+                          ),
+                          onPressed: () => setState(() => _itemType = 'product'),
+                          child: const Text('Producto'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _itemType == 'service' ? OmniColors.ink : Colors.transparent,
+                            foregroundColor: _itemType == 'service' ? Colors.white : OmniColors.ink,
+                          ),
+                          onPressed: () => setState(() => _itemType = 'service'),
+                          child: const Text('Servicio'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nombre del ítem *', hintText: 'Ej. Pomada Mate / Corte'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _priceCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'Precio base (\$)', hintText: '150.00'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _skuCtrl,
+                          decoration: const InputDecoration(labelText: 'SKU / Código', hintText: 'OPC-123'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_itemType == 'product') ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _initialQtyCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Stock inicial', hintText: '10'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _minStockCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Stock mínimo', hintText: '3'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: _savingItem ? null : () => _saveNewItem(state),
+                    child: _savingItem
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text('Guardar en Catálogo'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Hairline(),
+                ],
+              ),
+            ),
+          ],
           // Búsqueda
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -190,7 +369,7 @@ class _InventarioScreenState extends State<InventarioScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const Hairline(),
+                      separatorBuilder: (_, _) => const Hairline(),
                       itemBuilder: (_, i) {
                         final item = items[i];
                         final isBusy = _adjustingItemId == item.id;

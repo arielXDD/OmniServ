@@ -1,17 +1,12 @@
 <script lang="ts">
-  import type { Customer } from '../lib/types';
+  import type { Customer, CustomerHistory } from '../lib/types';
   import { money, timeHm } from '../lib/format';
-
-  type Hist = {
-    sales: { id: string; total: number; status: string; created_at: string }[];
-    appointments: { id: string; scheduled_start: string; status: string; notes: string }[];
-  };
 
   let { customers, onCreate, onUpdate, onHistory }: {
     customers: Customer[];
     onCreate: (p: { full_name: string; phone: string; email: string; notes: string }) => void;
     onUpdate: (id: string, p: { full_name: string; phone: string; email: string; notes: string }) => void;
-    onHistory: (id: string) => Promise<Hist>;
+    onHistory: (id: string) => Promise<CustomerHistory>;
   } = $props();
 
   let editing = $state<string | null>(null);
@@ -19,7 +14,7 @@
   let phone = $state('');
   let email = $state('');
   let notes = $state('');
-  let hist = $state<Hist | null>(null);
+  let hist = $state<CustomerHistory | null>(null);
   let histFor = $state<string | null>(null);
 
   function fill(c: Customer) {

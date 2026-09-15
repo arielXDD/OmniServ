@@ -6,6 +6,8 @@ import '../../state/app_state.dart';
 import '../../theme/omni_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/widgets.dart';
+import '../../widgets/ticket_modal.dart';
+import '../../services/ticket_service.dart';
 
 class ReportesScreen extends StatelessWidget {
   const ReportesScreen({super.key});
@@ -233,8 +235,33 @@ class _SaleRow extends StatelessWidget {
                 StatusPill(payLabel(sale.payMethod)),
                 const SizedBox(width: 8),
                 Text(money(sale.total), style: mono.copyWith(fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 4),
+                IconButton(
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18, color: OmniColors.ink),
+                  tooltip: 'Ver / Reimprimir ticket',
+                  onPressed: () {
+                    final appState = context.read<AppState>();
+                    final ticket = TicketData(
+                      ticketNumber: sale.ticketNumber,
+                      date: DateTime.tryParse(sale.createdAt) ?? DateTime.now(),
+                      cashierName: appState.user?.name ?? 'Cajero',
+                      customerName: sale.customerName,
+                      items: [
+                        TicketItem(
+                          name: sale.itemSummary,
+                          quantity: 1,
+                          unitPrice: sale.total,
+                          lineTotal: sale.total,
+                        ),
+                      ],
+                      subtotal: sale.total,
+                      total: sale.total,
+                      payMethod: sale.payMethod,
+                    );
+                    showTicketModal(context, ticket);
+                  },
+                ),
                 if (canVoid && sale.status != 'voided') ...[
-                  const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.cancel_outlined, size: 18, color: OmniColors.rose),
                     tooltip: 'Anular ticket',

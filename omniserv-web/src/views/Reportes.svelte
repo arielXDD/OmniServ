@@ -2,11 +2,12 @@
   import type { Overview, RecentSale } from '../lib/types';
   import { money, payLabel, payClass, timeHm } from '../lib/format';
 
-  let { overview, salesHistory, canVoid, onVoid }: {
+  let { overview, salesHistory, canVoid, onVoid, onPrintTicket }: {
     overview: Overview | null;
     salesHistory: RecentSale[];
     canVoid: boolean;
     onVoid: (id: string) => void;
+    onPrintTicket: (id: string) => void;
   } = $props();
 </script>
 
@@ -23,7 +24,7 @@
     <div><span class="muted">Tickets mes</span><strong>{overview?.month_sales_count ?? 0}</strong></div>
   </div>
   <table class="ui-table">
-    <thead><tr><th>Ticket</th><th>Cliente</th><th>Ítem</th><th>Total</th><th>Pago</th><th>Estado</th><th>Hora</th><th></th></tr></thead>
+    <thead><tr><th>Ticket</th><th>Cliente</th><th>Ítem</th><th>Total</th><th>Pago</th><th>Estado</th><th>Hora</th><th>Acciones</th></tr></thead>
     <tbody>
       {#each salesHistory as s}
         <tr>
@@ -34,7 +35,8 @@
           <td><span class="status-pill {payClass(s.pay_method)}">{payLabel(s.pay_method)}</span></td>
           <td>{s.status}</td>
           <td>{timeHm(s.created_at)}</td>
-          <td>
+          <td style="display: flex; gap: 6px;">
+            <button class="btn-outline" onclick={() => onPrintTicket(s.id)}>Ticket</button>
             {#if canVoid && s.status === 'confirmed'}
               <button class="btn-outline" onclick={() => onVoid(s.id)}>Anular</button>
             {/if}

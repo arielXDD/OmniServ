@@ -223,7 +223,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       itemCount: customers.length,
-                      separatorBuilder: (_, __) => const Hairline(),
+                      separatorBuilder: (_, _) => const Hairline(),
                       itemBuilder: (_, i) {
                         final c = customers[i];
                         return Padding(

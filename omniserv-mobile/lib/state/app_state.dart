@@ -1,8 +1,32 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
+import '../services/offline_service.dart';
+import '../services/ticket_service.dart';
 
 enum LoadState { idle, loading, error }
+
+class LoginResult {
+  final bool success;
+  final bool mfaRequired;
+  final String? mfaToken;
+  final String? error;
+
+  LoginResult.success() : success = true, mfaRequired = false, mfaToken = null, error = null;
+  LoginResult.mfa(this.mfaToken) : success = false, mfaRequired = true, error = null;
+  LoginResult.failure(this.error) : success = false, mfaRequired = false, mfaToken = null;
+}
+
+class SaleResult {
+  final bool success;
+  final bool isOffline;
+  final String? error;
+  final TicketData? ticket;
+
+  SaleResult.success(this.ticket) : success = true, isOffline = false, error = null;
+  SaleResult.offline(this.ticket) : success = true, isOffline = true, error = null;
+  SaleResult.failure(this.error) : success = false, isOffline = false, ticket = null;
+}
 
 class AppState extends ChangeNotifier {
   // ─── Auth ────────────────────────────────────────────────────────────
@@ -43,12 +67,16 @@ class AppState extends ChangeNotifier {
   // ─── Customers ───────────────────────────────────────────────────────
   List<Customer> customers = [];
 
-  // ─── Inventory ───────────────────────────────────────────────────────
+  // ─── Inventory & Suppliers ───────────────────────────────────────────
   List<InventoryItem> inventory = [];
   List<InventoryItem> get lowStock => inventory.where((i) => i.isLow).toList();
+  List<Supplier> suppliers = [];
 
   // ─── Overview ────────────────────────────────────────────────────────
   Overview? overview;
+
+  // ─── Offline Queue Count ─────────────────────────────────────────────
+  int pendingOfflineCount = 0;
 
   // ─── Toast ───────────────────────────────────────────────────────────
   String? toastMsg;
@@ -87,6 +115,11 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
+  Future<void> refreshOfflineCount() async {
+    final queue = await offline.getQueue();
+    _set(() => pendingOfflineCount = queue.length);
+  }
+
   Future<void> loadAll() async {
     _set(() => loadState = LoadState.loading);
     try {
@@ -96,10 +129,14 @@ class AppState extends ChangeNotifier {
         _loadAppointments(),
         _loadCustomers(),
         _loadInventory(),
+        _loadSuppliers(),
         _loadOverview(),
+        refreshOfflineCount(),
       ]);
       _set(() => loadState = LoadState.idle);
     } catch (e) {
+      // Si falla la red, cargar desde el almacenamiento local offline
+      await _loadFromOfflineCache();
       _set(() {
         loadState = LoadState.error;
         loadError = e.toString();
@@ -107,12 +144,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadFromOfflineCache() async {
+    final cachedCatalog = await offline.getCachedCatalog();
+    final cachedCustomers = await offline.getCachedCustomers();
+    final cachedShift = await offline.getCachedShift();
+    final queue = await offline.getQueue();
+
+    _set(() {
+      if (cachedCatalog.isNotEmpty) catalog = cachedCatalog;
+      if (cachedCustomers.isNotEmpty) customers = cachedCustomers;
+      if (cachedShift != null) shift = cachedShift;
+      pendingOfflineCount = queue.length;
+    });
+  }
+
   Future<void> _loadShift() async {
     try {
       final data = await api.get('/pos/shifts/current');
-      _set(() => shift = Shift.fromJson(data));
+      final s = Shift.fromJson(data);
+      _set(() => shift = s);
+      await offline.cacheShift(s);
     } catch (_) {
-      _set(() => shift = null);
+      final cached = await offline.getCachedShift();
+      _set(() => shift = cached);
     }
   }
 
@@ -120,8 +174,15 @@ class AppState extends ChangeNotifier {
     try {
       final data = await api.get('/sync/catalog');
       final items = (data['items'] as List? ?? []).map((i) => CatalogItem.fromJson(i)).toList();
-      _set(() => catalog = items.where((i) => i.isActive).toList());
-    } catch (_) {}
+      final active = items.where((i) => i.isActive).toList();
+      _set(() => catalog = active);
+      await offline.cacheCatalog(active);
+    } catch (_) {
+      final cached = await offline.getCachedCatalog();
+      if (cached.isNotEmpty) {
+        _set(() => catalog = cached);
+      }
+    }
   }
 
   Future<void> _loadAppointments() async {
@@ -134,8 +195,15 @@ class AppState extends ChangeNotifier {
   Future<void> _loadCustomers() async {
     try {
       final data = await api.get('/customers');
-      _set(() => customers = (data as List? ?? []).map((c) => Customer.fromJson(c)).toList());
-    } catch (_) {}
+      final list = (data as List? ?? []).map((c) => Customer.fromJson(c)).toList();
+      _set(() => customers = list);
+      await offline.cacheCustomers(list);
+    } catch (_) {
+      final cached = await offline.getCachedCustomers();
+      if (cached.isNotEmpty) {
+        _set(() => customers = cached);
+      }
+    }
   }
 
   Future<String?> updateCustomer(String id, {
@@ -169,6 +237,47 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<String?> createCatalogItem({
+    required String name,
+    required String type,
+    String? sku,
+    required double basePrice,
+    double taxRatePct = 16.0,
+    bool trackInventory = false,
+    double minStock = 0,
+    double initialQty = 0,
+  }) async {
+    try {
+      await api.post('/catalog/items', {
+        'name': name,
+        'type': type,
+        'sku': sku ?? '',
+        'base_price': basePrice,
+        'tax_rate_pct': taxRatePct,
+        'track_inventory': trackInventory,
+        'min_stock': minStock,
+        'initial_qty': initialQty,
+      });
+      await Future.wait([_loadCatalog(), _loadInventory(), _loadOverview()]);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al crear ítem en catálogo';
+    }
+  }
+
+  Future<String?> openCashDrawer() async {
+    try {
+      await api.post('/pos/drawer/open', {});
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al registrar apertura de cajón';
+    }
+  }
+
   Future<void> _loadInventory() async {
     try {
       final data = await api.get('/inventory');
@@ -192,6 +301,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadSuppliers() async {
+    try {
+      final data = await api.get('/inventory/suppliers');
+      _set(() => suppliers = (data as List? ?? []).map((s) => Supplier.fromJson(s)).toList());
+    } catch (_) {}
+  }
+
+  Future<String?> createSupplier({
+    required String name,
+    String? contactName,
+    String? email,
+    String? phone,
+  }) async {
+    try {
+      await api.post('/inventory/suppliers', {
+        'name': name,
+        'contact_name': contactName ?? '',
+        'email': email ?? '',
+        'phone': phone ?? '',
+      });
+      await _loadSuppliers();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Error al registrar proveedor';
+    }
+  }
+
   Future<void> _loadOverview() async {
     try {
       final data = await api.get('/reports/overview');
@@ -200,12 +338,38 @@ class AppState extends ChangeNotifier {
   }
 
   // ─── Auth Actions ─────────────────────────────────────────────────────
-  Future<String?> login(String email, String password) async {
+  Future<LoginResult> login(String email, String password) async {
     try {
       final data = await api.post('/auth/login', {
         'email': email,
         'password': password,
         'audience': 'mobile',
+      });
+
+      if (data['mfa_required'] == true) {
+        return LoginResult.mfa(data['mfa_token'] as String?);
+      }
+
+      final token = data['access_token'] ?? data['token'];
+      if (token != null) {
+        await api.saveToken(token);
+      }
+      final meData = await api.get('/auth/me');
+      _set(() => user = User.fromJson(meData));
+      await loadAll();
+      return LoginResult.success();
+    } on ApiException catch (e) {
+      return LoginResult.failure(e.message);
+    } catch (e) {
+      return LoginResult.failure('Error de conexión: $e');
+    }
+  }
+
+  Future<String?> loginMFA(String mfaToken, String code) async {
+    try {
+      final data = await api.post('/auth/login/mfa', {
+        'mfa_token': mfaToken,
+        'code': code,
       });
       final token = data['access_token'] ?? data['token'];
       if (token != null) {
@@ -214,11 +378,35 @@ class AppState extends ChangeNotifier {
       final meData = await api.get('/auth/me');
       _set(() => user = User.fromJson(meData));
       await loadAll();
-      return null; // sin error
+      return null;
     } on ApiException catch (e) {
       return e.message;
     } catch (e) {
-      return 'Error de conexión: $e';
+      return 'Error de verificación: $e';
+    }
+  }
+
+  Future<String?> enrollDevice({required String pairingCode, required String deviceName}) async {
+    try {
+      final data = await api.post('/auth/devices/enroll', {
+        'pairing_code': pairingCode.trim().toUpperCase(),
+        'device_name': deviceName.trim(),
+        'device_type': 'mobile',
+        'os_info': 'Android / iOS',
+        'app_version': '1.0.0',
+      });
+      final token = data['access_token'] ?? data['token'];
+      if (token != null) {
+        await api.saveToken(token);
+      }
+      final meData = await api.get('/auth/me');
+      _set(() => user = User.fromJson(meData));
+      await loadAll();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Error de vinculación: $e';
     }
   }
 
@@ -233,6 +421,7 @@ class AppState extends ChangeNotifier {
       customers = [];
       inventory = [];
       overview = null;
+      pendingOfflineCount = 0;
     });
   }
 
@@ -240,7 +429,9 @@ class AppState extends ChangeNotifier {
   Future<String?> openShift(double amount) async {
     try {
       final data = await api.post('/pos/shifts', {'opening_amount': amount});
-      _set(() => shift = Shift.fromJson(data));
+      final s = Shift.fromJson(data);
+      _set(() => shift = s);
+      await offline.cacheShift(s);
       await _loadOverview();
       return null;
     } on ApiException catch (e) {
@@ -255,6 +446,7 @@ class AppState extends ChangeNotifier {
     try {
       await api.post('/pos/shifts/${shift!.id}/close', {'closing_amount': closingAmount});
       _set(() => shift = null);
+      await offline.cacheShift(null);
       await _loadOverview();
       return null;
     } on ApiException catch (e) {
@@ -301,32 +493,102 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> pay(String method, {String? customerId}) async {
-    if (shift == null) return 'No hay turno abierto';
-    if (cart.isEmpty) return 'El carrito está vacío';
+  // ─── POS Cobro & Ticket & Offline Queue ─────────────────────────────────
+  Future<SaleResult> pay(String method, {String? customerId}) async {
+    if (shift == null) return SaleResult.failure('No hay turno abierto');
+    if (cart.isEmpty) return SaleResult.failure('El carrito está vacío');
+
+    // Construir desglose de ticket
+    final items = cart
+        .map((l) => TicketItem(
+              name: l.item.name,
+              quantity: l.quantity,
+              unitPrice: l.item.basePrice,
+              discountPct: l.discountPct,
+              lineTotal: l.lineTotal,
+            ))
+        .toList();
+
+    final total = cartTotal;
+    final subtotal = cart.fold(0.0, (s, l) => s + (l.item.basePrice * l.quantity));
+    final discountTotal = cart.fold(
+        0.0, (s, l) => s + (l.item.basePrice * l.quantity * (l.discountPct / 100)));
+    final customer = customers.where((c) => c.id == customerId).firstOrNull;
+
+    final lines = cart
+        .map((l) => {
+              'catalog_item_id': l.item.id,
+              'quantity': l.quantity,
+              'discount_pct': l.discountPct,
+            })
+        .toList();
+
+    final payload = {
+      'shift_id': shift!.id,
+      'lines': lines,
+      'pay_method': method,
+      if (customerId != null && customerId.isNotEmpty) 'customer_id': customerId,
+    };
+
     try {
-      final lines = cart
-          .map((l) => {
-                'catalog_item_id': l.item.id,
-                'quantity': l.quantity,
-                'discount_pct': l.discountPct,
-              })
-          .toList();
-      await api.post('/pos/sales', {
-        'shift_id': shift!.id,
-        'lines': lines,
-        'pay_method': method,
-        if (customerId != null && customerId.isNotEmpty) 'customer_id': customerId,
-      });
+      final res = await api.post('/pos/sales', payload);
+      final ticketNum = res['ticket_number']?.toString() ?? '${DateTime.now().millisecondsSinceEpoch % 10000}';
+
+      final ticket = TicketData(
+        ticketNumber: ticketNum,
+        date: DateTime.now(),
+        cashierName: user?.name ?? 'Cajero',
+        customerName: customer?.fullName,
+        items: items,
+        subtotal: subtotal,
+        discountTotal: discountTotal,
+        total: total,
+        payMethod: method,
+      );
+
       cartClear();
       await Future.wait([_loadShift(), _loadOverview()]);
       toast('¡Venta registrada!');
-      return null;
-    } on ApiException catch (e) {
-      return e.message;
-    } catch (_) {
-      return 'Error al registrar venta';
+      return SaleResult.success(ticket);
+    } catch (e) {
+      // Si falla por problemas de red o servidor no disponible, encolar offline
+      await offline.enqueueSale(
+        payload: payload,
+        total: total,
+        payMethod: method,
+        itemsCount: cartCount,
+      );
+
+      final queue = await offline.getQueue();
+      _set(() => pendingOfflineCount = queue.length);
+
+      final offlineTicketNum = 'OFF-${DateTime.now().millisecondsSinceEpoch % 10000}';
+      final ticket = TicketData(
+        ticketNumber: offlineTicketNum,
+        date: DateTime.now(),
+        cashierName: user?.name ?? 'Cajero',
+        customerName: customer?.fullName,
+        items: items,
+        subtotal: subtotal,
+        discountTotal: discountTotal,
+        total: total,
+        payMethod: method,
+      );
+
+      cartClear();
+      toast('¡Venta guardada en cola offline!');
+      return SaleResult.offline(ticket);
     }
+  }
+
+  Future<int> syncOfflineSales() async {
+    final synced = await offline.syncQueue(api);
+    if (synced > 0) {
+      await refreshOfflineCount();
+      await Future.wait([_loadShift(), _loadOverview()]);
+      toast('Se sincronizaron $synced venta(s) offline');
+    }
+    return synced;
   }
 
   Future<String?> voidSale(String saleId, {String? reason}) async {

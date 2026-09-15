@@ -1,9 +1,11 @@
 package pos
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -31,6 +33,7 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 	pos := g.Group("/pos", authMW, tenantMW, middleware.RequireModule("pos"))
 
 	// Turno de caja
+	pos.POST("/shifts", s.handleOpenShift, middleware.RBAC("owner", "admin", "cajero"))
 	pos.POST("/shifts/open", s.handleOpenShift, middleware.RBAC("owner", "admin", "cajero"))
 	pos.POST("/shifts/:id/close", s.handleCloseShift, middleware.RBAC("owner", "admin", "cajero"))
 	pos.GET("/shifts/current", s.handleCurrentShift, middleware.RBAC("owner", "admin", "cajero"))
@@ -40,6 +43,8 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 	pos.POST("/sales/:id/void", s.handleVoidSale, middleware.RBAC("owner", "admin"))
 	pos.GET("/sales", s.handleListSales, middleware.RBAC("owner", "admin", "cajero"))
 	pos.GET("/sales/:id", s.handleGetSale, middleware.RBAC("owner", "admin", "cajero"))
+	pos.GET("/sales/:id/ticket", s.handleGetTicket, middleware.RBAC("owner", "admin", "cajero"))
+	pos.GET("/sales/:id/ticket/escpos", s.handleGetTicketEscPos, middleware.RBAC("owner", "admin", "cajero"))
 
 	// Caja
 	pos.POST("/drawer/open", s.handleOpenDrawer, middleware.RBAC("owner", "admin", "cajero"))
@@ -247,6 +252,7 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 	ctx := c.Request().Context()
 
 	var saleID string
+	var ticketNum int64
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		// 1. Verificar que el event_id no existe (idempotencia)
 		var exists bool
@@ -389,12 +395,12 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO sales (
 			    tenant_id, shift_id, device_id, cashier_id, customer_id,
-			    subtotal, tax_amt, total, event_id, origin, client_time, notes
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-			RETURNING id::text
+			    ticket_number, subtotal, tax_amt, total, event_id, origin, client_time, notes
+			) VALUES ($1, $2, $3, $4, $5, nextval('ticket_number_seq'), $6, $7, $8, $9, $10, $11, $12)
+			RETURNING id::text, ticket_number
 		`, tenantID, req.ShiftID, devIDPtr, cashierID, custIDPtr,
 			subtotal, taxTotal, total, req.EventID, origin, req.ClientTime, req.Notes,
-		).Scan(&saleID); err != nil {
+		).Scan(&saleID, &ticketNum); err != nil {
 			return fmt.Errorf("insertar venta: %w", err)
 		}
 
@@ -446,9 +452,10 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 	s.auditAsync(tenantID, cashierID, "sale.create", "sale", saleID,
 		map[string]interface{}{"event_id": req.EventID}, "info")
 
-	return c.JSON(http.StatusCreated, map[string]string{
-		"sale_id": saleID,
-		"message": "venta registrada",
+	return c.JSON(http.StatusCreated, map[string]interface{}{
+		"sale_id":       saleID,
+		"ticket_number": ticketNum,
+		"message":       "venta registrada",
 	})
 }
 
@@ -622,3 +629,274 @@ func (s *Service) auditAsync(tenantID, actorID, action, resourceType, resourceID
 		})
 	}()
 }
+
+// ─── Ticket Generation & Printing DTOs & Handlers ────────────────────────────
+
+type TicketItemDTO struct {
+	Name        string  `json:"name"`
+	Quantity    float64 `json:"quantity"`
+	UnitPrice   float64 `json:"unit_price"`
+	DiscountPct float64 `json:"discount_pct"`
+	LineTotal   float64 `json:"line_total"`
+}
+
+type TicketResponse struct {
+	BusinessName string          `json:"business_name"`
+	FiscalID     string          `json:"fiscal_id,omitempty"`
+	TicketNumber string          `json:"ticket_number"`
+	Date         time.Time       `json:"date"`
+	CashierName  string          `json:"cashier_name"`
+	CustomerName string          `json:"customer_name,omitempty"`
+	Items        []TicketItemDTO `json:"items"`
+	Subtotal     float64         `json:"subtotal"`
+	DiscountAmt  float64         `json:"discount_amt"`
+	TaxAmt       float64         `json:"tax_amt"`
+	Total        float64         `json:"total"`
+	PayMethod    string          `json:"pay_method"`
+	PlainText    string          `json:"plain_text"`
+	Status       string          `json:"status"`
+}
+
+func (s *Service) fetchTicketData(ctx context.Context, tenantID, saleID string) (*TicketResponse, error) {
+	var t TicketResponse
+	t.Items = []TicketItemDTO{}
+
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// 1. Obtener datos de la empresa (tenant)
+		var tenantName string
+		if err := tx.QueryRow(ctx, `SELECT name FROM tenants WHERE id = $1`, tenantID).Scan(&tenantName); err == nil && tenantName != "" {
+			t.BusinessName = tenantName
+		} else {
+			t.BusinessName = "OmniServ POS"
+		}
+
+		// 2. Obtener datos de la venta
+		var ticketNum *int64
+		var customerName *string
+		var cashierName string
+		var payMethod *string
+
+		row := tx.QueryRow(ctx, `
+			SELECT s.ticket_number, s.subtotal, s.discount_amt, s.tax_amt, s.total,
+			       s.status, s.server_time, COALESCE(u.full_name, 'Cajero'), cu.full_name,
+			       (SELECT sp.method FROM sale_payments sp WHERE sp.sale_id = s.id LIMIT 1)
+			FROM sales s
+			LEFT JOIN users u ON u.id = s.cashier_id
+			LEFT JOIN customers cu ON cu.id = s.customer_id
+			WHERE s.id = $1 AND s.tenant_id = $2
+		`, saleID, tenantID)
+
+		if err := row.Scan(
+			&ticketNum, &t.Subtotal, &t.DiscountAmt, &t.TaxAmt, &t.Total,
+			&t.Status, &t.Date, &cashierName, &customerName, &payMethod,
+		); err != nil {
+			return err
+		}
+
+		if ticketNum != nil {
+			t.TicketNumber = fmt.Sprintf("%d", *ticketNum)
+		} else {
+			t.TicketNumber = saleID[:8]
+		}
+		t.CashierName = cashierName
+		if customerName != nil {
+			t.CustomerName = *customerName
+		}
+		if payMethod != nil {
+			t.PayMethod = *payMethod
+		} else {
+			t.PayMethod = "cash"
+		}
+
+		// 3. Obtener ítems
+		rows, err := tx.Query(ctx, `
+			SELECT item_name, quantity, unit_price, discount_pct, line_total
+			FROM sale_items
+			WHERE sale_id = $1 AND tenant_id = $2
+			ORDER BY id ASC
+		`, saleID, tenantID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var it TicketItemDTO
+			if err := rows.Scan(&it.Name, &it.Quantity, &it.UnitPrice, &it.DiscountPct, &it.LineTotal); err != nil {
+				return err
+			}
+			t.Items = append(t.Items, it)
+		}
+		return rows.Err()
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	t.PlainText = renderTicketPlainText(&t)
+	return &t, nil
+}
+
+func renderTicketPlainText(t *TicketResponse) string {
+	const width = 32
+	var sb strings.Builder
+
+	center := func(s string) string {
+		if len(s) >= width {
+			return s[:width]
+		}
+		pad := (width - len(s)) / 2
+		return strings.Repeat(" ", pad) + s
+	}
+
+	divider := func(ch string) string {
+		return strings.Repeat(ch, width)
+	}
+
+	row := func(left, right string) string {
+		if len(left)+len(right) >= width {
+			maxLeft := width - len(right) - 1
+			if maxLeft > 0 && len(left) > maxLeft {
+				left = left[:maxLeft]
+			}
+		}
+		spaces := width - len(left) - len(right)
+		if spaces < 1 {
+			spaces = 1
+		}
+		return left + strings.Repeat(" ", spaces) + right
+	}
+
+	sb.WriteString(center(strings.ToUpper(t.BusinessName)) + "\n")
+	if t.FiscalID != "" {
+		sb.WriteString(center("RFC: "+t.FiscalID) + "\n")
+	}
+	sb.WriteString(divider("=") + "\n")
+	sb.WriteString(row("TICKET #", t.TicketNumber) + "\n")
+	sb.WriteString(row("FECHA:", t.Date.Format("2006-01-02")) + "\n")
+	sb.WriteString(row("HORA:", t.Date.Format("15:04:05")) + "\n")
+	sb.WriteString(row("CAJERO:", t.CashierName) + "\n")
+	if t.CustomerName != "" {
+		sb.WriteString(row("CLIENTE:", t.CustomerName) + "\n")
+	}
+	sb.WriteString(divider("-") + "\n")
+	sb.WriteString(row("CANT DESCRIPCION", "TOTAL") + "\n")
+	sb.WriteString(divider("-") + "\n")
+
+	for _, item := range t.Items {
+		desc := fmt.Sprintf("%.0fx %s", item.Quantity, item.Name)
+		sb.WriteString(row(desc, fmt.Sprintf("$%.2f", item.LineTotal)) + "\n")
+		if item.DiscountPct > 0 {
+			discAmt := item.UnitPrice * item.Quantity * (item.DiscountPct / 100)
+			sb.WriteString(row(fmt.Sprintf("  (Desc %.0f%%)", item.DiscountPct), fmt.Sprintf("-$%.2f", discAmt)) + "\n")
+		}
+	}
+
+	sb.WriteString(divider("-") + "\n")
+	sb.WriteString(row("SUBTOTAL:", fmt.Sprintf("$%.2f", t.Subtotal)) + "\n")
+	if t.DiscountAmt > 0 {
+		sb.WriteString(row("DESCUENTOS:", fmt.Sprintf("-$%.2f", t.DiscountAmt)) + "\n")
+	}
+	if t.TaxAmt > 0 {
+		sb.WriteString(row("IVA INCLUIDO:", fmt.Sprintf("$%.2f", t.TaxAmt)) + "\n")
+	}
+	sb.WriteString(divider("=") + "\n")
+	sb.WriteString(row("TOTAL A PAGAR:", fmt.Sprintf("$%.2f", t.Total)) + "\n")
+	sb.WriteString(divider("=") + "\n")
+	sb.WriteString(row("FORMA DE PAGO:", strings.ToUpper(t.PayMethod)) + "\n\n")
+	sb.WriteString(center("¡Gracias por su preferencia!") + "\n")
+	sb.WriteString(center("Conserve su comprobante") + "\n")
+	sb.WriteString(divider("-") + "\n")
+	sb.WriteString(center("OmniServ Cloud POS") + "\n")
+
+	return sb.String()
+}
+
+func renderTicketEscPos(t *TicketResponse) []byte {
+	var buf bytes.Buffer
+
+	// ESC @ (Initialize)
+	buf.Write([]byte{0x1B, 0x40})
+	// Center alignment: ESC a 1
+	buf.Write([]byte{0x1B, 0x61, 0x01})
+	// Bold + Double height: ESC ! 0x20
+	buf.Write([]byte{0x1B, 0x21, 0x20})
+	buf.WriteString(t.BusinessName + "\n")
+	// Normal text: ESC ! 0x00
+	buf.Write([]byte{0x1B, 0x21, 0x00})
+	if t.FiscalID != "" {
+		buf.WriteString("RFC: " + t.FiscalID + "\n")
+	}
+	buf.WriteString("================================\n")
+	// Left alignment: ESC a 0
+	buf.Write([]byte{0x1B, 0x61, 0x00})
+	buf.WriteString(fmt.Sprintf("Ticket: #%s\n", t.TicketNumber))
+	buf.WriteString(fmt.Sprintf("Fecha:  %s\n", t.Date.Format("2006-01-02 15:04:05")))
+	buf.WriteString(fmt.Sprintf("Cajero: %s\n", t.CashierName))
+	if t.CustomerName != "" {
+		buf.WriteString(fmt.Sprintf("Cliente:%s\n", t.CustomerName))
+	}
+	buf.WriteString("--------------------------------\n")
+
+	for _, item := range t.Items {
+		line := fmt.Sprintf("%.0fx %s", item.Quantity, item.Name)
+		price := fmt.Sprintf("$%.2f", item.LineTotal)
+		spaces := 32 - len(line) - len(price)
+		if spaces < 1 {
+			spaces = 1
+		}
+		buf.WriteString(line + strings.Repeat(" ", spaces) + price + "\n")
+	}
+
+	buf.WriteString("--------------------------------\n")
+	// Bold total: ESC E 1
+	buf.Write([]byte{0x1B, 0x45, 0x01})
+	buf.WriteString(fmt.Sprintf("TOTAL: $%.2f\n", t.Total))
+	buf.Write([]byte{0x1B, 0x45, 0x00})
+	buf.WriteString(fmt.Sprintf("Pago:  %s\n", strings.ToUpper(t.PayMethod)))
+	buf.WriteString("================================\n")
+	// Center alignment: ESC a 1
+	buf.Write([]byte{0x1B, 0x61, 0x01})
+	buf.WriteString("¡Gracias por su compra!\n\n\n\n")
+	// Paper cut: GS V 66 0
+	buf.Write([]byte{0x1D, 0x56, 0x42, 0x00})
+
+	return buf.Bytes()
+}
+
+func (s *Service) handleGetTicket(c echo.Context) error {
+	saleID := c.Param("id")
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
+
+	ticket, err := s.fetchTicketData(ctx, tenantID, saleID)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return echo.NewHTTPError(http.StatusNotFound, "venta no encontrada")
+		}
+		s.log.Error("error generando ticket", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al generar ticket")
+	}
+
+	return c.JSON(http.StatusOK, ticket)
+}
+
+func (s *Service) handleGetTicketEscPos(c echo.Context) error {
+	saleID := c.Param("id")
+	tenantID := middleware.GetTenantID(c)
+	ctx := c.Request().Context()
+
+	ticket, err := s.fetchTicketData(ctx, tenantID, saleID)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return echo.NewHTTPError(http.StatusNotFound, "venta no encontrada")
+		}
+		s.log.Error("error generando ticket escpos", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al generar ticket escpos")
+	}
+
+	bytes := renderTicketEscPos(ticket)
+	return c.Blob(http.StatusOK, "application/octet-stream", bytes)
+}
+

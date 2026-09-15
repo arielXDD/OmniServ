@@ -40,7 +40,7 @@ class AjustesScreen extends StatelessWidget {
             const Hairline(),
             _InfoTile(label: 'Rol', value: user.role.toUpperCase()),
             const Hairline(),
-            _InfoTile(label: 'Tenant ID', value: user.tenantId.substring(0, 8) + '...'),
+            _InfoTile(label: 'Tenant ID', value: '${user.tenantId.substring(0, 8)}...'),
           ],
 
           const SizedBox(height: 24),
@@ -62,6 +62,32 @@ class AjustesScreen extends StatelessWidget {
             _InfoTile(label: 'Efectivo esperado', value: money(shift.expectedAmount)),
             const Hairline(),
             _InfoTile(label: 'Estado', value: 'ABIERTO'),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: OmniColors.ink,
+                side: const BorderSide(color: OmniColors.dividerStrong),
+              ),
+              onPressed: () async {
+                final err = await state.openCashDrawer();
+                if (context.mounted) {
+                  if (err != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(err), backgroundColor: OmniColors.rose),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Apertura de cajón registrada en auditoría'),
+                        backgroundColor: OmniColors.cash,
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: const Icon(Icons.point_of_sale, size: 16),
+              label: const Text('Abrir cajón de dinero (Auditado)'),
+            ),
           ],
 
           const SizedBox(height: 24),

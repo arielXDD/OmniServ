@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
 import '../utils/format.dart';
 import '../widgets/widgets.dart';
+import '../widgets/ticket_modal.dart';
 
 class CobrarScreen extends StatefulWidget {
   const CobrarScreen({super.key});
@@ -23,17 +24,32 @@ class _CobrarScreenState extends State<CobrarScreen> {
     if (_paying) return;
     setState(() => _paying = true);
     final state = context.read<AppState>();
-    final err = await state.pay(method, customerId: _selectedCustomerId);
+    final res = await state.pay(method, customerId: _selectedCustomerId);
     if (!mounted) return;
     setState(() => _paying = false);
-    if (err != null) {
+
+    if (res.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err), backgroundColor: OmniColors.rose),
+        SnackBar(content: Text(res.error!), backgroundColor: OmniColors.rose),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('¡Venta registrada!'), backgroundColor: OmniColors.cash),
-      );
+      if (res.isOffline) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Venta guardada en cola offline! Se sincronizará al volver la red.'),
+            backgroundColor: OmniColors.cash,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('¡Venta registrada con éxito!'), backgroundColor: OmniColors.cash),
+        );
+      }
+
+      if (res.ticket != null) {
+        showTicketModal(context, res.ticket!);
+      }
     }
   }
 
@@ -85,39 +101,76 @@ class _CobrarScreenState extends State<CobrarScreen> {
             _search.isEmpty || i.name.toLowerCase().contains(_search.toLowerCase()))
         .toList();
 
-    return Column(
-      children: [
-        // ─── Catálogo ────────────────────────────────────────────────
-        Expanded(
-          child: ColoredBox(
-            color: OmniColors.paper,
-            child: Column(
-              children: [
-                // Toolbar de búsqueda
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          onChanged: (v) => setState(() => _search = v),
-                          decoration: const InputDecoration(
-                            hintText: 'Buscar servicio o producto',
-                            prefixIcon: Icon(Icons.search, size: 18),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          if (state.pendingOfflineCount > 0)
+            Container(
+              color: OmniColors.roseBg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.cloud_off, size: 16, color: OmniColors.rose),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${state.pendingOfflineCount} venta(s) pendiente(s) de sincronizar',
+                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: OmniColors.rose),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final n = await state.syncOfflineSales();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(n > 0 ? 'Se sincronizaron $n ventas' : 'Sin conexión con el servidor todavía'),
+                            backgroundColor: n > 0 ? OmniColors.cash : OmniColors.rose,
+                          ),
+                        );
+                      }
+                    },
+                    child: const Text('Sincronizar'),
+                  ),
+                ],
+              ),
+            ),
+
+          // ─── Catálogo ────────────────────────────────────────────────
+          Expanded(
+            child: ColoredBox(
+              color: OmniColors.paper,
+              child: Column(
+                children: [
+                  // Toolbar de búsqueda
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            onChanged: (v) => setState(() => _search = v),
+                            decoration: const InputDecoration(
+                              hintText: 'Buscar servicio o producto',
+                              prefixIcon: Icon(Icons.search, size: 18),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            ),
                           ),
                         ),
-                      ),
-                      if (hasShift) ...[
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: () => _closeShiftDialog(context, state, mono),
-                          child: const Text('Cerrar turno'),
-                        ),
+                        if (hasShift) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            ),
+                            onPressed: () => _closeShiftDialog(context, state, mono),
+                            child: const Text('Cerrar turno'),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
 
                 // Lock overlay si no hay turno
                 if (!hasShift)
@@ -157,10 +210,12 @@ class _CobrarScreenState extends State<CobrarScreen> {
           paying: _paying,
         ),
       ],
-    );
-  }
+    ),
+  );
+}
 
   Future<void> _closeShiftDialog(BuildContext context, AppState state, TextStyle mono) async {
+    final messenger = ScaffoldMessenger.of(context);
     final ctrl = TextEditingController(
         text: state.shift?.expectedAmount.toStringAsFixed(2) ?? '0.00');
     final ok = await showDialog<bool>(
@@ -196,12 +251,11 @@ class _CobrarScreenState extends State<CobrarScreen> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    if (ok != true) return;
     final amount = double.tryParse(ctrl.text) ?? 0;
     final err = await state.closeShift(amount);
-    if (!mounted) return;
     if (err != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text(err), backgroundColor: OmniColors.rose),
       );
     }

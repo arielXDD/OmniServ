@@ -6,8 +6,8 @@
   } from 'lucide-svelte';
   import { api, login, logout, getUser, tryRefresh } from './lib/api';
   import type {
-    Tab, CatalogItem, CartLine, Shift, Appointment, Customer,
-    InventoryRow, Supplier, Overview, RecentSale, User, Staff, Device, TenantSettings,
+    Tab, CatalogItem, CartLine, Shift, Appointment, Customer, CustomerHistory,
+    InventoryRow, Supplier, Overview, RecentSale, User, Staff, Device, TenantSettings, TicketResponse,
   } from './lib/types';
   import Inicio from './views/Inicio.svelte';
   import Pos from './views/Pos.svelte';
@@ -35,6 +35,7 @@
   let devices = $state<Device[]>([]);
   let lastPairing = $state<string | null>(null);
   let tenant = $state<TenantSettings | null>(null);
+  let activeTicket = $state<TicketResponse | null>(null);
 
   let email = $state('admin@demo.com');
   let password = $state('OmniServ2026!');
@@ -169,7 +170,7 @@
       return { item_id: c.item.id, quantity: c.quantity, discount_pct: c.discountPct };
     });
     try {
-      await api('/pos/sales', 'POST', {
+      const res = await api<{ sale_id: string; ticket_number: number }>('/pos/sales', 'POST', {
         event_id: crypto.randomUUID(),
         shift_id: shift.id,
         customer_id: customerId || undefined,
@@ -179,8 +180,20 @@
       notify('Venta cobrada');
       cart = [];
       await loadAll();
+      if (res?.sale_id) {
+        await printTicketById(res.sale_id);
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Error al cobrar', 'error');
+    }
+  }
+
+  async function printTicketById(saleId: string) {
+    try {
+      const t = await api<TicketResponse>(`/pos/sales/${saleId}/ticket`);
+      activeTicket = t;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo cargar ticket', 'error');
     }
   }
 
@@ -264,8 +277,8 @@
     }
   }
 
-  async function customerHistory(id: string) {
-    return api(id ? `/customers/${id}/history` : '/customers');
+  async function customerHistory(id: string): Promise<CustomerHistory> {
+    return api<CustomerHistory>(`/customers/${id}/history`);
   }
 
   async function createSupplier(payload: Record<string, string>) {
@@ -447,7 +460,7 @@
           </div>
           <div class="hdr-actions">
             {#if shift}
-              <button class="btn-outline" onclick={() => { closingAmount = String(overview?.shift.expected_amount ?? shift.opening_amount); closeModal = true; }}>Cerrar turno</button>
+              <button class="btn-outline" onclick={() => { closingAmount = String(overview?.shift.expected_amount ?? shift?.opening_amount ?? 0); closeModal = true; }}>Cerrar turno</button>
             {:else}
               <button class="btn-solid" onclick={askOpenShift}>Abrir turno</button>
             {/if}
@@ -466,7 +479,7 @@
         {:else if tab === 'inventario'}
           <Inventario {inventory} {suppliers} onSupplier={createSupplier} onItem={createItem} onAdjust={adjustStock} onSync={loadAll} />
         {:else if tab === 'reportes'}
-          <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} />
+          <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
           <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
         {/if}
@@ -511,6 +524,32 @@
   </div>
 {/if}
 
+{#if activeTicket}
+  <div class="modal-bg" role="presentation">
+    <div class="modal ticket-dialog">
+      <div class="ticket-dialog-head">
+        <div>
+          <h3>Comprobante #{activeTicket.ticket_number}</h3>
+          <p class="ticket-sub">{activeTicket.business_name} · {activeTicket.pay_method.toUpperCase()}</p>
+        </div>
+        <button class="btn-outline" onclick={() => (activeTicket = null)}>✕</button>
+      </div>
+      <div class="ticket-preview">
+        <pre>{activeTicket.plain_text}</pre>
+      </div>
+      <div class="modal-acts">
+        <button type="button" class="btn-outline" onclick={() => {
+          if (activeTicket?.plain_text) {
+            navigator.clipboard.writeText(activeTicket.plain_text);
+            notify('Ticket copiado al portapapeles');
+          }
+        }}>Copiar texto</button>
+        <button type="button" class="btn-solid" onclick={() => window.print()}>Imprimir</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
   .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
   .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -543,6 +582,25 @@
   .modal {
     width: min(400px, 92vw); background: #fff; padding: 24px;
     border: 2px solid #0f172a; display: flex; flex-direction: column; gap: 8px;
+  }
+  .ticket-dialog { width: min(440px, 94vw); max-height: 90vh; }
+  .ticket-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ticket-sub { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .ticket-preview {
+    background: #fffdf7;
+    border: 2px dashed #0f172a;
+    padding: 16px;
+    margin: 10px 0;
+    overflow-y: auto;
+    max-height: 55vh;
+  }
+  .ticket-preview pre {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    color: #0f172a;
   }
   .modal h3 { font-size: 18px; font-weight: 800; }
   .modal p { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }

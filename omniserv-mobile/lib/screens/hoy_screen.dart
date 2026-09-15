@@ -73,6 +73,12 @@ class _HoyScreenState extends State<HoyScreen> {
 
     // Alertas del sistema
     final alerts = <_Alert>[];
+    if (state.pendingOfflineCount > 0) {
+      alerts.add(_Alert(
+        '${state.pendingOfflineCount} venta(s) offline pendientes de sincronizar.',
+        danger: false,
+      ));
+    }
     if (s == null) alerts.add(const _Alert('No hay turno de caja. No se puede cobrar.', danger: true, navCobrar: true));
     final lowCount = r?.lowStockCount ?? 0;
     if (lowCount > 0) alerts.add(_Alert('$lowCount ítem${lowCount == 1 ? '' : 's'} en stock mínimo.', danger: false));

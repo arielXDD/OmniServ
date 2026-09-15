@@ -3,7 +3,7 @@
   import type { CatalogItem, CartLine, Shift, Customer } from '../lib/types';
   import { money } from '../lib/format';
 
-  let { catalog, cart, shift, customers, onAdd, onQty, onRemove, onPay, onOpenShift, onCloseShift }: {
+  let { catalog, cart, shift, customers, onAdd, onQty, onDiscount, onRemove, onDrawer, onPay, onOpenShift, onCloseShift }: {
     catalog: CatalogItem[];
     cart: CartLine[];
     shift: Shift | null;
