@@ -1,0 +1,79 @@
+# ─── Override de Producción ─────────────────────────────────────────────────
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Diferencias clave vs. desarrollo:
+#   - Postgres y Redis SIN puerto expuesto al host (solo accesibles por la red interna Docker)
+#   - La API escucha en 0.0.0.0:443 (HTTPS / TLS)
+#   - POSTGRES_HOST_AUTH_METHOD: scram-sha-256 (no trust)
+#   - Health checks más estrictos
+
+services:
+  postgres:
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    # En producción NO se expone el puerto de Postgres al host.
+    # Solo accesible dentro de la red omniserv_net.
+    ports: !reset []
+
+  redis:
+    # En producción NO se expone el puerto de Redis al host.
+    ports: !reset []
+    # Habilitar TLS en Redis si se usa Redis 6+ con certificados
+    # command: redis-server --tls-port 6379 --tls-cert-file /certs/redis.crt ...
+
+  api:
+    image: ghcr.io/arielxdd/omniserv-api:${IMAGE_TAG:-latest}
+    container_name: omniserv_api
+    restart: unless-stopped
+    ports:
+      - "443:8080"   # El terminador TLS (Caddy/nginx/LB) redirige aquí
+      - "80:8081"    # Puerto de redirect HTTP→HTTPS (si se maneja en el binario Go)
+    environment:
+      APP_ENV: production
+      APP_PORT: "8080"
+      APP_DOMAIN: ${APP_DOMAIN}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+      # TLS: si el servidor Go maneja TLS directamente
+      TLS_CERT_PATH: /run/secrets/tls_cert
+      TLS_KEY_PATH: /run/secrets/tls_key
+      APP_ENCRYPT_KEY: ${APP_ENCRYPT_KEY}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+    secrets:
+      - jwt_private_key
+      - jwt_public_key
+      - tls_cert
+      - tls_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - omniserv_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+secrets:
+  jwt_private_key:
+    file: ${JWT_PRIVATE_KEY_PATH:-./omniserv-api/keys/private.pem}
+  jwt_public_key:
+    file: ${JWT_PUBLIC_KEY_PATH:-./omniserv-api/keys/public.pem}
+  tls_cert:
+    file: ${TLS_CERT_FILE:-./certs/fullchain.pem}
+  tls_key:
+    file: ${TLS_KEY_FILE:-./certs/privkey.pem}

@@ -10,14 +10,16 @@ import (
 
 // Config contiene toda la configuración de la aplicación cargada desde variables de entorno.
 type Config struct {
-	App      AppConfig
-	Database DatabaseConfig
-	Redis    RedisConfig
-	JWT      JWTConfig
-	RateLimit RateLimitConfig
-	Log      LogConfig
-	Sync     SyncConfig
+	App        AppConfig
+	Database   DatabaseConfig
+	Redis      RedisConfig
+	JWT        JWTConfig
+	RateLimit  RateLimitConfig
+	Log        LogConfig
+	Sync       SyncConfig
 	SuperAdmin SuperAdminBootstrap
+	TLS        TLSConfig
+	EncryptKey string // APP_ENCRYPT_KEY: clave AES-256 para PII (pgcrypto)
 }
 
 type AppConfig struct {
@@ -75,6 +77,14 @@ type SyncConfig struct {
 type SuperAdminBootstrap struct {
 	Email    string
 	Password string
+}
+
+// TLSConfig contiene las rutas al certificado y clave privada para TLS.
+// Si están vacías, el servidor arranca en HTTP (desarrollo).
+// En producción deben apuntar a los certificados Let's Encrypt o de la CA corporativa.
+type TLSConfig struct {
+	CertPath string // TLS_CERT_PATH: ruta al certificado PEM (fullchain)
+	KeyPath  string // TLS_KEY_PATH: ruta a la clave privada PEM
 }
 
 // Load carga la configuración desde variables de entorno.
@@ -160,7 +170,14 @@ func Load() (*Config, error) {
 		Password: getEnv("SUPERADMIN_PASSWORD", ""),
 	}
 
-	// ─── Validación de seguridad en producción ───────────────────────────────
+	cfg.TLS = TLSConfig{
+		CertPath: getEnv("TLS_CERT_PATH", ""),
+		KeyPath:  getEnv("TLS_KEY_PATH", ""),
+	}
+
+	cfg.EncryptKey = getEnv("APP_ENCRYPT_KEY", "")
+
+	// ─── Validación de seguridad en producción ──────────────────────────────────────────
 	if !cfg.App.IsDevelopment() {
 		if cfg.Database.Password == "omniserv_dev_password" {
 			return nil, fmt.Errorf("inseguro: no se permite la contraseña de base de datos por defecto en producción")
@@ -170,6 +187,14 @@ func Load() (*Config, error) {
 		}
 		if cfg.App.Domain == "localhost" || cfg.App.Domain == "" {
 			return nil, fmt.Errorf("inseguro: APP_DOMAIN debe estar configurado para TLS y CORS en producción")
+		}
+		// TLS obligatorio en producción
+		if cfg.TLS.CertPath == "" || cfg.TLS.KeyPath == "" {
+			return nil, fmt.Errorf("inseguro: TLS_CERT_PATH y TLS_KEY_PATH son obligatorios en producción")
+		}
+		// Clave de cifrado PII obligatoria en producción
+		if len(cfg.EncryptKey) < 32 {
+			return nil, fmt.Errorf("inseguro: APP_ENCRYPT_KEY debe tener al menos 32 caracteres en producción")
 		}
 	}
 

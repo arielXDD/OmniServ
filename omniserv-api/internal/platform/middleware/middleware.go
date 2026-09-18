@@ -166,6 +166,12 @@ func GetUserRole(c echo.Context) string {
 	return v
 }
 
+// GetDeviceID extrae el device_id del contexto Echo de forma segura.
+func GetDeviceID(c echo.Context) string {
+	v, _ := c.Get(string(CtxDeviceID)).(string)
+	return v
+}
+
 func NormalizeModule(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "citas", "agenda":

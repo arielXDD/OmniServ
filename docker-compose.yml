@@ -1,3 +1,8 @@
+# ─── Compose de Desarrollo (default) ─────────────────────────────────────────
+# Para producción usa: docker compose -f docker-compose.yml -f docker-compose.prod.yml up
+# Postgres NUNCA debe exponerse a internet. En dev se expone solo al host local.
+# En producción (docker-compose.prod.yml) se elimina el port binding de postgres.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,7 +15,9 @@ services:
       # trust para desarrollo local — sin fricción de auth en Docker Desktop Windows
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "${DB_PORT:-5432}:5432"
+      # DEV: exponer al host local solamente (127.0.0.1) — nunca 0.0.0.0
+      # PROD: este port binding se elimina en docker-compose.prod.yml
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./omniserv-api/migrations:/docker-entrypoint-initdb.d/migrations
@@ -27,7 +34,9 @@ services:
     container_name: omniserv_redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      # DEV: redis expuesto solo a localhost para herramientas de desarrollo
+      # PROD: eliminado en docker-compose.prod.yml
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command: redis-server --requirepass ${REDIS_PASSWORD:-redis_dev_password} --maxmemory 128mb --maxmemory-policy allkeys-lru
     healthcheck:
       test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD:-redis_dev_password}", "ping"]

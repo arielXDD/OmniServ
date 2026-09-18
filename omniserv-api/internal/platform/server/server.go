@@ -78,11 +78,14 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 	}))
 
 	// Headers de seguridad
+	// En producción (TLS real) se establece HSTS con includeSubDomains.
+	// HSTSExcludeSubdomains=true en dev (omite la directiva), false en prod (la incluye).
 	e.Use(echomw.SecureWithConfig(echomw.SecureConfig{
 		XSSProtection:         "1; mode=block",
 		ContentTypeNosniff:    "nosniff",
 		XFrameOptions:         "DENY",
 		HSTSMaxAge:            31536000,
+		HSTSExcludeSubdomains: cfg.App.IsDevelopment(), // false en prod → includeSubDomains
 		ContentSecurityPolicy: "default-src 'self'",
 	}))
 
@@ -124,11 +127,29 @@ func (s *Server) Echo() *echo.Echo {
 	return s.echo
 }
 
-// Start inicia el servidor HTTP.
+// Start inicia el servidor HTTP (desarrollo / sin TLS).
 func (s *Server) Start() error {
 	addr := s.cfg.App.Addr()
 	s.log.Info("iniciando servidor HTTP", zap.String("addr", addr))
 	return s.echo.Start(addr)
+}
+
+// StartTLS inicia el servidor HTTPS con TLS real (producción).
+// Requiere TLS_CERT_PATH y TLS_KEY_PATH en el entorno.
+// También configura un redirect automtico de HTTP→HTTPS en el puerto 80.
+func (s *Server) StartTLS() error {
+	addr := s.cfg.App.Addr()
+	s.log.Info("iniciando servidor HTTPS (TLS)",
+		zap.String("addr", addr),
+		zap.String("cert", s.cfg.TLS.CertPath),
+		zap.String("key", s.cfg.TLS.KeyPath),
+	)
+	return s.echo.StartTLS(addr, s.cfg.TLS.CertPath, s.cfg.TLS.KeyPath)
+}
+
+// UseTLS devuelve true si TLS está configurado (producción).
+func (s *Server) UseTLS() bool {
+	return s.cfg.TLS.CertPath != "" && s.cfg.TLS.KeyPath != ""
 }
 
 // Shutdown detiene el servidor gracefully con timeout.

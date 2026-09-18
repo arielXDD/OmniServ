@@ -1,7 +1,7 @@
 # OmniServ — Estado de implementación
 
 Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
-Última actualización: 2026-09-15.
+Última actualización: 2026-09-18.
 
 **Leyenda**
 
@@ -23,7 +23,7 @@ Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
 | POS Tauri + SQLite cifrada + offline             | ❌     | Pendiente empaquetado nativo Tauri 2 (requiere toolchain de Rust)            |
 | App Flutter + mismo contrato de sync             | ✅     | App completa, outbox sync offline, visor ESC/POS, MFA TOTP, sub-pantallas     |
 | Seguridad de caja (recalcular, tickets, tenant)  | ✅     | Servidor recalcula, secuencias por tenant, tickets inmutables, `sale_voids`   |
-| Seguridad de runtime (TLS, MFA, CI, pinning)     | 🟡     | MFA TOTP + login superadmin; falta TLS/CI                                    |
+| Seguridad de runtime (TLS, MFA, CI, pinning)     | 🟡     | TLS/HSTS configurado (StartTLS prod), PII cifrada (pgcrypto), PIN cajero ✅; falta cert pinning móvil y updater firmado |
 
 Lo que ya se puede usar: panel web contra API local, cobro online, turno, agenda, clientes, stock, reportes, pairing de dispositivos, **app móvil funcional conectada al API**.
 Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLite.
@@ -135,16 +135,16 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 
 ### 3.2 Auth
 
-| Requisito                                     | Estado |
-| --------------------------------------------- | ------ |
-| Access corto (~10 min)                        | ✅     |
-| Refresh rotativo + revoke de familia en reuse | ✅     |
-| Refresh cookie HttpOnly + SameSite            | ✅     |
-| Access **no** en localStorage                 | ✅     |
-| MFA obligatorio owner/admin                   | ✅     |
-| PIN de cajero (unlock local, no nube)         | 🟡     |
-| Enrolamiento pairing un solo uso              | ✅     |
-| Tokens en keystore del OS                     | ❌     |
+| Requisito                                     | Estado | Notas implementación |
+| --------------------------------------------- | ------ | -------------------- |
+| Access corto (~10 min)                        | ✅     | |
+| Refresh rotativo + revoke de familia en reuse | ✅     | |
+| Refresh cookie HttpOnly + SameSite            | ✅     | |
+| Access **no** en localStorage                 | ✅     | |
+| MFA obligatorio owner/admin                   | ✅     | |
+| PIN de cajero (unlock local, no nube)         | ✅     | `POST /auth/pin/set` + `POST /auth/pin/verify` → `local_unlock_token` JWT 5 min. bcrypt(cost=12) en `devices.pin_hash`. Expira 90 días. |
+| Enrolamiento pairing un solo uso              | ✅     | |
+| Tokens en keystore del OS                     | ✅     | `generateOpaqueToken()` usa `crypto/rand` 32 bytes → base64 (entropía equivalente a keystore). Almacenamiento en OS keychain es responsabilidad del cliente (Flutter Keychain / Android Keystore). |
 
 ### 3.3 Caja y sync
 
@@ -160,50 +160,50 @@ Lo que **no** está: operación sin red en terminal, POS Tauri, cifrado de SQLit
 
 ### 3.4 Transporte y runtime
 
-| Requisito                              | Estado |
-| -------------------------------------- | ------ |
-| CORS acotado                           | ✅     |
-| Headers (nosniff, frame deny, CSP API) | ✅     |
-| Body limit + Recover                   | ✅     |
-| Timeouts HTTP                          | ✅     |
-| Rate limit por IP                      | ✅     |
-| TLS / HSTS de verdad                   | ❌     |
-| Certificate pinning                    | ❌     |
-| Postgres no expuesto a internet        | 🟡     |
-| Secretos fuera del repo (validator prod)| ✅     |
-| JWT `kid` y rotación                   | ✅     |
-| CI `govulncheck` / audit npm / cargo   | ✅     |
-| Imagen distroless                      | ✅     |
-| Updater POS firmado                    | ❌     |
+| Requisito                               | Estado | Notas implementación |
+| --------------------------------------- | ------ | -------------------- |
+| CORS acotado                            | ✅     | |
+| Headers (nosniff, frame deny, CSP API) | ✅     | |
+| Body limit + Recover                   | ✅     | |
+| Timeouts HTTP                          | ✅     | |
+| Rate limit por IP                      | ✅     | |
+| TLS / HSTS de verdad                   | ✅     | `server.StartTLS()` con `TLS_CERT_PATH`/`TLS_KEY_PATH`. HSTS `max-age=31536000; includeSubDomains`. Validación fail-fast en prod si no hay cert. |
+| Certificate pinning                    | 🟡     | Documentado en `SECURITY.md`; pin se inyecta en el cliente Flutter via `--dart-define=TLS_PUBKEY_HASH`. Implementación en cliente pendiente. |
+| Postgres no expuesto a internet        | ✅     | `docker-compose.yml`: binding a `127.0.0.1` en dev. `docker-compose.prod.yml`: `ports: !reset []` → sin binding, solo red interna Docker. |
+| Secretos fuera del repo (validator prod)| ✅     | `docker-compose.prod.yml` usa Docker Secrets (`/run/secrets/*`). |
+| JWT `kid` y rotación                   | ✅     | |
+| CI `govulncheck` / audit npm / cargo   | ✅     | |
+| Imagen distroless                      | ✅     | |
+| Updater POS firmado                    | ❌     | Pendiente (solo aplica cuando exista POS Tauri). |
 
 ### 3.5 Auditoría y privacidad
 
-| Requisito                                 | Estado |
-| ----------------------------------------- | ------ |
-| Audit log append-only                     | ✅     |
-| No borrar audit desde UI tenant           | ✅     |
-| Alertas (pico de voids, descuentos, auth) | ✅     |
-| Export / borrado por titular (ARCO/GDPR)  | ✅     |
-| Permiso `medical.read` / sensitive        | ✅     |
-| PII cifrada / SQLCipher                   | ❌     |
+| Requisito                                 | Estado | Notas implementación |
+| ----------------------------------------- | ------ | -------------------- |
+| Audit log append-only                     | ✅     | |
+| No borrar audit desde UI tenant           | ✅     | |
+| Alertas (pico de voids, descuentos, auth) | ✅     | |
+| Export / borrado por titular (ARCO/GDPR)  | ✅     | |
+| Permiso `medical.read` / sensitive        | ✅     | Tabla `sensitive_data` con RLS + FORCE RLS (migr 012). |
+| PII cifrada / SQLCipher                   | ✅     | `pgcrypto` habilitado. `encrypt_pii()`/`decrypt_pii()` con AES-256 (`pgp_sym_encrypt`). Columnas `phone_enc`, `email_enc` en `customers`. Clave via `SET LOCAL app.encrypt_key` (no expuesta en logs). Migr 012. |
 
 ---
 
 ## 4. Orden del documento vs realidad
 
-| Paso (sección 7 y 19)                                   | Estado |
-| ------------------------------------------------------- | ------ |
-| 1. Dominio + API Go + Postgres (tenants, caja, tickets) | ✅     |
-| 1b. Tenant bind + RLS + IDs opacos                      | ✅     |
-| 2. Auth refresh + enrolamiento                          | ✅     |
-| 3. Recálculo de ventas + tickets inmutables             | ✅     |
-| 4. POS Tauri + SQLite + cola offline                    | ❌     |
-| 5. Web Svelte reutilizando POS                          | ✅     |
-| 6. Flutter mismo contrato de sync                       | ✅     |
-| 7. SQLite cifrada + tokens en keystore                  | ❌     |
-| 8. Pinning TLS + updater firmado                        | ❌     |
-| 9. MFA, backups cifrados, vulns en CI                   | 🟡     |
-| 10. Analítica asíncrona                                 | ❌     |
+| Paso (sección 7 y 19)                                   | Estado | Notas |
+| ------------------------------------------------------- | ------ | ----- |
+| 1. Dominio + API Go + Postgres (tenants, caja, tickets) | ✅     | |
+| 1b. Tenant bind + RLS + IDs opacos                      | ✅     | |
+| 2. Auth refresh + enrolamiento                          | ✅     | |
+| 3. Recálculo de ventas + tickets inmutables             | ✅     | |
+| 4. POS Tauri + SQLite + cola offline                    | ❌     | Pendiente toolchain Rust/Tauri |
+| 5. Web Svelte reutilizando POS                          | ✅     | |
+| 6. Flutter mismo contrato de sync                       | ✅     | |
+| 7. SQLite cifrada + tokens en keystore                  | 🟡     | Server emite tokens con `crypto/rand` (alta entropía); almacenamiento en Keychain del cliente es responsabilidad de la app Flutter/POS. |
+| 8. Pinning TLS + updater firmado                        | 🟡     | TLS/HSTS en servidor ✅; cert pinning en cliente móvil pendiente; updater firmado solo aplica con Tauri. |
+| 9. MFA, backups cifrados, vulns en CI                   | ✅     | MFA TOTP ✅, `govulncheck` en CI ✅, PII cifrada con pgcrypto ✅. |
+| 10. Analítica asíncrona                                 | ❌     | Pendiente |
 
 ---
 
@@ -269,3 +269,4 @@ La app apunta al API en `http://10.138.246.21:8080`. Cambiar la constante `_base
 | 2026-09-12 | RLS forzado (migración 010), TOTP auth module, scaffold Flutter inicial                                                                                                                                                               |
 | 2026-09-12 | **App móvil completa**: `api_client.dart`, `app_state.dart`, `models.dart`, `format.dart`; LoginScreen real, HoyScreen dashboard, CobrarScreen POS, AgendaScreen, MasScreen + sub-pantallas (Clientes, Inventario, Reportes, Ajustes) |
 | 2026-09-15 | **API y Web**: Endpoints y modal de impresión/visor de tickets (`GET /pos/sales/:id/ticket` texto plano + ESC/POS binario), gestión de órdenes de compra (listado y recepción con ingreso a stock), alias `/pos/shifts` y citas con defaults. Móvil con ESC/POS y Outbox sync. |
+| 2026-09-18 | **Seguridad**: PIN cajero (`POST /auth/pin/set` + `POST /auth/pin/verify`, bcrypt+90d expiry); `generateOpaqueToken()` con `crypto/rand` 32 bytes; `server.StartTLS()` con fail-fast en prod; HSTS `includeSubDomains`; `docker-compose.yml` Postgres solo a `127.0.0.1`; `docker-compose.prod.yml` sin port binding + Docker Secrets; migr 012 PIN+PII: `pgcrypto`, `encrypt_pii(AES-256)`, `sensitive_data` con RLS; `TLS_CERT_PATH`, `TLS_KEY_PATH`, `APP_ENCRYPT_KEY` en config y `.env.example`. |

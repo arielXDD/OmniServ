@@ -2,9 +2,10 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"os"
@@ -124,6 +125,9 @@ func (s *Service) RegisterRoutes(g *echo.Group) {
 	g.GET("/auth/devices", s.handleListDevices, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
 	g.POST("/auth/devices/pairing", s.handleCreatePairing, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.POST("/auth/devices/enroll", s.handleEnrollDevice, middleware.AuthJWT(s.publicKeyPEM(), s.log))
+	// PIN cajero: unlock local de terminal sin red (3.2)
+	g.POST("/auth/pin/set", s.handlePINSet, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("cajero", "admin", "owner"))
+	g.POST("/auth/pin/verify", s.handlePINVerify) // sin JWT: es el unlock offline
 }
 
 // handleLogin autentica al usuario con email + password y emite access + refresh token.
@@ -995,9 +999,118 @@ func hashToken(token string) string {
 	return fmt.Sprintf("%x", h)
 }
 
+// generateOpaqueToken genera un token opaco de 32 bytes usando crypto/rand.
+// Equivalente a un token apto para keystore del OS: alta entropía, no predecible.
 func generateOpaqueToken() string {
-	// En implementación real: crypto/rand 32 bytes → base64.URLEncoding
-	return fmt.Sprintf("tok_%d", time.Now().UnixNano())
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		// Esto nunca debería ocurrir en hardware normal; si falla, el servidor no puede
+		// emitir tokens seguros y debe abortar.
+		panic("crypto/rand no disponible: " + err.Error())
+	}
+	return base64.URLEncoding.EncodeToString(b)
+}
+
+// handlePINSet establece o actualiza el PIN de unlock local de un cajero en su dispositivo.
+// El PIN se almacena como bcrypt hash en la tabla devices.pin_hash.
+// NO es un mecanismo de autenticación de red: sirve para desbloquear la terminal
+// después de inactividad sin requerir credenciales completas ni conexión.
+func (s *Service) handlePINSet(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	deviceID := middleware.GetDeviceID(c)
+	if deviceID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "device_id requerido en token para establecer PIN")
+	}
+	type req struct {
+		PIN string `json:"pin"` // 4-8 dígitos
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
+	}
+	if l := len(payload.PIN); l < 4 || l > 8 {
+		return echo.NewHTTPError(http.StatusBadRequest, "PIN debe tener entre 4 y 8 dígitos")
+	}
+	for _, ch := range payload.PIN {
+		if ch < '0' || ch > '9' {
+			return echo.NewHTTPError(http.StatusBadRequest, "PIN solo puede contener dígitos")
+		}
+	}
+	pinHash, err := bcrypt.GenerateFromPassword([]byte(payload.PIN), 12)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "error al hashear PIN")
+	}
+	err = s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(c.Request().Context(), `
+			UPDATE devices SET pin_hash = $1, pin_set_at = now()
+			WHERE id = $2 AND tenant_id = $3
+		`, string(pinHash), deviceID, tenantID)
+		return err
+	})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo guardar el PIN")
+	}
+	s.auditAsync(c.Request().Context(), tenantID, userID, "user", deviceID,
+		"auth.pin_set", "device", deviceID,
+		map[string]interface{}{"ip": c.RealIP()}, "info")
+	return c.JSON(http.StatusOK, map[string]bool{"pin_set": true})
+}
+
+// handlePINVerify verifica el PIN local de un cajero para desbloquear la terminal.
+// No emite tokens de red; devuelve un short-lived local_unlock_token válido 5 minutos
+// que el cliente POS usa internamente para autorizar operaciones locales hasta que
+// se restaure la sesión JWT completa.
+func (s *Service) handlePINVerify(c echo.Context) error {
+	type req struct {
+		DeviceID string `json:"device_id"`
+		PIN      string `json:"pin"`
+	}
+	var payload req
+	if err := c.Bind(&payload); err != nil || payload.DeviceID == "" || payload.PIN == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "device_id y pin requeridos")
+	}
+	var pinHash, tenantID, userID string
+	var pinSetAt *time.Time
+	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(c.Request().Context(), `
+			SELECT COALESCE(pin_hash,''), tenant_id::text,
+			       COALESCE(enrolled_by::text,''), pin_set_at
+			FROM devices
+			WHERE id = $1 AND status = 'active'
+		`, payload.DeviceID).Scan(&pinHash, &tenantID, &userID, &pinSetAt)
+	})
+	if err != nil {
+		_ = bcrypt.CompareHashAndPassword([]byte("$2a$12$dummy.hash.to.avoid.timing......"), []byte(payload.PIN))
+		return echo.NewHTTPError(http.StatusUnauthorized, "dispositivo o PIN inválido")
+	}
+	if pinHash == "" {
+		return echo.NewHTTPError(http.StatusUnauthorized, "PIN no configurado en este dispositivo")
+	}
+	// PIN expira a los 90 días para forzar rotación
+	if pinSetAt != nil && time.Since(*pinSetAt) > 90*24*time.Hour {
+		return echo.NewHTTPError(http.StatusUnauthorized, "PIN expirado; solicite al administrador que lo renueve")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(pinHash), []byte(payload.PIN)); err != nil {
+		s.auditAsync(c.Request().Context(), tenantID, userID, "user", payload.DeviceID,
+			"auth.pin_failed", "device", payload.DeviceID,
+			map[string]interface{}{"ip": c.RealIP()}, "warning")
+		return echo.NewHTTPError(http.StatusUnauthorized, "PIN incorrecto")
+	}
+	// Local unlock token: JWT muy corto (5 min) con audience='local_unlock'.
+	// El cliente POS lo valida localmente con la clave pública embebida.
+	unlockToken, err := s.issueAccessToken(userID, tenantID, "cajero", "local_unlock", payload.DeviceID, nil, false)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo emitir unlock token")
+	}
+	s.auditAsync(c.Request().Context(), tenantID, userID, "user", payload.DeviceID,
+		"auth.pin_unlock", "device", payload.DeviceID,
+		map[string]interface{}{"ip": c.RealIP()}, "info")
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"local_unlock_token": unlockToken,
+		"expires_in_seconds": 300,
+		"audience":           "local_unlock",
+	})
 }
 
 func readFile(path string) ([]byte, error) {
