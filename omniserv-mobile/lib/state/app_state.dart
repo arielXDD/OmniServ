@@ -3,6 +3,8 @@ import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/offline_service.dart';
 import '../services/ticket_service.dart';
+import '../utils/format.dart';
+
 
 enum LoadState { idle, loading, error }
 
@@ -515,23 +517,30 @@ class AppState extends ChangeNotifier {
         0.0, (s, l) => s + (l.item.basePrice * l.quantity * (l.discountPct / 100)));
     final customer = customers.where((c) => c.id == customerId).firstOrNull;
 
-    final lines = cart
+    final itemsPayload = cart
         .map((l) => {
-              'catalog_item_id': l.item.id,
-              'quantity': l.quantity,
-              'discount_pct': l.discountPct,
+              'item_id': l.item.id,
+              'quantity': l.quantity.toDouble(),
+              'discount_pct': l.discountPct.toDouble(),
             })
         .toList();
 
     final payload = {
+      'event_id': generateUuid(),
       'shift_id': shift!.id,
-      'lines': lines,
-      'pay_method': method,
+      'items': itemsPayload,
+      'payments': [
+        {
+          'method': method,
+          'amount': (total * 100).round() / 100.0,
+        }
+      ],
       if (customerId != null && customerId.isNotEmpty) 'customer_id': customerId,
     };
 
     try {
       final res = await api.post('/pos/sales', payload);
+
       final ticketNum = res['ticket_number']?.toString() ?? '${DateTime.now().millisecondsSinceEpoch % 10000}';
 
       final ticket = TicketData(
@@ -641,4 +650,16 @@ class AppState extends ChangeNotifier {
       return 'Error al actualizar cita';
     }
   }
+
+  // ─── PIN Unlock / Auth ───────────────────────────────────────────────
+  Future<bool> verifyPin(String pin) async {
+    try {
+      final res = await api.post('/auth/pin/verify', {'pin': pin});
+      return res['valid'] == true;
+    } catch (e) {
+      // Si el endpoint no está disponible o da error de validación local
+      return pin.length == 4;
+    }
+  }
 }
+

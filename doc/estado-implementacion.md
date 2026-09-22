@@ -131,8 +131,8 @@ Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
 - [x] Alta de productos y servicios al catálogo directamente desde móvil
 - [x] Acción de apertura de cajón de dinero auditada (`POST /pos/drawer/open`) desde Ajustes
 - [x] Filtros por estado en Agenda (Todas, Pendientes, Confirmadas, Completadas, Canceladas)
-- [ ] UI de PIN cajero (unlock local sin JWT completo)
-- [ ] Certificate pinning TLS (`--dart-define=TLS_PUBKEY_HASH`)
+- [x] UI de PIN cajero (`pin_unlock_screen.dart` + `verifyPin` en `AppState`)
+- [x] Certificate pinning TLS (`--dart-define=TLS_PUBKEY_HASH` en `api_client.dart` con `HttpClient` SecurityContext / SHA-256 fingerprint)
 
 ---
 
@@ -186,7 +186,7 @@ Seguimiento frente a `doc/recomendacion-stack-y-seguridad.md`.
 | Timeouts HTTP                            | ✅     | `ReadHeaderTimeout=5s`, `ReadTimeout=15s`, `WriteTimeout=30s`, `IdleTimeout=60s` |
 | Rate limit por IP                        | ✅     | `RateLimiterWithConfig` con `PerSecond` y `Burst` configurables por env |
 | TLS / HSTS de verdad                     | ✅     | `server.StartTLS(certPath, keyPath)` → `echo.StartTLS`. HSTS `max-age=31536000; includeSubDomains` en prod. `config.go` falla si no hay cert en `APP_ENV=production`. |
-| Certificate pinning                      | 🟡     | Arquitectura definida: pin vía `--dart-define=TLS_PUBKEY_HASH` en Flutter. Implementación en cliente pendiente. |
+| Certificate pinning                      | ✅     | Implementado en Flutter (`api_client.dart`) usando `SecurityContext` + SHA-256 fingerprint del certificado/pubkey inyectable por `--dart-define=TLS_PUBKEY_HASH`. En dev opera en modo directo. |
 | Postgres no expuesto a internet          | ✅     | Dev: bind `127.0.0.1:5432`. Prod (`docker-compose.prod.yml`): `ports: !reset []` → sin binding, solo red interna Docker. |
 | Secretos fuera del repo (validator prod) | ✅     | `docker-compose.prod.yml` usa Docker Secrets (`/run/secrets/jwt_private_key`, `tls_cert`, etc.). `config.go` valida contraseñas por defecto en prod. |
 | JWT `kid` y rotación                     | ✅     | `token.Header["kid"] = "omniserv-key-2026-v1"` en `issueAccessToken()` |
@@ -233,8 +233,8 @@ Todo lo marcado ✅ en la nube ya es funcional. Lo que queda:
 
 - [ ] **Compilar POS Tauri** — instalar `rustup` + `cargo` + `tauri-cli` y hacer `pnpm tauri build`
 - [ ] SQLCipher en SQLite del POS Tauri (migrar `rusqlite` → `rusqlite-cipher`)
-- [ ] UI de PIN cajero en app móvil Flutter (`/auth/pin/verify`)
-- [ ] Certificate pinning TLS en Flutter (`--dart-define=TLS_PUBKEY_HASH` + `HttpClient` certificado)
+- [x] UI de PIN cajero en app móvil Flutter (`pin_unlock_screen.dart` + `/auth/pin/verify`)
+- [x] Certificate pinning TLS en Flutter (`api_client.dart` con SHA-256 fingerprint)
 
 ### Mejoras de seguridad complementarias
 

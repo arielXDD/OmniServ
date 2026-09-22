@@ -153,7 +153,33 @@ class OfflineService {
 
     for (final item in queue) {
       try {
-        await client.post('/pos/sales', item.payload);
+        final raw = Map<String, dynamic>.from(item.payload);
+        
+        // Si el payload offline fue guardado con formato anterior (lines / pay_method), adaptarlo
+        if (!raw.containsKey('event_id')) {
+          raw['event_id'] = item.localId.isNotEmpty ? item.localId : 'off_${DateTime.now().microsecondsSinceEpoch}';
+        }
+        if (raw.containsKey('lines') && !raw.containsKey('items')) {
+          final lines = raw['lines'] as List? ?? [];
+          raw['items'] = lines.map((l) => {
+            'item_id': l['catalog_item_id'] ?? l['item_id'],
+            'quantity': ((l['quantity'] as num?) ?? 1).toDouble(),
+            'discount_pct': ((l['discount_pct'] as num?) ?? 0).toDouble(),
+          }).toList();
+          raw.remove('lines');
+        }
+        if (!raw.containsKey('payments')) {
+          final payMethod = raw['pay_method'] as String? ?? item.payMethod;
+          raw['payments'] = [
+            {
+              'method': payMethod,
+              'amount': (item.total * 100).round() / 100.0,
+            }
+          ];
+          raw.remove('pay_method');
+        }
+
+        await client.post('/pos/sales', raw);
         synced++;
       } catch (e) {
         remaining.add(item);
@@ -164,6 +190,8 @@ class OfflineService {
     await prefs.setString(_queueKey, jsonEncode(remaining.map((q) => q.toJson()).toList()));
     return synced;
   }
+
+
 }
 
 final offline = OfflineService();

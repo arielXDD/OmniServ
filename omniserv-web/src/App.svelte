@@ -18,11 +18,13 @@
   import Inventario from './views/Inventario.svelte';
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
+  import Contratar from './views/Contratar.svelte';
 
   let user = $state<User | null>(null);
   let tab = $state<Tab>('inicio');
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
+  let showPlan = $state(false);
   let pendingOutbox = $state(0);
 
   let catalog = $state<CatalogItem[]>([]);
@@ -113,6 +115,7 @@
     try {
       const data = await login(email, password);
       user = data.user;
+      showPlan = false;
       tab = data.user.role === 'cajero' ? 'pos' : 'inicio';
       notify(`Bienvenido, ${data.user.full_name}`);
       await loadAll();
@@ -459,24 +462,29 @@
 {#if loading}
   <div class="boot">Cargando OmniServ…</div>
 {:else if !user}
-  <div class="login-wrap">
-    <div class="login-card">
-      <div class="brand">
-        <div class="logo"><Sparkles size={18} color="#fff" /></div>
-        <div>
-          <h1>OmniServ</h1>
-          <p>Tu negocio, en todas partes</p>
+  {#if showPlan}
+    <Contratar onBack={() => (showPlan = false)} />
+  {:else}
+    <div class="login-wrap">
+      <div class="login-card">
+        <div class="brand">
+          <div class="logo"><Sparkles size={18} color="#fff" /></div>
+          <div>
+            <h1>OmniServ</h1>
+            <p>Tu negocio, en todas partes</p>
+          </div>
         </div>
+        <form onsubmit={onLogin}>
+          <label for="login-email">Correo</label>
+          <input id="login-email" type="email" bind:value={email} required />
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" type="password" bind:value={password} required />
+          <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
+        </form>
+        <button type="button" class="btn-outline plan-link" onclick={() => (showPlan = true)}>Arma tu plan</button>
       </div>
-      <form onsubmit={onLogin}>
-        <label for="login-email">Correo</label>
-        <input id="login-email" type="email" bind:value={email} required />
-        <label for="login-password">Contraseña</label>
-        <input id="login-password" type="password" bind:value={password} required />
-        <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
-      </form>
     </div>
-  </div>
+  {/if}
 {:else}
   <div class="shell" class:pos-mode={tab === 'pos'}>
     <aside>
@@ -656,6 +664,7 @@
   .login-card { width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--divider-subtle); border-radius: 4px; }
   .login-card form { display: flex; flex-direction: column; gap: 8px; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
+  .plan-link { width: 100%; margin-top: 14px; padding: 10px; }
   .brand, .brand-side { display: flex; align-items: center; gap: 10px; }
   .brand { margin-bottom: 22px; }
   .brand h1, .brand-side h1 { font-size: 18px; font-weight: 800; }

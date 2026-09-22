@@ -45,3 +45,11 @@ String apptStatusLabel(String status) {
     default: return status;
   }
 }
+
+String generateUuid() {
+  final now = DateTime.now().microsecondsSinceEpoch;
+  final r = (now * 6364136223846793005) & 0x7FFFFFFFFFFFFFFF;
+  final hex = r.toRadixString(16).padLeft(16, '0') + (now).toRadixString(16).padLeft(16, '0');
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-4${hex.substring(13, 16)}-a${hex.substring(17, 20)}-${hex.substring(20, 32)}';
+}
+

@@ -93,7 +93,67 @@ class AjustesScreen extends StatelessWidget {
           const SizedBox(height: 24),
           const Kicker('Conexión'),
           const SizedBox(height: 12),
-          _InfoTile(label: 'API Base URL', value: api.baseUrl),
+          InkWell(
+            onTap: () async {
+              final ctrl = TextEditingController(text: api.baseUrl);
+              final newUrl = await showDialog<String>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  title: Text('Servidor API', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Ingresa la IP de tu PC en la red local (ej: http://192.168.2.81:8080):',
+                        style: TextStyle(fontSize: 12, color: OmniColors.secondary),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: ctrl,
+                        decoration: const InputDecoration(
+                          hintText: 'http://192.168.2.81:8080',
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                    FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Guardar')),
+                  ],
+                ),
+              );
+              if (newUrl != null && newUrl.isNotEmpty && context.mounted) {
+                await api.setBaseUrl(newUrl);
+                await context.read<AppState>().loadAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Servidor actualizado a: ${api.baseUrl}'),
+                      backgroundColor: OmniColors.cash,
+                    ),
+                  );
+                }
+              }
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('API Base URL', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: OmniColors.secondary)),
+                    const SizedBox(height: 4),
+                    Text(api.baseUrl, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: OmniColors.ink)),
+                  ],
+                ),
+                const Icon(Icons.edit_outlined, size: 18, color: OmniColors.muted),
+              ],
+            ),
+          ),
           const Hairline(),
           _InfoTile(label: 'Versión de app', value: '1.0.0+1'),
 

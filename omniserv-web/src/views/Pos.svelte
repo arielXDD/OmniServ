@@ -36,10 +36,15 @@
 <div class="pos" class:locked={!shift}>
   {#if !shift}
     <div class="lock">
-      <p class="kicker">Caja</p>
-      <h2>Abre el turno para cobrar</h2>
-      <p>Sin turno no hay ticket. El fondo queda auditado.</p>
-      <button class="pay-btn dark" onclick={onOpenShift}>Abrir turno</button>
+      <div class="lock-card">
+        <div class="lock-icon">
+          <Banknote size={26} />
+        </div>
+        <p class="kicker">Caja Cerrada</p>
+        <h2>Abre el turno para cobrar</h2>
+        <p>Sin turno activo no es posible registrar ventas. El fondo inicial quedará auditado en el sistema.</p>
+        <button class="pay-btn dark" onclick={onOpenShift}>Abrir turno</button>
+      </div>
     </div>
   {/if}
 
@@ -270,17 +275,63 @@
   .lock {
     position: absolute;
     inset: 0;
-    background: rgba(244, 241, 234, 0.92);
-    z-index: 5;
+    background: rgba(244, 241, 234, 0.94);
+    backdrop-filter: blur(4px);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .lock-card {
+    background: #fff;
+    border: 2px solid #0f172a;
+    box-shadow: 6px 6px 0px #0f172a;
+    padding: 36px 40px;
+    max-width: 460px;
+    width: 100%;
+    text-align: center;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 48px;
-    max-width: 520px;
+    align-items: center;
   }
-  .lock .kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; }
-  .lock h2 { font-size: 32px; font-weight: 800; margin: 8px 0 10px; }
-  .lock p { color: #475569; margin-bottom: 18px; font-size: 16px; }
-  .lock .pay-btn { width: auto; padding: 0 28px; }
+  .lock-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    border: 2px solid #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    color: #0f172a;
+  }
+  .lock .kicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .lock h2 {
+    font-size: 26px;
+    font-weight: 800;
+    margin: 8px 0 10px;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+  }
+  .lock p {
+    color: #64748b;
+    margin-bottom: 24px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .lock .pay-btn {
+    width: 100%;
+    max-width: 240px;
+    height: 48px;
+    font-size: 16px;
+  }
 </style>
+

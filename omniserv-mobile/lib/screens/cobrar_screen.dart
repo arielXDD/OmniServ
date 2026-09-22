@@ -271,31 +271,61 @@ class _LockOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: OmniColors.ink, width: 2),
+          borderRadius: BorderRadius.circular(4),
+          boxShadow: const [
+            BoxShadow(color: OmniColors.ink, offset: Offset(4, 4)),
+          ],
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Kicker('Caja'),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: OmniColors.canvas,
+                shape: BoxShape.circle,
+                border: Border.all(color: OmniColors.ink, width: 1.5),
+              ),
+              child: const Icon(Icons.point_of_sale, size: 24, color: OmniColors.ink),
+            ),
+            const SizedBox(height: 16),
+            const Kicker('Caja Cerrada'),
             const SizedBox(height: 8),
             Text(
               'Abre el turno para cobrar',
-              style: GoogleFonts.plusJakartaSans(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800, height: 1.2),
             ),
             const SizedBox(height: 8),
             Text(
-              'Sin turno no hay ticket. El fondo queda auditado.',
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.secondary),
+              'Sin turno activo no es posible registrar ventas. El fondo inicial quedará auditado.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.secondary, height: 1.4),
             ),
-            const SizedBox(height: 20),
-            FilledButton(onPressed: onOpenShift, child: const Text('Abrir turno')),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: onOpenShift,
+                child: const Text('Abrir turno', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
 
 class _CatalogTile extends StatelessWidget {
   const _CatalogTile({required this.item, required this.mono, required this.onTap});
