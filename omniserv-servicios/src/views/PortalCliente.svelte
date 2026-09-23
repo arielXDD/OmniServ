@@ -577,8 +577,21 @@
   <!-- Modal Detalle de Ticket -->
   {#if selectedTicketModal}
     {@const ticket = selectedTicketModal}
-    <div class="modal-backdrop" onclick={() => (selectedTicketModal = null)} role="presentation">
-      <div class="modal-receipt-card" onclick={(e) => e.stopPropagation()} role="dialog">
+    <div
+      class="modal-backdrop"
+      onclick={() => (selectedTicketModal = null)}
+      onkeydown={(e) => { if (e.key === 'Escape') selectedTicketModal = null; }}
+      role="presentation"
+      tabindex="-1"
+    >
+      <div
+        class="modal-receipt-card"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        tabindex="0"
+      >
         <div class="receipt-header">
           <div class="receipt-header-top">
             <span class="store-brand-text">OMNISERV SERVICIOS INTEGRALES</span>

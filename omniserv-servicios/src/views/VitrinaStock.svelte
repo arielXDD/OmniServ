@@ -474,9 +474,21 @@
   <!-- Product Detail Modal -->
   {#if selectedProductModal}
     {@const item = selectedProductModal}
-    {@const totalStock = getProductTotalStock(item)}
-    <div class="modal-backdrop" onclick={() => (selectedProductModal = null)} role="presentation">
-      <div class="modal-card" onclick={(e) => e.stopPropagation()} role="dialog">
+    <div
+      class="modal-backdrop"
+      onclick={() => (selectedProductModal = null)}
+      onkeydown={(e) => { if (e.key === 'Escape') selectedProductModal = null; }}
+      role="presentation"
+      tabindex="-1"
+    >
+      <div
+        class="modal-card"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        tabindex="0"
+      >
         <div class="modal-header">
           <div class="modal-header-info">
             <span class="modal-category">{item.categoryLabel}</span>
@@ -1122,6 +1134,7 @@
     line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }

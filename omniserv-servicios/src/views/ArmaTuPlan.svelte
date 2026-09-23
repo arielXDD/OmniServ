@@ -126,6 +126,8 @@
     }
   });
 
+  const quote = $derived(buildQuote(selected, verticalId, billing, scaleTierId || 'alacarta', customUsers, customBranches));
+
   const hasChosenPlan = $derived(
     Boolean((scaleTierId && scaleTierId !== 'alacarta') || verticalId || selected.length > 0)
   );
@@ -134,7 +136,6 @@
     quote.dueCents > 0
   );
 
-  const quote = $derived(buildQuote(selected, verticalId, billing, scaleTierId || 'alacarta', customUsers, customBranches));
   const vertical = $derived(verticalId && verticalId !== CUSTOM_PLAN_ID ? verticalById(verticalId) : undefined);
   const custom = $derived(verticalId === CUSTOM_PLAN_ID);
   const currentTier = $derived(scaleTierId ? scaleTierById(scaleTierId) : null);

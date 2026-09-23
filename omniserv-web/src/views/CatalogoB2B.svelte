@@ -30,7 +30,7 @@
     onBack?: () => void;
   }
 
-  let { onBack } = $props<Props>();
+  let { onBack }: Props = $props();
 
   interface PriceTier {
     minQty: number;
@@ -1033,7 +1033,6 @@
   .tiers-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    divide-x: 1px solid #cbd5e1;
   }
   .tier-cell {
     padding: 8px 4px;

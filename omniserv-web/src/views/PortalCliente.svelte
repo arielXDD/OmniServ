@@ -524,28 +524,28 @@
           <div class="form-card">
             <h3>Datos de Contacto</h3>
             <div class="field-group">
-              <label for="prof-name-web">Nombre Completo o Razón Social</label>
-              <input id="prof-name-web" type="text" bind:value={clientProfile.name} required />
+              <label for="prof-name">Nombre Completo o Razón Social</label>
+              <input id="prof-name" type="text" bind:value={clientProfile.name} required />
             </div>
             <div class="field-group">
-              <label for="prof-email-web">Correo Electrónico</label>
-              <input id="prof-email-web" type="email" bind:value={clientProfile.email} required />
+              <label for="prof-email">Correo Electrónico</label>
+              <input id="prof-email" type="email" bind:value={clientProfile.email} required />
             </div>
             <div class="field-group">
-              <label for="prof-phone-web">Teléfono / WhatsApp</label>
-              <input id="prof-phone-web" type="tel" bind:value={clientProfile.phone} required />
+              <label for="prof-phone">Teléfono / WhatsApp</label>
+              <input id="prof-phone" type="tel" bind:value={clientProfile.phone} required />
             </div>
           </div>
 
           <div class="form-card">
             <h3>Información Fiscal SAT (CFDI 4.0)</h3>
             <div class="field-group">
-              <label for="prof-rfc-web">Registro Federal de Contribuyentes (RFC)</label>
-              <input id="prof-rfc-web" type="text" bind:value={clientProfile.rfc} required />
+              <label for="prof-rfc">Registro Federal de Contribuyentes (RFC)</label>
+              <input id="prof-rfc" type="text" bind:value={clientProfile.rfc} required />
             </div>
             <div class="field-group">
-              <label for="prof-regime-web">Régimen Fiscal</label>
-              <select id="prof-regime-web" bind:value={clientProfile.regime}>
+              <label for="prof-regime">Régimen Fiscal</label>
+              <select id="prof-regime" bind:value={clientProfile.regime}>
                 <option value="612 - Personas Físicas con Actividades Empresariales">612 - Personas Físicas con Actividades Empresariales</option>
                 <option value="601 - General de Ley Personas Morales">601 - General de Ley Personas Morales</option>
                 <option value="626 - Régimen Simplificado de Confianza (RESICO)">626 - Régimen Simplificado de Confianza (RESICO)</option>
@@ -553,8 +553,8 @@
               </select>
             </div>
             <div class="field-group">
-              <label for="prof-cfdi-web">Uso Predeterminado de CFDI</label>
-              <select id="prof-cfdi-web" bind:value={clientProfile.cfdiUsage}>
+              <label for="prof-cfdi">Uso Predeterminado de CFDI</label>
+              <select id="prof-cfdi" bind:value={clientProfile.cfdiUsage}>
                 <option value="G03 - Gastos en general">G03 - Gastos en general</option>
                 <option value="G01 - Adquisición de mercancías">G01 - Adquisición de mercancías</option>
                 <option value="I08 - Otra maquinaria y equipo">I08 - Otra maquinaria y equipo</option>
@@ -577,8 +577,21 @@
   <!-- Modal Detalle de Ticket -->
   {#if selectedTicketModal}
     {@const ticket = selectedTicketModal}
-    <div class="modal-backdrop" onclick={() => (selectedTicketModal = null)} role="presentation">
-      <div class="modal-receipt-card" onclick={(e) => e.stopPropagation()} role="dialog">
+    <div
+      class="modal-backdrop"
+      onclick={() => (selectedTicketModal = null)}
+      onkeydown={(e) => { if (e.key === 'Escape') selectedTicketModal = null; }}
+      role="presentation"
+      tabindex="-1"
+    >
+      <div
+        class="modal-receipt-card"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        tabindex="0"
+      >
         <div class="receipt-header">
           <div class="receipt-header-top">
             <span class="store-brand-text">OMNISERV SERVICIOS INTEGRALES</span>

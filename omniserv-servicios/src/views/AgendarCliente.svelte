@@ -23,7 +23,7 @@
     onClosePortal?: () => void;
   }
 
-  let { onBack, onClosePortal } = $props<Props>();
+  let { onBack, onClosePortal }: Props = $props();
 
   const handleBack = () => {
     if (onBack) onBack();

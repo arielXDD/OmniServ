@@ -24,7 +24,7 @@
     onBack?: () => void;
   }
 
-  let { onBack } = $props<Props>();
+  let { onBack }: Props = $props();
 
   interface MenuItem {
     id: string;
@@ -1261,10 +1261,6 @@
     justify-content: center;
     padding: 40px 20px;
     text-align: center;
-  }
-  .empty-emoji {
-    font-size: 48px;
-    margin-bottom: 12px;
   }
   .empty-cart h4 {
     font-size: 16px;
