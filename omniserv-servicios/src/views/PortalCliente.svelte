@@ -1674,4 +1674,79 @@
     font-weight: 800;
     cursor: pointer;
   }
+
+  @media (max-width: 900px) {
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .metrics-grid {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .tab-panel {
+      padding: 16px;
+    }
+    .panel-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .search-ticket-box {
+      min-width: 0;
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+    }
+    .tenant-branding {
+      width: 100%;
+    }
+    .metrics-grid {
+      grid-template-columns: 1fr;
+    }
+    .nav-tabs-wrapper {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+    }
+    .tab-button {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+    }
+    .rewards-hero {
+      grid-template-columns: 1fr;
+    }
+    .profile-form-grid {
+      grid-template-columns: 1fr;
+    }
+    .modal-receipt-card {
+      max-height: 94vh;
+      border-radius: 4px;
+      box-shadow: 4px 4px 0px #0f172a;
+    }
+    .modal-backdrop {
+      padding: 10px;
+    }
+    .fiscal-card-banner {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .btn-edit-fiscal {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 </style>

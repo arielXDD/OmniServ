@@ -2095,5 +2095,80 @@
     .plan-head { align-items: flex-start; }
     .quote { position: static; }
     .summary-acts { flex-direction: column; }
+    .scale-btn {
+      flex: 0 0 200px;
+      min-width: 190px;
+    }
+    .giro {
+      flex: 0 0 200px;
+      min-width: 190px;
+    }
+    .cards, .cards.compact-grid {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .plan-head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .plan-head .btn-outline {
+      width: 100%;
+      text-align: center;
+    }
+    .brand {
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .brand h1 {
+      font-size: 20px;
+    }
+    .carousel-nav-btn {
+      display: none;
+    }
+    .carousel-track {
+      padding: 4px 0 10px;
+    }
+    .scale-btn {
+      flex: 0 0 180px;
+      min-width: 170px;
+    }
+    .giro {
+      flex: 0 0 180px;
+      min-width: 170px;
+    }
+    .cards, .cards.compact-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .group-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .modal {
+      width: 100%;
+      max-height: 94vh;
+      border-radius: 4px;
+    }
+    .modal-overlay {
+      padding: 10px;
+    }
+    .modal-head {
+      padding: 14px 16px;
+    }
+    .modal-body {
+      padding: 16px;
+    }
+    .modal-foot {
+      padding: 14px 16px;
+    }
+    .row2 {
+      grid-template-columns: 1fr;
+    }
+    .done {
+      padding: 20px 14px;
+    }
   }
 </style>

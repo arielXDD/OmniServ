@@ -1606,4 +1606,97 @@
     font-size: 14px;
     cursor: pointer;
   }
+
+  @media (max-width: 900px) {
+    .b2b-header {
+      padding: 12px 16px;
+    }
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .btn-quote-cart {
+      width: 100%;
+      justify-content: center;
+    }
+    .toolbar-section {
+      padding: 12px 16px;
+    }
+    .toolbar-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .search-wrap {
+      max-width: none;
+      width: 100%;
+    }
+    .filter-chips {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .chip-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .b2b-main {
+      padding: 20px 16px 48px;
+    }
+    .catalog-grid {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .table-head-row, .table-row {
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      font-size: 11px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+    }
+    .b2b-brand {
+      width: 100%;
+    }
+    .catalog-grid {
+      grid-template-columns: 1fr;
+    }
+    .drawer-panel {
+      max-width: 100%;
+      border-left: none;
+    }
+    .spec-modal {
+      max-height: 94vh;
+      border-radius: 4px;
+    }
+    .modal-overlay {
+      padding: 10px;
+    }
+    .spec-grid {
+      grid-template-columns: 1fr;
+    }
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+    .table-head-row, .table-row {
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .col-price {
+      display: none;
+    }
+    .success-wrap {
+      padding: 0 12px;
+    }
+  }
 </style>

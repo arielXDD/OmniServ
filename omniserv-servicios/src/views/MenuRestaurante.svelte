@@ -1571,4 +1571,88 @@
     cursor: pointer;
     box-shadow: 2px 2px 0px #0f172a;
   }
+
+  @media (max-width: 900px) {
+    .menu-header {
+      padding: 14px 16px;
+    }
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .header-right {
+      justify-content: space-between;
+      width: 100%;
+    }
+    .categories-bar {
+      padding: 10px 16px;
+    }
+    .menu-main {
+      padding: 20px 16px 48px;
+    }
+    .menu-grid {
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .rest-title-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .header-right {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .table-badge, .btn-call-waiter, .btn-cart {
+      justify-content: center;
+      width: 100%;
+    }
+    .menu-grid {
+      grid-template-columns: 1fr;
+    }
+    .food-visual-card {
+      height: 300px;
+    }
+    .drawer-panel {
+      max-width: 100%;
+      border-left: none;
+    }
+    .detail-modal {
+      max-height: 94vh;
+      border-radius: 4px;
+    }
+    .modal-overlay {
+      padding: 10px;
+    }
+    .modal-content {
+      padding: 16px;
+    }
+    .modal-hero-img {
+      height: 180px;
+    }
+    .modal-head-row {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .modal-price-box {
+      text-align: left;
+    }
+    .modal-footer-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .modal-qty-control {
+      justify-content: center;
+    }
+  }
 </style>

@@ -1034,4 +1034,69 @@
     cursor: pointer;
     box-shadow: 3px 3px 0px #0f172a;
   }
+
+  @media (max-width: 960px) {
+    .main-container {
+      padding: 0 1rem 2rem;
+      margin: 1rem auto;
+    }
+    .booking-grid {
+      grid-template-columns: 1fr;
+    }
+    .summary-card {
+      position: static;
+      top: auto;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .top-nav {
+      padding: 0.75rem 1rem;
+    }
+    .nav-content {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.75rem;
+    }
+    .nav-content > div:last-child {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .service-item {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+    }
+    .srv-price {
+      text-align: left;
+      margin-left: 0;
+      padding-top: 0.5rem;
+      border-top: 1px dashed #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .specialists-grid {
+      grid-template-columns: 1fr;
+    }
+    .time-slots {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .custom-date-input {
+      max-width: 100%;
+    }
+    .confirmation-card {
+      padding: 1.5rem 1rem;
+      margin: 1rem auto;
+    }
+    .ticket-row {
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ticket-val {
+      text-align: left;
+    }
+  }
 </style>

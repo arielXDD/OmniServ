@@ -17,12 +17,24 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-main);
   color: var(--text-main);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+img, svg, video, canvas, audio, iframe, embed, object {
+  display: block;
+  max-width: 100%;
 }
 
 button {
@@ -32,10 +44,20 @@ button {
   outline: none;
   background: transparent;
   transition: all 0.15s ease-in-out;
+  touch-action: manipulation;
 }
 
 input, select, textarea {
   font-family: inherit;
   outline: none;
   color: var(--text-main);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Touch scroll smooth styling */
+@media (hover: none) and (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
 }

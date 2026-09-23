@@ -1238,4 +1238,72 @@
     cursor: pointer;
     box-shadow: 2px 2px 0px #0f172a;
   }
+
+  @media (max-width: 900px) {
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .form-two-col {
+      grid-template-columns: 1fr;
+    }
+    .totals-summary-bar {
+      justify-content: space-between;
+      gap: 12px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+    }
+    .tenant-branding {
+      width: 100%;
+    }
+    .fields-grid {
+      grid-template-columns: 1fr;
+    }
+    .checklist-grid {
+      grid-template-columns: 1fr;
+    }
+    .add-damage-form {
+      flex-direction: column;
+    }
+    .damage-inputs {
+      flex-direction: column;
+    }
+    .btn-add-dmg {
+      width: 100%;
+      justify-content: center;
+    }
+    .form-actions-footer {
+      flex-direction: column;
+    }
+    .btn-cancel, .btn-save-order {
+      width: 100%;
+      justify-content: center;
+    }
+    .saved-card {
+      padding: 18px 14px;
+    }
+    .saved-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .saved-actions {
+      flex-direction: column;
+    }
+    .btn-print-order, .btn-edit-order {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 </style>

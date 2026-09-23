@@ -1476,4 +1476,67 @@
     cursor: pointer;
     box-shadow: 2px 2px 0px #0f172a;
   }
+
+  @media (max-width: 1024px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+    }
+    .checkout-card {
+      position: static;
+      top: auto;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .cart-summary-badge {
+      width: 100%;
+      justify-content: center;
+    }
+    .products-grid {
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+    }
+    .tenant-branding {
+      width: 100%;
+    }
+    .products-grid {
+      grid-template-columns: 1fr;
+    }
+    .category-chips {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 6px;
+    }
+    .chip-btn {
+      flex-shrink: 0;
+    }
+    .confirmed-card {
+      padding: 20px 14px;
+    }
+    .confirmed-actions {
+      flex-direction: column;
+    }
+    .btn-primary-action, .btn-secondary-action {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 </style>

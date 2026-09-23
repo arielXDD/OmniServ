@@ -1474,4 +1474,79 @@
   .btn-copy-full-sku:hover {
     background: #1e293b;
   }
+
+  @media (max-width: 900px) {
+    .header-content {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .branch-selector-box {
+      width: 100%;
+    }
+    .branch-dropdown {
+      width: 100%;
+    }
+    .branches-grid {
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .inventory-grid {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .search-panel {
+      padding: 16px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .header-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+    }
+    .tenant-branding {
+      width: 100%;
+    }
+    .branches-grid {
+      grid-template-columns: 1fr;
+    }
+    .inventory-grid {
+      grid-template-columns: 1fr;
+    }
+    .category-scroll {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 6px;
+    }
+    .cat-chip {
+      flex-shrink: 0;
+    }
+    .filter-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .modal-card {
+      max-height: 94vh;
+      border-radius: 4px;
+      box-shadow: 4px 4px 0px #0f172a;
+    }
+    .modal-backdrop {
+      padding: 10px;
+    }
+    .modal-grid {
+      padding: 16px;
+      gap: 16px;
+    }
+    .modal-image-col img {
+      height: 180px;
+    }
+  }
 </style>

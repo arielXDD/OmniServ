@@ -686,9 +686,88 @@
     background: #f1f5f9;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 900px) {
+    .gallery-header {
+      padding: 16px;
+    }
+    .header-container {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .header-actions {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      gap: 8px;
+    }
+    .btn-arma-plan, .btn-pos {
+      width: 100%;
+      justify-content: center;
+      padding: 11px 16px;
+    }
+    .toolbar-section {
+      padding: 14px 16px;
+    }
+    .toolbar-container {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .search-box {
+      max-width: none;
+      width: 100%;
+    }
+    .filter-tabs {
+      display: flex;
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+      flex-wrap: nowrap;
+    }
+    .tab-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .gallery-main {
+      padding: 20px 16px 48px;
+    }
+    .templates-grid {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .brand {
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .logo-box {
+      width: 38px;
+      height: 38px;
+      padding: 4px;
+    }
+    .brand-title-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .brand h1 {
+      font-size: 19px;
+    }
+    .brand p {
+      font-size: 12px;
+    }
     .templates-grid {
       grid-template-columns: 1fr;
+    }
+    .template-card {
+      box-shadow: 3px 3px 0px #0f172a;
+    }
+    .card-content {
+      padding: 16px;
     }
   }
 </style>
