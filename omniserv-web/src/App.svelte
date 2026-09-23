@@ -19,13 +19,19 @@
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
   import Contratar from './views/Contratar.svelte';
+  import TiendaCliente from './views/TiendaCliente.svelte';
+  import GaleriaPlantillas from './views/GaleriaPlantillas.svelte';
 
   let user = $state<User | null>(null);
   let tab = $state<Tab>('inicio');
+  let showStorefront = $state(false);
+  let showGallery = $state(false);
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
   let showPlan = $state(false);
+
   let pendingOutbox = $state(0);
+
 
   let catalog = $state<CatalogItem[]>([]);
   let cart = $state<CartLine[]>([]);
@@ -461,6 +467,19 @@
 
 {#if loading}
   <div class="boot">Cargando OmniServ…</div>
+{:else if showGallery}
+  <GaleriaPlantillas
+    {catalog}
+    {staff}
+    tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+    onBack={() => (showGallery = false)}
+  />
+{:else if showStorefront}
+  <TiendaCliente
+    {catalog}
+    tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+    onClosePortal={() => (showStorefront = false)}
+  />
 {:else if !user}
   {#if showPlan}
     <Contratar onBack={() => (showPlan = false)} />
@@ -481,10 +500,15 @@
           <input id="login-password" type="password" bind:value={password} required />
           <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
         </form>
-        <button type="button" class="btn-outline plan-link" onclick={() => (showPlan = true)}>Arma tu plan</button>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showPlan = true)}>Arma tu plan</button>
+          <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showGallery = true)}>Ver Plantillas 🎨</button>
+        </div>
       </div>
     </div>
   {/if}
+
+
 {:else}
   <div class="shell" class:pos-mode={tab === 'pos'}>
     <aside>
@@ -524,6 +548,13 @@
         {/if}
       </div>
       <div class="side-foot">
+        <button class="nav-item" onclick={() => (showGallery = true)} style="color:var(--text-main);font-weight:600;margin-bottom:4px">
+          <Sparkles size={15} /> Plantillas y Portales 🎨
+        </button>
+        <button class="nav-item" onclick={() => (showStorefront = true)} style="color:var(--text-main);font-weight:600;margin-bottom:6px">
+          <Store size={15} /> Ver Tienda Online 🛍️
+        </button>
+
         <div class="store">
           <div class="store-ico"><Store size={14} /></div>
           <div>
@@ -533,6 +564,7 @@
         </div>
         <button class="nav-item" onclick={onLogout}><LogOut size={15} /> Cerrar sesión</button>
       </div>
+
     </aside>
     <main>
       {#if tab !== 'pos'}
@@ -590,7 +622,14 @@
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
           <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
+        {:else if tab === 'tienda'}
+          <TiendaCliente
+            {catalog}
+            tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+            onClosePortal={() => (tab = 'inicio')}
+          />
         {/if}
+
       </div>
     </main>
   </div>
