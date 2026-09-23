@@ -680,15 +680,17 @@
     gap: 12px;
   }
   .logo-box {
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
     background: #0f172a;
-    color: #fff;
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 2px;
+    border-radius: 8px;
+    border: 2px solid #0f172a;
     box-shadow: 2px 2px 0px #0f172a;
+    flex: none;
   }
   .store-title {
     font-size: 18px;

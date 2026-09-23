@@ -295,7 +295,7 @@
 <div class="plan">
   <header class="plan-head">
     <div class="brand">
-      <div class="logo"><Sparkles size={16} color="#fff" /></div>
+      <div class="logo"><img src="/logo_sinfondo.png" alt="OmniServ" class="logo-img" /></div>
       <div>
         <h1>Arma tu plan</h1>
         <p>Cada servicio que marques se suma al total.</p>
@@ -1121,13 +1121,20 @@
     width: 42px;
     height: 42px;
     background: #0f172a;
-    border-radius: 2px;
+    border-radius: 8px;
     border: 2px solid #0f172a;
     box-shadow: 2px 2px 0px #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
     flex: none;
+    padding: 6px;
+  }
+  .logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
   }
   h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
   h2 { font-size: 17px; font-weight: 800; margin-bottom: 12px; color: #0f172a; letter-spacing: -0.3px; }

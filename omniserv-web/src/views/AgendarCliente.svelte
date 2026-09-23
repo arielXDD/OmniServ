@@ -128,7 +128,7 @@
       {/if}
       <div class="brand">
         <div class="brand-logo">
-          <Scissors size={22} color="#0f172a" />
+          <Scissors size={20} color="#ffffff" />
         </div>
         <div>
           <span class="brand-name">STUDIO BARBER & SPA</span>
@@ -468,16 +468,17 @@
     gap: 0.75rem;
   }
   .brand-logo {
-    font-size: 1.75rem;
-    background: #fef08a;
-    width: 44px;
-    height: 44px;
+    background: #0f172a;
+    color: #ffffff;
+    width: 42px;
+    height: 42px;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 2px solid #0f172a;
-    border-radius: 10px;
+    border-radius: 8px;
     box-shadow: 2px 2px 0px #0f172a;
+    flex: none;
   }
   .brand-name {
     display: block;

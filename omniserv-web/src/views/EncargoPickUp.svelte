@@ -251,7 +251,7 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Store size={20} />
+            <Store size={20} color="#ffffff" />
           </div>
           <div>
             <div class="badge-title-row">
@@ -467,7 +467,7 @@
 
           <!-- Selección de Sucursal de Retiro -->
           <div class="form-section">
-            <label class="section-label" for="branch-select-pickup">
+            <label class="section-label" for="branch-select">
               <Store size={15} />
               <span>1. Sucursal de Retiro:</span>
             </label>
@@ -491,7 +491,7 @@
 
           <!-- Tiempo de Apartado / Vigencia -->
           <div class="form-section">
-            <label class="section-label" for="hold-time-section">
+            <label class="section-label" for="hold-time">
               <Timer size={15} />
               <span>2. Vigencia de Reserva de Stock:</span>
             </label>
@@ -528,15 +528,15 @@
 
           <!-- Datos de Contacto del Cliente -->
           <div class="form-section">
-            <label class="section-label" for="client-name-web">
+            <label class="section-label" for="client-name">
               <User size={15} />
               <span>3. Datos para el Registro en Caja:</span>
             </label>
             <div class="inputs-grid">
               <div class="input-field">
-                <label for="client-name-web">Nombre Completo *</label>
+                <label for="client-name">Nombre Completo *</label>
                 <input
-                  id="client-name-web"
+                  id="client-name"
                   type="text"
                   bind:value={clientName}
                   placeholder="Ej. Roberto Sánchez"
@@ -545,9 +545,9 @@
               </div>
 
               <div class="input-field">
-                <label for="client-phone-web">Teléfono / WhatsApp *</label>
+                <label for="client-phone">Teléfono / WhatsApp *</label>
                 <input
-                  id="client-phone-web"
+                  id="client-phone"
                   type="tel"
                   bind:value={clientPhone}
                   placeholder="Ej. 55 1234 5678"
@@ -556,9 +556,9 @@
               </div>
 
               <div class="input-field">
-                <label for="client-email-web">Correo Electrónico (Para envío de folio)</label>
+                <label for="client-email">Correo Electrónico (Para envío de folio)</label>
                 <input
-                  id="client-email-web"
+                  id="client-email"
                   type="email"
                   bind:value={clientEmail}
                   placeholder="ejemplo@correo.com"
@@ -661,15 +661,17 @@
   }
 
   .brand-badge {
-    width: 44px;
-    height: 44px;
-    background: #f59e0b;
-    color: #000000;
+    width: 42px;
+    height: 42px;
+    background: #0f172a;
+    color: #ffffff;
     border: 2px solid #0f172a;
-    box-shadow: 3px 3px 0px #0f172a;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0px #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
   }
 
   .badge-title-row {

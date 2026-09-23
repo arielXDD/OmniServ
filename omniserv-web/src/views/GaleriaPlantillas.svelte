@@ -174,7 +174,7 @@
       <div class="header-container">
         <div class="brand">
           <div class="logo-box">
-            <LayoutTemplate size={22} />
+            <img src="/logo_sinfondo.png" alt="OmniServ" class="brand-logo-img" />
           </div>
           <div>
             <h1>Galería de Plantillas OmniServ</h1>
@@ -364,11 +364,19 @@
     height: 44px;
     background: #0f172a;
     color: #fff;
-    border-radius: 2px;
+    border-radius: 8px;
+    border: 2px solid #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 2px 2px 0px #0f172a;
+    padding: 6px;
+  }
+  .brand-logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
   }
   .brand h1 {
     font-size: 22px;

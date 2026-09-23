@@ -237,7 +237,7 @@
         {/if}
         <div class="rest-brand">
           <div class="rest-logo">
-            <Utensils size={20} color="#c2410c" />
+            <Utensils size={20} color="#ffffff" />
           </div>
           <div>
             <div class="rest-title-row">
@@ -701,16 +701,17 @@
     gap: 12px;
   }
   .rest-logo {
-    width: 44px;
-    height: 44px;
-    background: #fed7aa;
+    width: 42px;
+    height: 42px;
+    background: #0f172a;
+    color: #ffffff;
     border: 2px solid #0f172a;
     border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
     box-shadow: 2px 2px 0px #0f172a;
+    flex: none;
   }
   .rest-title-row {
     display: flex;

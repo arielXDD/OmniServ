@@ -179,7 +179,7 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Wrench size={20} />
+            <Wrench size={20} color="#ffffff" />
           </div>
           <div>
             <div class="badge-title-row">
@@ -307,23 +307,23 @@
 
             <div class="fields-grid">
               <div class="field-item">
-                <label for="c-name-web">Nombre del Cliente *</label>
-                <input id="c-name-web" type="text" bind:value={clientName} required />
+                <label for="c-name">Nombre del Cliente *</label>
+                <input id="c-name" type="text" bind:value={clientName} required />
               </div>
 
               <div class="field-item">
-                <label for="c-phone-web">Teléfono de Contacto (WhatsApp) *</label>
-                <input id="c-phone-web" type="tel" bind:value={clientPhone} required />
+                <label for="c-phone">Teléfono de Contacto (WhatsApp) *</label>
+                <input id="c-phone" type="tel" bind:value={clientPhone} required />
               </div>
 
               <div class="field-item full-width">
-                <label for="c-email-web">Correo Electrónico (Notificaciones de Avance)</label>
-                <input id="c-email-web" type="email" bind:value={clientEmail} />
+                <label for="c-email">Correo Electrónico (Notificaciones de Avance)</label>
+                <input id="c-email" type="email" bind:value={clientEmail} />
               </div>
 
               <div class="field-item full-width">
-                <label for="t-assigned-web">Técnico Mecánico Responsable *</label>
-                <select id="t-assigned-web" bind:value={technicianAssigned}>
+                <label for="t-assigned">Técnico Mecánico Responsable *</label>
+                <select id="t-assigned" bind:value={technicianAssigned}>
                   {#each technicians as tech}
                     <option value={tech.id}>{tech.name}</option>
                   {/each}
@@ -341,34 +341,34 @@
 
             <div class="fields-grid">
               <div class="field-item">
-                <label for="v-make-web">Marca</label>
-                <input id="v-make-web" type="text" bind:value={vehicleMake} required />
+                <label for="v-make">Marca</label>
+                <input id="v-make" type="text" bind:value={vehicleMake} required />
               </div>
 
               <div class="field-item">
-                <label for="v-model-web">Modelo / Versión</label>
-                <input id="v-model-web" type="text" bind:value={vehicleModel} required />
+                <label for="v-model">Modelo / Versión</label>
+                <input id="v-model" type="text" bind:value={vehicleModel} required />
               </div>
 
               <div class="field-item">
-                <label for="v-year-web">Año Modelo</label>
-                <input id="v-year-web" type="text" bind:value={vehicleYear} required />
+                <label for="v-year">Año Modelo</label>
+                <input id="v-year" type="text" bind:value={vehicleYear} required />
               </div>
 
               <div class="field-item">
-                <label for="v-plate-web">Placas de Circulación</label>
-                <input id="v-plate-web" type="text" bind:value={vehiclePlate} required />
+                <label for="v-plate">Placas de Circulación</label>
+                <input id="v-plate" type="text" bind:value={vehiclePlate} required />
               </div>
 
               <div class="field-item">
-                <label for="v-km-web"><Gauge size={13} /> Kilometraje Actual</label>
-                <input id="v-km-web" type="number" bind:value={vehicleMileage} required />
+                <label for="v-km"><Gauge size={13} /> Kilometraje Actual</label>
+                <input id="v-km" type="number" bind:value={vehicleMileage} required />
               </div>
 
               <div class="field-item">
-                <label for="v-fuel-web"><Fuel size={13} /> Nivel de Combustible: <strong>{fuelLevel}%</strong></label>
+                <label for="v-fuel"><Fuel size={13} /> Nivel de Combustible: <strong>{fuelLevel}%</strong></label>
                 <input
-                  id="v-fuel-web"
+                  id="v-fuel"
                   type="range"
                   min="0"
                   max="100"
@@ -389,8 +389,8 @@
           </div>
 
           <div class="field-item full-width">
-            <label for="f-desc-web">Falla reportada por el cliente o trabajos solicitados:</label>
-            <textarea id="f-desc-web" rows="3" bind:value={failureDescription} required></textarea>
+            <label for="f-desc">Falla reportada por el cliente o trabajos solicitados:</label>
+            <textarea id="f-desc" rows="3" bind:value={failureDescription} required></textarea>
           </div>
         </div>
 
@@ -634,15 +634,17 @@
   }
 
   .brand-badge {
-    width: 44px;
-    height: 44px;
-    background: #ea580c;
+    width: 42px;
+    height: 42px;
+    background: #0f172a;
     color: #ffffff;
     border: 2px solid #0f172a;
-    box-shadow: 3px 3px 0px #0f172a;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0px #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
   }
 
   .badge-title-row {

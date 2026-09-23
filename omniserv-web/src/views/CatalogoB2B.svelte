@@ -793,15 +793,17 @@
     gap: 12px;
   }
   .b2b-logo {
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     background: #0f172a;
+    color: #ffffff;
     border: 2px solid #0f172a;
-    border-radius: 6px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 2px 2px 0px #0f172a;
+    flex: none;
   }
   .brand-row {
     display: flex;

@@ -251,7 +251,7 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Store size={20} />
+            <Store size={20} color="#ffffff" />
           </div>
           <div>
             <div class="badge-title-row">
@@ -661,15 +661,17 @@
   }
 
   .brand-badge {
-    width: 44px;
-    height: 44px;
-    background: #f59e0b;
-    color: #000000;
+    width: 42px;
+    height: 42px;
+    background: #0f172a;
+    color: #ffffff;
     border: 2px solid #0f172a;
-    box-shadow: 3px 3px 0px #0f172a;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0px #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
   }
 
   .badge-title-row {
