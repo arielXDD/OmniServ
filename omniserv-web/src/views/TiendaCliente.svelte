@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     Search, ShoppingBag, Plus, Minus, Trash2, ArrowRight,
-    Check, Sparkles, Star, ShieldCheck, Truck, RefreshCw, X, ChevronRight, Phone, MessageCircle, Heart
+    Check, Sparkles, ShieldCheck, Truck, X, Heart, ArrowLeft, Eye
   } from 'lucide-svelte';
   import type { CatalogItem } from '../lib/types';
   import { money } from '../lib/format';
@@ -9,26 +9,31 @@
   let {
     catalog = [],
     tenantName = 'OmniServ Store',
+    onBack,
     onClosePortal,
   }: {
-    catalog: CatalogItem[];
+    catalog?: CatalogItem[];
     tenantName?: string;
+    onBack?: () => void;
     onClosePortal?: () => void;
   } = $props();
+
+  const handleBack = () => {
+    if (onBack) onBack();
+    else if (onClosePortal) onClosePortal();
+  };
 
   interface CartItem {
     item: CatalogItem;
     quantity: number;
   }
 
-  // Estado local del e-commerce
   let selectedCategory = $state<'all' | 'product' | 'service'>('all');
   let searchQuery = $state('');
   let cart = $state<CartItem[]>([]);
   let isCartOpen = $state(false);
   let checkoutStep = $state<'browse' | 'checkout' | 'success'>('browse');
 
-  // Datos del comprador para el checkout
   let clientName = $state('');
   let clientPhone = $state('');
   let clientEmail = $state('');
@@ -38,8 +43,8 @@
   let orderNotes = $state('');
   let lastOrderNumber = $state('');
   let favorites = $state<string[]>([]);
+  let selectedDetailItem = $state<CatalogItem | null>(null);
 
-  // Demo fallback en caso de que el catálogo venga vacío en dev
   const defaultItems: CatalogItem[] = [
     { id: 'demo-1', name: 'Corte & Estilo Signature', type: 'service', base_price: 350.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-01' },
     { id: 'demo-2', name: 'Tratamiento Capilar Reparador', type: 'service', base_price: 650.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-02' },
@@ -117,29 +122,36 @@
   <header class="store-topbar">
     <div class="topbar-content">
       <div class="tagline">
-        <Sparkles size={14} class="text-amber" />
+        <Sparkles size={14} />
         <span>Tienda Oficial Online · Envíos rápidos y Pick-up en sucursal</span>
       </div>
-      <div class="topbar-links">
-        {#if onClosePortal}
-          <button class="portal-btn" onclick={onClosePortal}>
-            ← Volver al Panel Admin
-          </button>
-        {/if}
-      </div>
+      {#if onBack || onClosePortal}
+        <button type="button" class="portal-btn" onclick={handleBack}>
+          <ArrowLeft size={14} />
+          <span>Volver al Catálogo</span>
+        </button>
+      {/if}
     </div>
   </header>
 
   <!-- Store Header & Navigation -->
   <nav class="store-nav">
     <div class="nav-container">
-      <div class="brand">
-        <div class="logo-box">
-          <Sparkles size={20} />
-        </div>
-        <div>
-          <h1 class="store-title">{tenantName}</h1>
-          <p class="store-sub">Catálogo de Productos & Servicios</p>
+      <div class="brand-group">
+        {#if onBack || onClosePortal}
+          <button type="button" class="btn-back-nav" onclick={handleBack}>
+            <ArrowLeft size={16} />
+            <span>Volver</span>
+          </button>
+        {/if}
+        <div class="brand">
+          <div class="logo-box">
+            <Sparkles size={20} />
+          </div>
+          <div>
+            <h1 class="store-title">{tenantName}</h1>
+            <p class="store-sub">Catálogo de Productos & Servicios</p>
+          </div>
         </div>
       </div>
 
@@ -240,7 +252,7 @@
               <!-- Item Type Tag & Fav -->
               <div class="card-header">
                 <span class="type-pill" class:service={item.type === 'service'} class:product={item.type === 'product'}>
-                  {item.type === 'service' ? '✨ SERVICIO' : '📦 PRODUCTO'}
+                  {item.type === 'service' ? 'SERVICIO' : 'PRODUCTO'}
                 </span>
                 <button
                   class="fav-btn"
@@ -275,9 +287,18 @@
 
               <!-- Footer action -->
               <div class="card-footer">
+                <button
+                  type="button"
+                  class="btn-view-details"
+                  onclick={() => (selectedDetailItem = item)}
+                  aria-label="Ver detalles de {item.name}"
+                >
+                  <Eye size={15} />
+                  <span>Detalles</span>
+                </button>
                 <button class="add-btn" onclick={() => addToCart(item)}>
                   <Plus size={16} />
-                  <span>{item.type === 'service' ? 'Reservar' : 'Agregar al carrito'}</span>
+                  <span>{item.type === 'service' ? 'Reservar' : 'Agregar'}</span>
                 </button>
               </div>
             </article>
@@ -287,45 +308,79 @@
     </div>
   </main>
 
-  <!-- Highlights & Trust Badges -->
-  <section class="trust-strip">
-    <div class="trust-container">
-      <div class="trust-item">
-        <ShieldCheck size={28} class="trust-icon" />
-        <div>
-          <strong>Compra 100% Segura</strong>
-          <p>Garantía directa de la sucursal y comprobante fiscal.</p>
+  <!-- Product Detail Modal -->
+  {#if selectedDetailItem}
+    <div class="detail-modal-overlay" role="presentation" onclick={() => (selectedDetailItem = null)}>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <div class="detail-modal-card" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
+        <div class="modal-card-head">
+          <div class="modal-type-row">
+            <span class="type-pill" class:service={selectedDetailItem.type === 'service'} class:product={selectedDetailItem.type === 'product'}>
+              {selectedDetailItem.type === 'service' ? 'SERVICIO PROFESIONAL' : 'PRODUCTO ORIGINAL'}
+            </span>
+            {#if selectedDetailItem.sku}
+              <span class="modal-sku-badge">SKU: {selectedDetailItem.sku}</span>
+            {/if}
+          </div>
+          <button type="button" class="btn-close-modal" onclick={() => (selectedDetailItem = null)} aria-label="Cerrar">
+            <X size={18} />
+          </button>
         </div>
-      </div>
-      <div class="trust-item">
-        <Truck size={28} class="trust-icon" />
-        <div>
-          <strong>Entrega o Pick-up</strong>
-          <p>Recoge hoy mismo o recibe en la puerta de tu hogar.</p>
-        </div>
-      </div>
-      <div class="trust-item">
-        <MessageCircle size={28} class="trust-icon" />
-        <div>
-          <strong>Atención Directa</strong>
-          <p>Soporte personalizado vía WhatsApp y teléfono.</p>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <!-- Store Footer -->
-  <footer class="store-footer">
-    <div class="footer-container">
-      <div class="footer-brand">
-        <h4>{tenantName}</h4>
-        <p>Impulsado por la plataforma tecnológica <strong>OmniServ</strong>.</p>
-      </div>
-      <div class="footer-copy">
-        © {new Date().getFullYear()} Todos los derechos reservados.
+        <div class="modal-card-body">
+          <div class="modal-visual-hero" class:service-bg={selectedDetailItem.type === 'service'}>
+            {#if selectedDetailItem.type === 'service'}
+              <Sparkles size={48} class="visual-icon" />
+            {:else}
+              <ShoppingBag size={48} class="visual-icon" />
+            {/if}
+          </div>
+
+          <h2 class="modal-prod-title">{selectedDetailItem.name}</h2>
+          
+          <div class="modal-price-tag">
+            <span class="price-big">{money(selectedDetailItem.base_price)}</span>
+            <span class="tax-info">+ IVA ({selectedDetailItem.tax_rate_pct || 16}%)</span>
+          </div>
+
+          <p class="modal-prod-desc">
+            {#if selectedDetailItem.type === 'service'}
+              Servicio profesional garantizado impartido por especialistas certificados. Incluye atención personalizada, insumos de primera calidad y seguimiento post-servicio.
+            {:else}
+              Producto 100% original en presentación para venta retail. Empaque sellado de fábrica con garantía de satisfacción y control de lote vigente.
+            {/if}
+          </p>
+
+          <div class="modal-perks">
+            <div class="perk-item">
+              <ShieldCheck size={16} color="#16a34a" />
+              <span>Garantía de satisfacción OmniServ</span>
+            </div>
+            <div class="perk-item">
+              <Truck size={16} color="#2563eb" />
+              <span>Disponible para entrega inmediata o pick-up</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-card-foot">
+          <button
+            type="button"
+            class="btn-modal-add"
+            onclick={() => {
+              if (selectedDetailItem) {
+                addToCart(selectedDetailItem);
+                selectedDetailItem = null;
+              }
+            }}
+          >
+            <Plus size={18} />
+            <span>Agregar a mi orden ({money(selectedDetailItem.base_price)})</span>
+          </button>
+        </div>
       </div>
     </div>
-  </footer>
+  {/if}
 
   <!-- Slide-out Cart Drawer -->
   {#if isCartOpen}
@@ -336,7 +391,6 @@
       type="button"
     ></button>
     <aside class="cart-drawer" aria-label="Carrito de compras">
-
       <div class="drawer-header">
         <div class="drawer-title">
           <ShoppingBag size={20} />
@@ -357,7 +411,6 @@
           </button>
         </div>
       {:else}
-        <!-- Cart Items List -->
         <div class="drawer-items">
           {#each cart as line}
             <div class="cart-line">
@@ -381,7 +434,6 @@
           {/each}
         </div>
 
-        <!-- Order Summary & Checkout Trigger -->
         <div class="drawer-footer">
           <div class="summary-row">
             <span>Subtotal</span>
@@ -422,18 +474,18 @@
         <div class="modal-body">
           <div class="form-grid">
             <div class="form-group">
-              <label for="client-name">Nombre completo *</label>
-              <input id="client-name" type="text" bind:value={clientName} placeholder="Ej. Juan Pérez" />
+              <label for="c-name">Nombre completo *</label>
+              <input id="c-name" type="text" bind:value={clientName} placeholder="Ej. Juan Pérez" />
             </div>
 
             <div class="form-group">
-              <label for="client-phone">Teléfono de contacto (WhatsApp) *</label>
-              <input id="client-phone" type="tel" bind:value={clientPhone} placeholder="Ej. 55 1234 5678" />
+              <label for="c-phone">Teléfono de contacto (WhatsApp) *</label>
+              <input id="c-phone" type="tel" bind:value={clientPhone} placeholder="Ej. 55 1234 5678" />
             </div>
 
             <div class="form-group full">
-              <label for="client-email">Correo electrónico</label>
-              <input id="client-email" type="email" bind:value={clientEmail} placeholder="correo@ejemplo.com" />
+              <label for="c-email">Correo electrónico</label>
+              <input id="c-email" type="email" bind:value={clientEmail} placeholder="correo@ejemplo.com" />
             </div>
 
             <div class="form-group full">
@@ -458,15 +510,14 @@
 
             {#if deliveryMethod === 'shipping'}
               <div class="form-group full">
-                <label for="del-address">Dirección completa de entrega *</label>
-                <textarea id="del-address" bind:value={deliveryAddress} rows={2} placeholder="Calle, número, colonia, código postal y referencias"></textarea>
+                <label for="c-address">Dirección completa de entrega *</label>
+                <textarea id="c-address" bind:value={deliveryAddress} rows={2} placeholder="Calle, número, colonia, código postal y referencias"></textarea>
               </div>
             {/if}
 
             <div class="form-group full">
               <span class="form-label">Forma de pago</span>
               <div class="radio-options">
-
                 <label class="radio-card" class:checked={paymentMethod === 'card'}>
                   <input type="radio" value="card" bind:group={paymentMethod} />
                   <div>
@@ -490,14 +541,8 @@
                 </label>
               </div>
             </div>
-
-            <div class="form-group full">
-              <label for="order-notes">Notas adicionales o instrucciones especiales</label>
-              <input id="order-notes" type="text" bind:value={orderNotes} placeholder="Ej. Horario preferido de entrega o requerimientos" />
-            </div>
           </div>
 
-          <!-- Checkout Mini Summary -->
           <div class="checkout-summary">
             <div class="summary-line">
               <span>Artículos ({cartItemCount})</span>
@@ -543,21 +588,6 @@
           Hemos registrado tu solicitud. Nos pondremos en contacto contigo al teléfono <strong>{clientPhone}</strong> para coordinar la entrega o recepción de tu servicio.
         </p>
 
-        <div class="success-details">
-          <div class="detail-row">
-            <span>Cliente:</span>
-            <strong>{clientName}</strong>
-          </div>
-          <div class="detail-row">
-            <span>Método:</span>
-            <strong>{deliveryMethod === 'pickup' ? 'Recoger en Sucursal' : 'Envío a Domicilio'}</strong>
-          </div>
-          <div class="detail-row">
-            <span>Forma de Pago:</span>
-            <strong>{paymentMethod === 'card' ? 'Tarjeta' : paymentMethod === 'transfer' ? 'SPEI' : 'Contra entrega'}</strong>
-          </div>
-        </div>
-
         <button class="btn-done" onclick={() => (checkoutStep = 'browse')}>
           Volver a la Tienda
         </button>
@@ -567,7 +597,6 @@
 </div>
 
 <style>
-  /* ─── Storefront Container ─── */
   .storefront {
     min-height: 100vh;
     background: #f8fafc;
@@ -576,8 +605,6 @@
     display: flex;
     flex-direction: column;
   }
-
-  /* ─── Topbar ─── */
   .store-topbar {
     background: #0f172a;
     color: #fff;
@@ -598,7 +625,6 @@
     gap: 8px;
     font-weight: 500;
   }
-  .text-amber { color: #f59e0b; }
   .portal-btn {
     color: #94a3b8;
     font-size: 12px;
@@ -608,8 +634,6 @@
     border-radius: 2px;
   }
   .portal-btn:hover { color: #fff; background: #334155; }
-
-  /* ─── Store Navigation ─── */
   .store-nav {
     background: #ffffff;
     border-bottom: 2px solid #0f172a;
@@ -625,6 +649,30 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
+  }
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .btn-back-nav {
+    padding: 8px 14px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-back-nav:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
   }
   .brand {
     display: flex;
@@ -655,8 +703,6 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
-
-  /* Search Bar */
   .search-wrapper {
     flex: 1;
     max-width: 480px;
@@ -690,8 +736,6 @@
     align-items: center;
     padding: 4px;
   }
-
-  /* Cart Trigger */
   .cart-trigger {
     display: flex;
     align-items: center;
@@ -718,8 +762,6 @@
     padding: 2px 7px;
     border-radius: 10px;
   }
-
-  /* ─── Hero Section ─── */
   .store-hero {
     background: #ffffff;
     border-bottom: 2px solid #0f172a;
@@ -755,8 +797,6 @@
     margin: 0 auto 28px;
     line-height: 1.5;
   }
-
-  /* Category Filter Buttons */
   .category-tabs {
     display: flex;
     justify-content: center;
@@ -773,15 +813,8 @@
     border-radius: 2px;
     box-shadow: 2px 2px 0px #0f172a;
   }
-  .cat-tab:hover {
-    background: #f1f5f9;
-  }
-  .cat-tab.active {
-    background: #0f172a;
-    color: #ffffff;
-  }
-
-  /* ─── Main Catalog Grid ─── */
+  .cat-tab:hover { background: #f1f5f9; }
+  .cat-tab.active { background: #0f172a; color: #ffffff; }
   .store-main {
     flex: 1;
     padding: 36px 24px 60px;
@@ -790,19 +823,9 @@
     max-width: 1240px;
     margin: 0 auto;
   }
-  .section-header {
-    margin-bottom: 24px;
-  }
-  .section-title {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-  }
-  .section-sub {
-    font-size: 13px;
-    color: #64748b;
-  }
-
+  .section-header { margin-bottom: 24px; }
+  .section-title { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .section-sub { font-size: 13px; color: #64748b; }
   .product-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -822,7 +845,6 @@
     transform: translateY(-2px);
     box-shadow: 6px 6px 0px #0f172a;
   }
-
   .card-header {
     padding: 12px 14px 8px;
     display: flex;
@@ -840,12 +862,7 @@
   }
   .type-pill.service { background: #e0e7ff; color: #3730a3; border-color: #3730a3; }
   .type-pill.product { background: #dcfce7; color: #166534; border-color: #166534; }
-  .fav-btn {
-    padding: 4px;
-    display: flex;
-    align-items: center;
-  }
-
+  .fav-btn { padding: 4px; display: flex; align-items: center; }
   .item-visual {
     height: 140px;
     background: #f1f5f9;
@@ -858,12 +875,8 @@
     position: relative;
     color: #0f172a;
   }
-  .item-visual.service-bg {
-    background: #faf5ff;
-  }
-  :global(.visual-icon) {
-    opacity: 0.75;
-  }
+  .item-visual.service-bg { background: #faf5ff; }
+  :global(.visual-icon) { opacity: 0.75; }
   .sku-tag {
     position: absolute;
     bottom: 8px;
@@ -877,7 +890,6 @@
     border: 1px solid #cbd5e1;
     border-radius: 2px;
   }
-
   .card-body {
     padding: 16px 16px 12px;
     flex: 1;
@@ -896,38 +908,205 @@
     color: #64748b;
     margin-bottom: 12px;
   }
-  .item-pricing {
-    margin-top: auto;
-  }
+  .item-pricing { margin-top: auto; }
   .price-val {
     font-family: var(--font-mono, monospace);
     font-size: 20px;
     font-weight: 800;
     color: #0f172a;
   }
-
   .card-footer {
     padding: 12px 16px 16px;
+    display: flex;
+    gap: 8px;
   }
-  .add-btn {
-    width: 100%;
-    padding: 11px;
-    background: #0f172a;
-    color: #fff;
+  .btn-view-details {
+    padding: 10px 12px;
+    background: #ffffff;
+    color: #0f172a;
     border: 2px solid #0f172a;
     border-radius: 2px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-view-details:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+  .add-btn {
+    flex: 1;
+    padding: 10px 12px;
+    background: #0f172a;
+    color: #fff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #64748b;
+    transition: all 0.15s ease;
   }
   .add-btn:hover {
     background: #1e293b;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
   }
 
-  /* Empty Search State */
+  /* Detail Modal */
+  .detail-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .detail-modal-card {
+    width: 100%;
+    max-width: 480px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    box-shadow: 6px 6px 0px #0f172a;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+  }
+  .modal-card-head {
+    padding: 14px 18px;
+    border-bottom: 2px solid #0f172a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+  }
+  .modal-type-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-sku-badge {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    background: #e2e8f0;
+    padding: 2px 6px;
+    border-radius: 2px;
+  }
+  .btn-close-modal {
+    width: 30px;
+    height: 30px;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #ffffff;
+  }
+  .modal-card-body {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-visual-hero {
+    height: 140px;
+    background: #fffdf5;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-visual-hero.service-bg { background: #faf5ff; }
+  .modal-prod-title {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0;
+  }
+  .modal-price-tag {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .price-big {
+    font-size: 24px;
+    font-weight: 900;
+    font-family: var(--font-mono, monospace);
+  }
+  .tax-info {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .modal-prod-desc {
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .modal-perks {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .perk-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .modal-card-foot {
+    padding: 14px 20px;
+    border-top: 2px solid #0f172a;
+    background: #f8fafc;
+  }
+  .btn-modal-add {
+    width: 100%;
+    padding: 12px;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #64748b;
+  }
+  .btn-modal-add:hover {
+    background: #1e293b;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
   .empty-results {
     background: #ffffff;
     border: 2px solid #0f172a;
@@ -948,16 +1127,8 @@
     justify-content: center;
     margin: 0 auto 16px;
   }
-  .empty-results h4 {
-    font-size: 18px;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
-  .empty-results p {
-    font-size: 13.5px;
-    color: #64748b;
-    margin-bottom: 20px;
-  }
+  .empty-results h4 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .empty-results p { font-size: 13.5px; color: #64748b; margin-bottom: 20px; }
   .btn-clear {
     padding: 10px 20px;
     background: #0f172a;
@@ -966,73 +1137,6 @@
     font-weight: 700;
     border-radius: 2px;
   }
-
-  /* ─── Trust Badges ─── */
-  .trust-strip {
-    background: #ffffff;
-    border-top: 2px solid #0f172a;
-    border-bottom: 2px solid #0f172a;
-    padding: 32px 24px;
-  }
-  .trust-container {
-    max-width: 1240px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 24px;
-  }
-  .trust-item {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  :global(.trust-icon) {
-    color: #0f172a;
-    flex-shrink: 0;
-  }
-  .trust-item strong {
-    display: block;
-    font-size: 15px;
-    font-weight: 800;
-    margin-bottom: 2px;
-  }
-  .trust-item p {
-    font-size: 12.5px;
-    color: #64748b;
-    line-height: 1.3;
-  }
-
-  /* ─── Footer ─── */
-  .store-footer {
-    background: #0f172a;
-    color: #fff;
-    padding: 24px;
-    font-size: 13px;
-  }
-  .footer-container {
-    max-width: 1240px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-  .footer-brand h4 {
-    font-size: 16px;
-    font-weight: 800;
-    margin-bottom: 2px;
-  }
-  .footer-brand p {
-    color: #94a3b8;
-    font-size: 12px;
-  }
-  .footer-copy {
-    color: #64748b;
-    font-size: 12px;
-  }
-
-  /* ─── Cart Drawer ─── */
   .drawer-backdrop {
     position: fixed;
     inset: 0;
@@ -1076,7 +1180,6 @@
     color: #64748b;
   }
   .drawer-close:hover { color: #0f172a; }
-
   .drawer-empty {
     flex: 1;
     padding: 48px 24px;
@@ -1086,20 +1189,9 @@
     align-items: center;
     justify-content: center;
   }
-  :global(.empty-cart-icon) {
-    color: #94a3b8;
-    margin-bottom: 16px;
-  }
-  .drawer-empty h4 {
-    font-size: 18px;
-    font-weight: 800;
-    margin-bottom: 6px;
-  }
-  .drawer-empty p {
-    font-size: 13.5px;
-    color: #64748b;
-    margin-bottom: 20px;
-  }
+  :global(.empty-cart-icon) { color: #94a3b8; margin-bottom: 16px; }
+  .drawer-empty h4 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+  .drawer-empty p { font-size: 13.5px; color: #64748b; margin-bottom: 20px; }
   .btn-continue {
     padding: 10px 20px;
     background: #0f172a;
@@ -1108,7 +1200,6 @@
     border-radius: 2px;
     font-weight: 700;
   }
-
   .drawer-items {
     flex: 1;
     overflow-y: auto;
@@ -1121,26 +1212,10 @@
     flex-direction: column;
     gap: 8px;
   }
-  .line-info {
-    display: flex;
-    flex-direction: column;
-  }
-  .line-type {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #64748b;
-  }
-  .line-name {
-    font-size: 14px;
-    font-weight: 700;
-  }
-  .line-unit {
-    font-size: 12px;
-    color: #64748b;
-    font-family: var(--font-mono, monospace);
-  }
-
+  .line-info { display: flex; flex-direction: column; }
+  .line-type { font-size: 9px; font-weight: 800; letter-spacing: 0.08em; color: #64748b; }
+  .line-name { font-size: 14px; font-weight: 700; }
+  .line-unit { font-size: 12px; color: #64748b; font-family: var(--font-mono, monospace); }
   .line-controls {
     display: flex;
     align-items: center;
@@ -1153,11 +1228,7 @@
     border-radius: 2px;
     background: #fff;
   }
-  .qty-stepper button {
-    padding: 4px 8px;
-    display: flex;
-    align-items: center;
-  }
+  .qty-stepper button { padding: 4px 8px; display: flex; align-items: center; }
   .qty-stepper span {
     padding: 0 8px;
     font-weight: 800;
@@ -1169,11 +1240,7 @@
     font-weight: 800;
     font-size: 15px;
   }
-  .line-remove {
-    color: #ef4444;
-    padding: 4px;
-  }
-
+  .line-remove { color: #ef4444; padding: 4px; }
   .drawer-footer {
     padding: 20px;
     background: #f8fafc;
@@ -1214,8 +1281,6 @@
     transform: translate(-1px, -1px);
     box-shadow: 4px 4px 0px #0f172a;
   }
-
-  /* ─── Modal Dialogs (Checkout & Success) ─── */
   .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -1246,24 +1311,14 @@
     align-items: center;
     background: #f8fafc;
   }
-  .modal-title {
-    font-size: 18px;
-    font-weight: 800;
-  }
-  .modal-sub {
-    font-size: 12px;
-    color: #64748b;
-  }
-  .modal-close {
-    color: #64748b;
-    padding: 4px;
-  }
+  .modal-title { font-size: 18px; font-weight: 800; }
+  .modal-sub { font-size: 12px; color: #64748b; }
+  .modal-close { color: #64748b; padding: 4px; }
   .modal-body {
     padding: 24px;
     overflow-y: auto;
     flex: 1;
   }
-
   .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1274,16 +1329,13 @@
     flex-direction: column;
     gap: 6px;
   }
-  .form-group.full {
-    grid-column: 1 / -1;
-  }
+  .form-group.full { grid-column: 1 / -1; }
   .form-group label, .form-label {
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
-
   .form-group input, .form-group textarea {
     border: 2px solid #0f172a;
     border-radius: 2px;
@@ -1291,7 +1343,6 @@
     font-size: 14px;
     background: #fff;
   }
-
   .radio-options {
     display: flex;
     flex-direction: column;
@@ -1312,20 +1363,9 @@
     background: #f8fafc;
     box-shadow: 2px 2px 0px #0f172a;
   }
-  .radio-card input {
-    margin-top: 3px;
-  }
-  .radio-card strong {
-    display: block;
-    font-size: 13.5px;
-    font-weight: 700;
-  }
-  .radio-card p {
-    font-size: 12px;
-    color: #64748b;
-    margin-top: 2px;
-  }
-
+  .radio-card input { margin-top: 3px; }
+  .radio-card strong { display: block; font-size: 13.5px; font-weight: 700; }
+  .radio-card p { font-size: 12px; color: #64748b; margin-top: 2px; }
   .checkout-summary {
     margin-top: 20px;
     padding: 16px;
@@ -1348,7 +1388,6 @@
     padding-top: 8px;
     border-top: 1px dashed #94a3b8;
   }
-
   .modal-footer {
     padding: 16px 24px;
     border-top: 2px solid #0f172a;
@@ -1373,8 +1412,6 @@
     font-weight: 800;
     box-shadow: 3px 3px 0px #0f172a;
   }
-
-  /* Success Card */
   .success-card {
     background: #ffffff;
     border: 2px solid #0f172a;
@@ -1397,11 +1434,7 @@
     margin: 0 auto 16px;
     color: #047857;
   }
-  .success-card h3 {
-    font-size: 22px;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
+  .success-card h3 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
   .order-id {
     font-size: 14px;
     background: #f1f5f9;
@@ -1417,20 +1450,6 @@
     line-height: 1.5;
     margin-bottom: 24px;
   }
-  .success-details {
-    text-align: left;
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
-    padding: 14px;
-    border-radius: 2px;
-    margin-bottom: 24px;
-  }
-  .detail-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    padding: 4px 0;
-  }
   .btn-done {
     width: 100%;
     padding: 12px;
@@ -1442,21 +1461,10 @@
     font-weight: 800;
     box-shadow: 3px 3px 0px #0f172a;
   }
-
-  /* ─── Responsive ─── */
   @media (max-width: 768px) {
-    .nav-container {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .search-wrapper {
-      max-width: none;
-    }
-    .hero-heading {
-      font-size: 26px;
-    }
-    .form-grid {
-      grid-template-columns: 1fr;
-    }
+    .nav-container { flex-direction: column; align-items: stretch; }
+    .search-wrapper { max-width: none; }
+    .hero-heading { font-size: 26px; }
+    .form-grid { grid-template-columns: 1fr; }
   }
 </style>

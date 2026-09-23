@@ -16,10 +16,19 @@
   } from 'lucide-svelte';
 
   interface Props {
+    catalog?: any[];
+    staff?: any[];
+    tenantName?: string;
     onBack?: () => void;
+    onClosePortal?: () => void;
   }
 
-  let { onBack } = $props<Props>();
+  let { onBack, onClosePortal } = $props<Props>();
+
+  const handleBack = () => {
+    if (onBack) onBack();
+    else if (onClosePortal) onClosePortal();
+  };
 
   interface Service {
     id: string;
@@ -111,14 +120,16 @@
   <!-- Header -->
   <header class="top-nav">
     <div class="nav-content">
-      {#if onBack}
-        <button type="button" class="btn-back" onclick={onBack}>
+      {#if onBack || onClosePortal}
+        <button type="button" class="btn-back" onclick={handleBack}>
           <ArrowLeft size={18} />
           <span>Volver al Catálogo</span>
         </button>
       {/if}
       <div class="brand">
-        <div class="brand-logo">💈</div>
+        <div class="brand-logo">
+          <Scissors size={22} color="#0f172a" />
+        </div>
         <div>
           <span class="brand-name">STUDIO BARBER & SPA</span>
           <span class="badge-tech">PLANTILLA SERVICIOS / CITAS</span>
@@ -177,8 +188,8 @@
           <button type="button" class="btn-primary" onclick={resetBooking}>
             Hacer otra reservación
           </button>
-          {#if onBack}
-            <button type="button" class="btn-outline" onclick={onBack}>
+          {#if onBack || onClosePortal}
+            <button type="button" class="btn-outline" onclick={handleBack}>
               Regresar al Selector de Plantillas
             </button>
           {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     Search, ShoppingBag, Plus, Minus, Trash2, ArrowRight,
-    Check, Sparkles, ShieldCheck, Truck, X, Heart
+    Check, Sparkles, ShieldCheck, Truck, X, Heart, ArrowLeft, Eye
   } from 'lucide-svelte';
   import type { CatalogItem } from '../lib/types';
   import { money } from '../lib/format';
@@ -9,12 +9,19 @@
   let {
     catalog = [],
     tenantName = 'OmniServ Store',
+    onBack,
     onClosePortal,
   }: {
-    catalog: CatalogItem[];
+    catalog?: CatalogItem[];
     tenantName?: string;
+    onBack?: () => void;
     onClosePortal?: () => void;
   } = $props();
+
+  const handleBack = () => {
+    if (onBack) onBack();
+    else if (onClosePortal) onClosePortal();
+  };
 
   interface CartItem {
     item: CatalogItem;
@@ -36,6 +43,7 @@
   let orderNotes = $state('');
   let lastOrderNumber = $state('');
   let favorites = $state<string[]>([]);
+  let selectedDetailItem = $state<CatalogItem | null>(null);
 
   const defaultItems: CatalogItem[] = [
     { id: 'demo-1', name: 'Corte & Estilo Signature', type: 'service', base_price: 350.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-01' },
@@ -117,9 +125,10 @@
         <Sparkles size={14} />
         <span>Tienda Oficial Online · Envíos rápidos y Pick-up en sucursal</span>
       </div>
-      {#if onClosePortal}
-        <button class="portal-btn" onclick={onClosePortal}>
-          ← Volver al Portal
+      {#if onBack || onClosePortal}
+        <button type="button" class="portal-btn" onclick={handleBack}>
+          <ArrowLeft size={14} />
+          <span>Volver al Catálogo</span>
         </button>
       {/if}
     </div>
@@ -128,13 +137,21 @@
   <!-- Store Header & Navigation -->
   <nav class="store-nav">
     <div class="nav-container">
-      <div class="brand">
-        <div class="logo-box">
-          <Sparkles size={20} />
-        </div>
-        <div>
-          <h1 class="store-title">{tenantName}</h1>
-          <p class="store-sub">Catálogo de Productos & Servicios</p>
+      <div class="brand-group">
+        {#if onBack || onClosePortal}
+          <button type="button" class="btn-back-nav" onclick={handleBack}>
+            <ArrowLeft size={16} />
+            <span>Volver</span>
+          </button>
+        {/if}
+        <div class="brand">
+          <div class="logo-box">
+            <Sparkles size={20} />
+          </div>
+          <div>
+            <h1 class="store-title">{tenantName}</h1>
+            <p class="store-sub">Catálogo de Productos & Servicios</p>
+          </div>
         </div>
       </div>
 
@@ -235,7 +252,7 @@
               <!-- Item Type Tag & Fav -->
               <div class="card-header">
                 <span class="type-pill" class:service={item.type === 'service'} class:product={item.type === 'product'}>
-                  {item.type === 'service' ? '✨ SERVICIO' : '📦 PRODUCTO'}
+                  {item.type === 'service' ? 'SERVICIO' : 'PRODUCTO'}
                 </span>
                 <button
                   class="fav-btn"
@@ -270,9 +287,18 @@
 
               <!-- Footer action -->
               <div class="card-footer">
+                <button
+                  type="button"
+                  class="btn-view-details"
+                  onclick={() => (selectedDetailItem = item)}
+                  aria-label="Ver detalles de {item.name}"
+                >
+                  <Eye size={15} />
+                  <span>Detalles</span>
+                </button>
                 <button class="add-btn" onclick={() => addToCart(item)}>
                   <Plus size={16} />
-                  <span>{item.type === 'service' ? 'Reservar' : 'Agregar al carrito'}</span>
+                  <span>{item.type === 'service' ? 'Reservar' : 'Agregar'}</span>
                 </button>
               </div>
             </article>
@@ -281,6 +307,80 @@
       {/if}
     </div>
   </main>
+
+  <!-- Product Detail Modal -->
+  {#if selectedDetailItem}
+    <div class="detail-modal-overlay" role="presentation" onclick={() => (selectedDetailItem = null)}>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <div class="detail-modal-card" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
+        <div class="modal-card-head">
+          <div class="modal-type-row">
+            <span class="type-pill" class:service={selectedDetailItem.type === 'service'} class:product={selectedDetailItem.type === 'product'}>
+              {selectedDetailItem.type === 'service' ? 'SERVICIO PROFESIONAL' : 'PRODUCTO ORIGINAL'}
+            </span>
+            {#if selectedDetailItem.sku}
+              <span class="modal-sku-badge">SKU: {selectedDetailItem.sku}</span>
+            {/if}
+          </div>
+          <button type="button" class="btn-close-modal" onclick={() => (selectedDetailItem = null)} aria-label="Cerrar">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div class="modal-card-body">
+          <div class="modal-visual-hero" class:service-bg={selectedDetailItem.type === 'service'}>
+            {#if selectedDetailItem.type === 'service'}
+              <Sparkles size={48} class="visual-icon" />
+            {:else}
+              <ShoppingBag size={48} class="visual-icon" />
+            {/if}
+          </div>
+
+          <h2 class="modal-prod-title">{selectedDetailItem.name}</h2>
+          
+          <div class="modal-price-tag">
+            <span class="price-big">{money(selectedDetailItem.base_price)}</span>
+            <span class="tax-info">+ IVA ({selectedDetailItem.tax_rate_pct || 16}%)</span>
+          </div>
+
+          <p class="modal-prod-desc">
+            {#if selectedDetailItem.type === 'service'}
+              Servicio profesional garantizado impartido por especialistas certificados. Incluye atención personalizada, insumos de primera calidad y seguimiento post-servicio.
+            {:else}
+              Producto 100% original en presentación para venta retail. Empaque sellado de fábrica con garantía de satisfacción y control de lote vigente.
+            {/if}
+          </p>
+
+          <div class="modal-perks">
+            <div class="perk-item">
+              <ShieldCheck size={16} color="#16a34a" />
+              <span>Garantía de satisfacción OmniServ</span>
+            </div>
+            <div class="perk-item">
+              <Truck size={16} color="#2563eb" />
+              <span>Disponible para entrega inmediata o pick-up</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-card-foot">
+          <button
+            type="button"
+            class="btn-modal-add"
+            onclick={() => {
+              if (selectedDetailItem) {
+                addToCart(selectedDetailItem);
+                selectedDetailItem = null;
+              }
+            }}
+          >
+            <Plus size={18} />
+            <span>Agregar a mi orden ({money(selectedDetailItem.base_price)})</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
 
   <!-- Slide-out Cart Drawer -->
   {#if isCartOpen}
@@ -550,6 +650,30 @@
     justify-content: space-between;
     gap: 20px;
   }
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .btn-back-nav {
+    padding: 8px 14px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-back-nav:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
   .brand {
     display: flex;
     align-items: center;
@@ -791,22 +915,198 @@
     font-weight: 800;
     color: #0f172a;
   }
-  .card-footer { padding: 12px 16px 16px; }
-  .add-btn {
-    width: 100%;
-    padding: 11px;
-    background: #0f172a;
-    color: #fff;
+  .card-footer {
+    padding: 12px 16px 16px;
+    display: flex;
+    gap: 8px;
+  }
+  .btn-view-details {
+    padding: 10px 12px;
+    background: #ffffff;
+    color: #0f172a;
     border: 2px solid #0f172a;
     border-radius: 2px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-view-details:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+  .add-btn {
+    flex: 1;
+    padding: 10px 12px;
+    background: #0f172a;
+    color: #fff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #64748b;
+    transition: all 0.15s ease;
+  }
+  .add-btn:hover {
+    background: #1e293b;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+
+  /* Detail Modal */
+  .detail-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .detail-modal-card {
+    width: 100%;
+    max-width: 480px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    box-shadow: 6px 6px 0px #0f172a;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+  }
+  .modal-card-head {
+    padding: 14px 18px;
+    border-bottom: 2px solid #0f172a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+  }
+  .modal-type-row {
+    display: flex;
+    align-items: center;
     gap: 8px;
   }
-  .add-btn:hover { background: #1e293b; }
+  .modal-sku-badge {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    background: #e2e8f0;
+    padding: 2px 6px;
+    border-radius: 2px;
+  }
+  .btn-close-modal {
+    width: 30px;
+    height: 30px;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #ffffff;
+  }
+  .modal-card-body {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-visual-hero {
+    height: 140px;
+    background: #fffdf5;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-visual-hero.service-bg { background: #faf5ff; }
+  .modal-prod-title {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0;
+  }
+  .modal-price-tag {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .price-big {
+    font-size: 24px;
+    font-weight: 900;
+    font-family: var(--font-mono, monospace);
+  }
+  .tax-info {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .modal-prod-desc {
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .modal-perks {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .perk-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .modal-card-foot {
+    padding: 14px 20px;
+    border-top: 2px solid #0f172a;
+    background: #f8fafc;
+  }
+  .btn-modal-add {
+    width: 100%;
+    padding: 12px;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #64748b;
+  }
+  .btn-modal-add:hover {
+    background: #1e293b;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
   .empty-results {
     background: #ffffff;
     border: 2px solid #0f172a;

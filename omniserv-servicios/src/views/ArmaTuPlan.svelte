@@ -1,8 +1,34 @@
 <script lang="ts">
-  import { Sparkles } from 'lucide-svelte';
+  import {
+    Sparkles,
+    Users,
+    Store,
+    Plus,
+    Minus,
+    Eye,
+    Check,
+    X,
+    ShieldCheck,
+    ArrowRight,
+    Briefcase,
+    UserCheck,
+    ChevronLeft,
+    ChevronRight,
+    Wrench,
+    Settings,
+    ShoppingBag,
+    HeartPulse,
+    Tag,
+    SlidersHorizontal,
+    Trash2,
+  } from 'lucide-svelte';
   import { money } from '../lib/format';
   import {
     CUSTOM_PLAN_ID,
+    SCALE_TIERS,
+    scaleTierById,
+    USER_EXTRA_MONTHLY_CENTS,
+    BRANCH_EXTRA_MONTHLY_CENTS,
     offerings,
     verticals,
     offeringById,
@@ -21,6 +47,7 @@
     TEST_PAYMENT,
     HOLDER_MAX,
     type Billing,
+    type Offering,
     type OfferingStatus,
     type Template,
   } from '../lib/offerings';
@@ -29,6 +56,12 @@
 
   type Step = 'build' | 'pay' | 'done';
 
+  let moduleCategory = $state<'all' | 'negocio' | 'consumidor'>('all');
+  let activeDetailModal = $state<Offering | null>(null);
+  let showClearConfirm = $state<boolean>(false);
+  let scaleTierId = $state<string | null>('alacarta');
+  let customUsers = $state<number>(1);
+  let customBranches = $state<number>(1);
   let verticalId = $state<string | null>(null);
   let selected = $state<string[]>([]);
   let billing = $state<Billing>('monthly');
@@ -46,11 +79,70 @@
   let paying = $state(false);
   let reference = $state('');
 
-  const quote = $derived(buildQuote(selected, verticalId, billing));
+  function clearCart() {
+    selected = [];
+    scaleTierId = 'alacarta';
+    customUsers = 1;
+    customBranches = 1;
+    verticalId = null;
+    planName = '';
+    businessName = '';
+    sells = '';
+    storefrontNote = '';
+    formError = '';
+    showClearConfirm = false;
+  }
+
+  let scaleTrackRef = $state<HTMLElement | null>(null);
+  let girosTrackRef = $state<HTMLElement | null>(null);
+  let scaleScrollLeft = $state<number>(0);
+  let scaleCanScrollRight = $state<boolean>(true);
+  let girosScrollLeft = $state<number>(0);
+  let girosCanScrollRight = $state<boolean>(true);
+
+  function scrollTrack(el: HTMLElement | null, offset: number) {
+    if (!el) return;
+    el.scrollBy({ left: offset, behavior: 'smooth' });
+  }
+
+  function handleScaleScroll(e: Event) {
+    const target = e.currentTarget as HTMLElement;
+    scaleScrollLeft = target.scrollLeft;
+    scaleCanScrollRight = target.scrollLeft + target.clientWidth < target.scrollWidth - 10;
+  }
+
+  function handleGirosScroll(e: Event) {
+    const target = e.currentTarget as HTMLElement;
+    girosScrollLeft = target.scrollLeft;
+    girosCanScrollRight = target.scrollLeft + target.clientWidth < target.scrollWidth - 10;
+  }
+
+  $effect(() => {
+    if (scaleTrackRef) {
+      scaleCanScrollRight = scaleTrackRef.scrollWidth > scaleTrackRef.clientWidth + 5;
+    }
+    if (girosTrackRef) {
+      girosCanScrollRight = girosTrackRef.scrollWidth > girosTrackRef.clientWidth + 5;
+    }
+  });
+
+  const hasChosenPlan = $derived(
+    Boolean((scaleTierId && scaleTierId !== 'alacarta') || verticalId || selected.length > 0)
+  );
+
+  const canProceedToPay = $derived(
+    quote.dueCents > 0
+  );
+
+  const quote = $derived(buildQuote(selected, verticalId, billing, scaleTierId || 'alacarta', customUsers, customBranches));
   const vertical = $derived(verticalId && verticalId !== CUSTOM_PLAN_ID ? verticalById(verticalId) : undefined);
   const custom = $derived(verticalId === CUSTOM_PLAN_ID);
+  const currentTier = $derived(scaleTierId ? scaleTierById(scaleTierId) : null);
   const negocio = offerings.filter((item) => item.side === 'negocio');
   const consumidor = offerings.filter((item) => item.side === 'consumidor');
+  const filteredOfferings = $derived(
+    moduleCategory === 'all' ? offerings : offerings.filter((item) => item.side === moduleCategory)
+  );
   const pesos = (cents: number) => cents / 100;
   const customBlurb = $derived(
     [[businessName.trim(), sells.trim()].filter(Boolean).join(' · '), storefrontNote.trim()]
@@ -58,7 +150,7 @@
       .join('. '),
   );
   const planTitle = $derived(
-    custom ? (planName.trim() || 'Plan personalizado') : (vertical?.name ?? 'Cuenta del negocio'),
+    custom ? (planName.trim() || 'Plan personalizado') : (vertical?.name ?? (currentTier ? currentTier.name : 'Sin plan seleccionado')),
   );
   const unlocked = $derived(
     templatesForPayment(selected, custom ? { name: planName, summary: customBlurb } : null),
@@ -101,6 +193,18 @@
     payError = '';
   }
 
+  function pickScaleTier(tierId: string) {
+    if (scaleTierId === tierId) {
+      scaleTierId = null;
+    } else {
+      scaleTierId = tierId;
+      const tier = scaleTierById(tierId);
+      customUsers = tier.users;
+      customBranches = tier.branches;
+    }
+    formError = '';
+  }
+
   function pickVertical(id: string) {
     verticalId = id;
     selected = selectionForVertical(id);
@@ -116,14 +220,18 @@
 
   function toggle(id: string) {
     selected = toggleService(selected, id);
+    if (!verticalId) verticalId = CUSTOM_PLAN_ID;
     if (step !== 'build') step = 'build';
     formError = '';
   }
 
   function goToPay() {
-    if (custom && planName.trim().length < 2) {
-      formError = 'Ponle un nombre al plan personalizado.';
+    if (!canProceedToPay || quote.dueCents === 0) {
+      formError = 'Es obligatorio armar tu plan seleccionando al menos un servicio, giro o escala con costo para continuar.';
       return;
+    }
+    if (custom && planName.trim().length < 2) {
+      planName = businessName.trim() ? `Plan ${businessName.trim()}` : 'Plan Personalizado';
     }
     formError = '';
     payError = '';
@@ -242,9 +350,21 @@
         <p class="muted">{custom ? (customBlurb || 'Plan armado a mano, a precio de lista.') : (vertical?.blurb ?? 'Cuenta base, sin servicios extra.')}</p>
         <ul>
           <li>
-            <span>Cuenta del negocio</span>
+            <span>Escala: {quote.scaleTierName} ({quote.users} {quote.users === 1 ? 'usuario' : 'usuarios'}, {quote.branches} {quote.branches === 1 ? 'sucursal' : 'sucursales'})</span>
             <span class="money">{money(pesos(quote.baseCents))}</span>
           </li>
+          {#if quote.extraUsersCents > 0}
+            <li>
+              <span>Usuarios adicionales (+{Math.max(0, quote.users - (currentTier ? currentTier.users : 1))})</span>
+              <span class="money">+{money(pesos(quote.extraUsersCents))}</span>
+            </li>
+          {/if}
+          {#if quote.extraBranchesCents > 0}
+            <li>
+              <span>Sucursales adicionales (+{Math.max(0, quote.branches - (currentTier ? currentTier.branches : 1))})</span>
+              <span class="money">+{money(pesos(quote.extraBranchesCents))}</span>
+            </li>
+          {/if}
           {#each quote.lines as line (line.id)}
             <li>
               <span>{line.name}</span>
@@ -290,24 +410,28 @@
       <form class="pay-card" onsubmit={onPay} oninput={() => (payError = '')}>
         <h2>Pago de prueba</h2>
         <p class="note">No se cobra. Más adelante este paso redirige a Mercado Libre. El titular admite 40 caracteres, la tarjeta 16 dígitos, la vigencia MM/AA y el código 3 dígitos. Para ver un rechazo usa 4000 0000 0000 0002.</p>
-        <button type="button" class="btn-outline continue" onclick={fillTestPayment}>Rellenar datos de prueba</button>
+        <button type="button" class="btn-outline" onclick={fillTestPayment} style="width:100%; margin: 6px 0 10px;">Rellenar datos de prueba</button>
         <div class="fake-card" aria-hidden="true">
           <span>Simulación</span>
           <strong class="money">{cardPreview}</strong>
           <span>{holder.trim() || 'Titular'} · {exp.trim() || 'MM/AA'}</span>
         </div>
-        <label for="pay-holder">Titular</label>
-        <input id="pay-holder" value={holder} oninput={onHolder} autocomplete="off" maxlength={HOLDER_MAX} required />
-        <label for="pay-number">Número de prueba</label>
-        <input id="pay-number" value={cardNumber} oninput={onCard} inputmode="numeric" autocomplete="off" maxlength="19" required />
+        <div class="field-group">
+          <label for="pay-holder">Titular</label>
+          <input id="pay-holder" value={holder} oninput={onHolder} placeholder="Ej. Cliente Prueba" autocomplete="off" maxlength={HOLDER_MAX} required />
+        </div>
+        <div class="field-group">
+          <label for="pay-number">Número de prueba</label>
+          <input id="pay-number" value={cardNumber} oninput={onCard} placeholder="4242 4242 4242 4242" inputmode="numeric" autocomplete="off" maxlength="19" required />
+        </div>
         <div class="row2">
-          <div>
+          <div class="field-group">
             <label for="pay-exp">Vigencia</label>
             <input id="pay-exp" value={exp} oninput={onExp} placeholder="MM/AA" autocomplete="off" maxlength="5" required />
           </div>
-          <div>
+          <div class="field-group">
             <label for="pay-cvv">Código</label>
-            <input id="pay-cvv" value={cvv} oninput={onCvv} inputmode="numeric" autocomplete="off" maxlength="3" required />
+            <input id="pay-cvv" value={cvv} oninput={onCvv} placeholder="123" inputmode="numeric" autocomplete="off" maxlength="3" required />
           </div>
         </div>
         {#if payError}<p class="pay-error">{payError}</p>{/if}
@@ -319,31 +443,202 @@
     <div class="layout">
       <div class="picker">
         <section>
-          <h2>Giro</h2>
-          <div class="giros">
-            <button
-              type="button"
-              class="giro"
-              class:on={custom}
-              aria-pressed={custom}
-              onclick={pickCustom}
+          <div class="section-step-header">
+            <span class="step-badge">1</span>
+            <div class="section-step-text">
+              <h2>Capacidad y Escala del Negocio</h2>
+              <p class="muted group-note">Elige un nivel o configura a tu medida (inicia desde $0.00 MXN si deseas armar a la carta).</p>
+            </div>
+          </div>
+
+          <div class="carousel-wrapper">
+            {#if scaleScrollLeft > 10}
+              <button
+                type="button"
+                class="carousel-nav-btn prev"
+                onclick={() => scrollTrack(scaleTrackRef, -260)}
+                aria-label="Ver opciones anteriores"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            {/if}
+
+            <div
+              class="carousel-track"
+              bind:this={scaleTrackRef}
+              onscroll={handleScaleScroll}
             >
-              <strong>Personalizado</strong>
-              <span>Tú le pones nombre y eliges cada servicio.</span>
-            </button>
-            {#each verticals as item (item.id)}
+              {#each SCALE_TIERS as tier (tier.id)}
+                <button
+                  type="button"
+                  class="scale-btn"
+                  class:on={scaleTierId === tier.id}
+                  aria-pressed={scaleTierId === tier.id}
+                  onclick={() => pickScaleTier(tier.id)}
+                >
+                  <div class="scale-head">
+                    <strong>{tier.name}</strong>
+                    <span class="scale-price money">{tier.monthlyCents === 0 ? '$0 / mes' : `+${money(pesos(tier.monthlyCents))}/mes`}</span>
+                  </div>
+                  <span class="scale-summary">{tier.summary}</span>
+                  <div class="scale-specs">
+                    <span><Users size={13} style="vertical-align: middle; margin-right: 4px;" /> {tier.users} {tier.users === 1 ? 'Usuario' : 'Usuarios'}</span>
+                    <span><Store size={13} style="vertical-align: middle; margin-right: 4px;" /> {tier.branches} {tier.branches === 1 ? 'Sucursal' : 'Sucursales'}</span>
+                  </div>
+                </button>
+              {/each}
+            </div>
+
+            {#if scaleCanScrollRight}
+              <button
+                type="button"
+                class="carousel-nav-btn next"
+                onclick={() => scrollTrack(scaleTrackRef, 260)}
+                aria-label="Ver más opciones"
+              >
+                <ChevronRight size={18} />
+              </button>
+            {/if}
+          </div>
+
+          <div class="capacity-box-wrapper">
+            <div class="capacity-box-header">
+              <div class="capacity-box-icon"><Users size={16} /></div>
+              <div>
+                <strong>Configura usuarios y sucursales</strong>
+                <p class="muted-note">Agrega o ajusta la cantidad de usuarios y sucursales que necesitas para tu negocio.</p>
+              </div>
+            </div>
+            <div class="capacity-adjusters">
+              <div class="adjuster-box">
+                <div class="adjuster-info">
+                  <strong><Users size={15} style="vertical-align: middle; margin-right: 5px;" /> Usuarios Activos</strong>
+                  <span>Incluidos en base: {currentTier ? currentTier.users : 1} | Extra: {money(pesos(USER_EXTRA_MONTHLY_CENTS))}/mes c/u</span>
+                </div>
+                <div class="counter-ctrl">
+                  <button
+                    type="button"
+                    class="btn-icon-counter"
+                    disabled={customUsers <= 1}
+                    onclick={() => customUsers = Math.max(1, customUsers - 1)}
+                    aria-label="Restar usuario"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span class="counter-val">{customUsers}</span>
+                  <button
+                    type="button"
+                    class="btn-icon-counter"
+                    onclick={() => customUsers += 1}
+                    aria-label="Sumar usuario"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div class="adjuster-box">
+                <div class="adjuster-info">
+                  <strong><Store size={15} style="vertical-align: middle; margin-right: 5px;" /> Sucursales / Locales</strong>
+                  <span>Incluidos en base: {currentTier ? currentTier.branches : 1} | Extra: {money(pesos(BRANCH_EXTRA_MONTHLY_CENTS))}/mes c/u</span>
+                </div>
+                <div class="counter-ctrl">
+                  <button
+                    type="button"
+                    class="btn-icon-counter"
+                    disabled={customBranches <= 1}
+                    onclick={() => customBranches = Math.max(1, customBranches - 1)}
+                    aria-label="Restar sucursal"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span class="counter-val">{customBranches}</span>
+                  <button
+                    type="button"
+                    class="btn-icon-counter"
+                    onclick={() => customBranches += 1}
+                    aria-label="Sumar sucursal"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-step-header">
+            <span class="step-badge">2</span>
+            <div class="section-step-text">
+              <h2>Giro o Paquete Especializado</h2>
+              <p class="muted group-note">Elige el giro que mejor se adapte a tu negocio. Incluye los servicios base y herramientas específicas.</p>
+            </div>
+          </div>
+
+          <div class="carousel-wrapper">
+            {#if girosScrollLeft > 10}
+              <button
+                type="button"
+                class="carousel-nav-btn prev"
+                onclick={() => scrollTrack(girosTrackRef, -260)}
+                aria-label="Ver giros anteriores"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            {/if}
+
+            <div
+              class="carousel-track"
+              bind:this={girosTrackRef}
+              onscroll={handleGirosScroll}
+            >
               <button
                 type="button"
                 class="giro"
-                class:on={verticalId === item.id}
-                aria-pressed={verticalId === item.id}
-                onclick={() => pickVertical(item.id)}
+                class:on={custom}
+                aria-pressed={custom}
+                onclick={pickCustom}
               >
-                <strong>{item.name}</strong>
-                <span>{item.blurb}</span>
+                <div class="giro-icon">
+                  <SlidersHorizontal size={18} />
+                </div>
+                <div class="giro-body">
+                  <strong>Personalizado</strong>
+                  <span>Tú le pones nombre y eliges cada servicio.</span>
+                </div>
               </button>
-            {/each}
+              {#each verticals as item (item.id)}
+                <button
+                  type="button"
+                  class="giro"
+                  class:on={verticalId === item.id}
+                  aria-pressed={verticalId === item.id}
+                  onclick={() => pickVertical(item.id)}
+                >
+                  <div class="giro-icon">
+                    {@render giroIcon(item.id)}
+                  </div>
+                  <div class="giro-body">
+                    <strong>{item.name}</strong>
+                    <span>{item.blurb}</span>
+                  </div>
+                </button>
+              {/each}
+            </div>
+
+            {#if girosCanScrollRight}
+              <button
+                type="button"
+                class="carousel-nav-btn next"
+                onclick={() => scrollTrack(girosTrackRef, 260)}
+                aria-label="Ver más giros"
+              >
+                <ChevronRight size={18} />
+              </button>
+            {/if}
           </div>
+
           {#if custom}
             <form class="custom" onsubmit={(e) => { e.preventDefault(); goToPay(); }}>
               <p class="included">Los servicios que dejes marcados van a precio de lista. El descuento de giro no aplica.</p>
@@ -364,23 +659,113 @@
           {/if}
         </section>
 
-        <section>
-          <h2>Para tu negocio</h2>
-          <div class="cards">
-            {#each negocio as item (item.id)}
-              {@render card(item.id)}
-            {/each}
+        <section class="modules-container-section">
+          <div class="section-title-row">
+            <div class="section-step-header">
+              <span class="step-badge">3</span>
+              <div class="section-step-text">
+                <h2>Módulos y Servicios Adicionales</h2>
+                <p class="muted group-note">Agrega o quita funcionalidades a la carta ({selected.length} seleccionados en total).</p>
+              </div>
+            </div>
+            <div class="filter-pills">
+              <button
+                type="button"
+                class="pill-btn"
+                class:active={moduleCategory === 'all'}
+                onclick={() => moduleCategory = 'all'}
+              >
+                Todos ({offerings.length})
+              </button>
+              <button
+                type="button"
+                class="pill-btn pill-negocio"
+                class:active={moduleCategory === 'negocio'}
+                onclick={() => moduleCategory = 'negocio'}
+              >
+                <Briefcase size={12} style="vertical-align: middle; margin-right: 4px;" /> Para el Negocio ({negocio.length})
+              </button>
+              <button
+                type="button"
+                class="pill-btn pill-consumidor"
+                class:active={moduleCategory === 'consumidor'}
+                onclick={() => moduleCategory = 'consumidor'}
+              >
+                <UserCheck size={12} style="vertical-align: middle; margin-right: 4px;" /> Para tus Clientes ({consumidor.length})
+              </button>
+            </div>
           </div>
-        </section>
 
-        <section>
-          <h2>Para tus clientes</h2>
-          <p class="muted group-note">Quien compra en el negocio, no quien opera la caja.</p>
-          <div class="cards">
-            {#each consumidor as item (item.id)}
-              {@render card(item.id)}
-            {/each}
-          </div>
+          {#if moduleCategory === 'all'}
+            <!-- SECCIÓN NEGOCIO -->
+            <div class="modules-group group-negocio">
+              <div class="group-header">
+                <div class="group-header-left">
+                  <div class="group-icon-badge negocio">
+                    <Briefcase size={16} />
+                  </div>
+                  <div>
+                    <h3>Módulos de Gestión Interna y Negocio</h3>
+                    <p class="group-sub">Herramientas de inventario, finanzas, cobro, alertas y administración de sucursales.</p>
+                  </div>
+                </div>
+                <span class="group-counter negocio">{negocio.filter(n => selected.includes(n.id)).length} / {negocio.length} activos</span>
+              </div>
+              <div class="cards compact-grid">
+                {#each negocio as item (item.id)}
+                  {@render card(item.id)}
+                {/each}
+              </div>
+            </div>
+
+            <!-- SECCIÓN CLIENTE -->
+            <div class="modules-group group-consumidor">
+              <div class="group-header">
+                <div class="group-header-left">
+                  <div class="group-icon-badge consumidor">
+                    <UserCheck size={16} />
+                  </div>
+                  <div>
+                    <h3>Funciones para tus Clientes y Ventas Online</h3>
+                    <p class="group-sub">Catálogo web, pedidos pick-up, avisos WhatsApp, monedero de lealtad y portal cliente.</p>
+                  </div>
+                </div>
+                <span class="group-counter consumidor">{consumidor.filter(c => selected.includes(c.id)).length} / {consumidor.length} activos</span>
+              </div>
+              <div class="cards compact-grid">
+                {#each consumidor as item (item.id)}
+                  {@render card(item.id)}
+                {/each}
+              </div>
+            </div>
+          {:else}
+            <!-- LISTA FILTRADA -->
+            <div class="modules-group {moduleCategory === 'negocio' ? 'group-negocio' : 'group-consumidor'}">
+              <div class="group-header">
+                <div class="group-header-left">
+                  <div class="group-icon-badge {moduleCategory}">
+                    {#if moduleCategory === 'negocio'}
+                      <Briefcase size={16} />
+                    {:else}
+                      <UserCheck size={16} />
+                    {/if}
+                  </div>
+                  <div>
+                    <h3>{moduleCategory === 'negocio' ? 'Módulos de Gestión Interna y Negocio' : 'Funciones para tus Clientes y Ventas Online'}</h3>
+                    <p class="group-sub">{moduleCategory === 'negocio' ? 'Herramientas de inventario, finanzas, cobro y administración.' : 'Catálogo web, pedidos pick-up, WhatsApp y portal del consumidor.'}</p>
+                  </div>
+                </div>
+                <span class="group-counter {moduleCategory}">
+                  {(moduleCategory === 'negocio' ? negocio : consumidor).filter(i => selected.includes(i.id)).length} / {(moduleCategory === 'negocio' ? negocio : consumidor).length} activos
+                </span>
+              </div>
+              <div class="cards compact-grid">
+                {#each filteredOfferings as item (item.id)}
+                  {@render card(item.id)}
+                {/each}
+              </div>
+            </div>
+          {/if}
         </section>
       </div>
 
@@ -397,22 +782,49 @@
         {/if}
 
         <ul>
-          <li>
-            <div>
-              <span>Cuenta del negocio</span>
-              <small>2 usuarios y 1 sucursal</small>
-            </div>
-            <span class="money">{money(pesos(quote.baseCents))}</span>
-          </li>
-          {#each quote.lines as line (line.id)}
+          {#if !hasChosenPlan}
+            <li class="empty-quote-notice">
+              <div>
+                <strong>Selecciona un plan o escala</strong>
+                <small>Elige un paquete de giro, un nivel de escala o activa servicios para calcular tu cotización.</small>
+              </div>
+            </li>
+          {:else}
             <li>
               <div>
-                <span>{line.name}</span>
-                {#if line.inPackage}<small>Del paquete</small>{/if}
+                <span>Escala: {quote.scaleTierName}</span>
+                <small>{quote.users} {quote.users === 1 ? 'usuario' : 'usuarios'}, {quote.branches} {quote.branches === 1 ? 'sucursal' : 'sucursales'}</small>
               </div>
-              <span class="money">{money(pesos(line.listCents))}</span>
+              <span class="money">{money(pesos(quote.baseCents))}</span>
             </li>
-          {/each}
+            {#if quote.extraUsersCents > 0}
+              <li>
+                <div>
+                  <span>Usuarios adicionales</span>
+                  <small>+{Math.max(0, quote.users - (currentTier ? currentTier.users : 1))} extra</small>
+                </div>
+                <span class="money">+{money(pesos(quote.extraUsersCents))}</span>
+              </li>
+            {/if}
+            {#if quote.extraBranchesCents > 0}
+              <li>
+                <div>
+                  <span>Sucursales adicionales</span>
+                  <small>+{Math.max(0, quote.branches - (currentTier ? currentTier.branches : 1))} extra</small>
+                </div>
+                <span class="money">+{money(pesos(quote.extraBranchesCents))}</span>
+              </li>
+            {/if}
+            {#each quote.lines as line (line.id)}
+              <li>
+                <div>
+                  <span>{line.name}</span>
+                  {#if line.inPackage}<small>Del paquete</small>{/if}
+                </div>
+                <span class="money">{money(pesos(line.listCents))}</span>
+              </li>
+            {/each}
+          {/if}
         </ul>
 
         {#if quote.packageDiscountCents > 0}
@@ -454,35 +866,231 @@
           <p class="equiv">Equivale a {money(pesos(quote.annualTotalCents) / 12)} al mes.</p>
         {/if}
         {#if formError}<p class="pay-error">{formError}</p>{/if}
-        <button type="button" class="btn-solid continue" onclick={goToPay}>Continuar al pago</button>
+        <button
+          type="button"
+          class="btn-solid continue"
+          disabled={!canProceedToPay}
+          title={!canProceedToPay ? 'Selecciona al menos un servicio o escala para continuar' : 'Continuar al pago'}
+          onclick={goToPay}
+        >
+          Continuar al pago
+        </button>
+        <button
+          type="button"
+          class="btn-clear-cart"
+          onclick={() => (showClearConfirm = true)}
+          title="Reiniciar y borrar todas las selecciones"
+        >
+          <Trash2 size={15} />
+          <span>Borrar todo el carrito</span>
+        </button>
       </aside>
     </div>
   {/if}
 </div>
 
+{#if showClearConfirm}
+  <div
+    class="modal-backdrop"
+    onclick={() => (showClearConfirm = false)}
+    onkeydown={(e) => { if (e.key === 'Escape') showClearConfirm = false; }}
+    role="presentation"
+    tabindex="-1"
+  >
+    <div
+      class="modal-card confirm-modal"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+      role="dialog"
+      aria-modal="true"
+      tabindex="0"
+    >
+      <header class="modal-head confirm-head">
+        <div class="confirm-icon-wrap">
+          <Trash2 size={22} />
+        </div>
+        <div class="confirm-text-wrap">
+          <h2>¿Borrar todo el carrito?</h2>
+          <p class="muted">Se reiniciarán todos los módulos seleccionados, el giro y la configuración de escala a sus valores iniciales.</p>
+        </div>
+      </header>
+
+      <footer class="modal-foot confirm-foot">
+        <button type="button" class="btn-outline" onclick={() => (showClearConfirm = false)}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-solid btn-danger"
+          onclick={clearCart}
+        >
+          Sí, borrar todo
+        </button>
+      </footer>
+    </div>
+  </div>
+{/if}
+
 {#snippet card(id: string)}
   {@const item = offeringById(id)}
   {@const on = selected.includes(id)}
   {@const deps = requirementNames(id)}
-  <button type="button" class="card" class:on aria-pressed={on} onclick={() => toggle(id)}>
-    <span class="card-top">
-      <strong>{item.name}</strong>
-      <span class="status-pill {statusClass(item.status)}">{statusLabel(item.status)}</span>
-    </span>
-    <span class="summary">{item.summary}</span>
-    <span class="includes">{item.includes}</span>
+  <div
+    class="card compact"
+    class:on
+    class:on-negocio={on && item.side === 'negocio'}
+    class:on-consumidor={on && item.side === 'consumidor'}
+    role="button"
+    tabindex="0"
+    aria-pressed={on}
+    onclick={() => toggle(id)}
+    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(id); } }}
+  >
+    <div class="card-top">
+      <div class="card-title-group">
+        <strong>{item.name}</strong>
+        <span class="side-pill {item.side}">{item.side === 'negocio' ? 'Negocio' : 'Cliente'}</span>
+      </div>
+      <div class="card-right-group">
+        <span class="price money">+{money(pesos(item.monthlyCents))}<small>/mes</small></span>
+        <button
+          type="button"
+          class="btn-detail-eye"
+          title="Ver detalles y vista previa"
+          aria-label="Ver detalles de {item.name}"
+          onclick={(e) => {
+            e.stopPropagation();
+            activeDetailModal = item;
+          }}
+        >
+          <Eye size={14} />
+        </button>
+      </div>
+    </div>
+    <div class="card-desc">{item.summary}</div>
     {#if deps.length}
-      <span class="deps">Al marcarlo se activa: {deps.join(', ')}.</span>
+      <div class="deps">Requiere: {deps.join(', ')}.</div>
     {/if}
-    <span class="price money">+{money(pesos(item.monthlyCents))}<small> / mes</small></span>
-  </button>
+  </div>
 {/snippet}
+
+{#if activeDetailModal}
+  {@const m = activeDetailModal}
+  {@const isSelected = selected.includes(m.id)}
+  <div
+    class="modal-backdrop"
+    onclick={() => (activeDetailModal = null)}
+    onkeydown={(e) => { if (e.key === 'Escape') activeDetailModal = null; }}
+    role="presentation"
+    tabindex="-1"
+  >
+    <div
+      class="modal-card"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+      role="dialog"
+      aria-modal="true"
+      tabindex="0"
+    >
+      <header class="modal-head">
+        <div class="modal-title-wrap">
+          <span class="side-pill {m.side}">{m.side === 'negocio' ? 'Módulo para el Negocio' : 'Función para tus Clientes'}</span>
+          <h2>{m.name}</h2>
+          <span class="modal-price money">+{money(pesos(m.monthlyCents))} MXN / mes</span>
+        </div>
+        <button type="button" class="btn-close" aria-label="Cerrar ventana" onclick={() => (activeDetailModal = null)}>
+          <X size={18} />
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <div class="detail-section">
+          <h3>¿Qué es y qué vas a recibir?</h3>
+          <p class="modal-desc">{m.detailedDescription || m.summary}</p>
+          <div class="includes-box">
+            <strong>Incluye en la suscripción:</strong> {m.includes}
+          </div>
+        </div>
+
+        {#if m.benefits && m.benefits.length > 0}
+          <div class="detail-section">
+            <h3>Beneficios clave</h3>
+            <ul class="benefits-list">
+              {#each m.benefits as b}
+                <li>
+                  <Check size={14} class="check-icon" />
+                  <span>{b}</span>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+
+        <div class="detail-section highlight-box {m.side}">
+          <div class="highlight-title">
+            <ShieldCheck size={16} />
+            <strong>¿Por qué te lo recomendamos?</strong>
+          </div>
+          <p>{m.whyRecommended || 'Aumenta la eficiencia de tu operación y brinda una mejor experiencia a tus clientes.'}</p>
+        </div>
+
+        {#if m.requires.length > 0}
+          <div class="deps-notice">
+            <strong>Dependencias técnicas:</strong> Requiere {requirementNames(m.id).join(', ')}. Al seleccionarlo se activará automáticamente.
+          </div>
+        {/if}
+      </div>
+
+      <footer class="modal-foot">
+        <button type="button" class="btn-outline" onclick={() => (activeDetailModal = null)}>
+          Cerrar
+        </button>
+        <button
+          type="button"
+          class="btn-solid modal-action-btn"
+          class:btn-negocio={m.side === 'negocio'}
+          class:btn-consumidor={m.side === 'consumidor'}
+          onclick={() => {
+            toggle(m.id);
+            activeDetailModal = null;
+          }}
+        >
+          {#if isSelected}
+            Quitar del plan
+          {:else}
+            Agregar a mi plan (+{money(pesos(m.monthlyCents))}/mes)
+          {/if}
+        </button>
+      </footer>
+    </div>
+  </div>
+{/if}
 
 {#snippet templateCard(item: Template)}
   <article class="tpl">
     <strong>{item.name}</strong>
     <span>{item.summary}</span>
   </article>
+{/snippet}
+
+{#snippet giroIcon(id: string)}
+  {#if id === 'mostrador'}
+    <Store size={18} />
+  {:else if id === 'ferreteria'}
+    <Wrench size={18} />
+  {:else if id === 'refaccionaria'}
+    <Settings size={18} />
+  {:else if id === 'abarrotes'}
+    <ShoppingBag size={18} />
+  {:else if id === 'farmacia'}
+    <HeartPulse size={18} />
+  {:else if id === 'boutique'}
+    <Tag size={18} />
+  {:else if id === 'taller'}
+    <Wrench size={18} />
+  {:else}
+    <Store size={18} />
+  {/if}
 {/snippet}
 
 <style>
@@ -525,56 +1133,691 @@
   h3 { font-size: 14px; font-weight: 800; margin: 20px 0 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; }
   .brand p, .period-note, .equiv, .note, .group-note { color: #64748b; font-size: 13px; line-height: 1.4; }
   
+  .section-step-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .step-badge {
+    width: 28px;
+    height: 28px;
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 900;
+    flex: none;
+    box-shadow: 2px 2px 0px rgba(15, 23, 42, 0.4);
+    margin-top: 1px;
+    font-family: var(--font-mono, monospace);
+  }
+  .section-step-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .section-step-text h2 {
+    margin: 0;
+  }
+  .section-step-text .group-note {
+    margin: 0;
+  }
+
+  .carousel-wrapper {
+    position: relative;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  .carousel-track {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    padding: 4px 2px 8px 2px;
+    width: 100%;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .carousel-track::-webkit-scrollbar {
+    display: none;
+  }
+  .carousel-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 32px;
+    height: 46px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 2.5px 2.5px 0px #0f172a;
+    color: #0f172a;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+  .carousel-nav-btn:hover {
+    background: #f1f5f9;
+    transform: translateY(-50%) scale(1.05);
+  }
+  .carousel-nav-btn.prev {
+    left: -10px;
+  }
+  .carousel-nav-btn.next {
+    right: -10px;
+  }
+
   .layout, .pay-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 28px;
+    gap: 24px;
     align-items: start;
   }
-  .picker { display: flex; flex-direction: column; gap: 28px; }
-  .giros, .cards, .tpls { display: grid; gap: 14px; }
-  .giros, .tpls { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-  
-  .giro, .card, .tpl {
+  .picker { display: flex; flex-direction: column; gap: 20px; }
+  .scale-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .scale-btn {
+    flex: 0 0 240px;
+    min-width: 230px;
     text-align: left;
     background: #ffffff;
     border: 2px solid #0f172a;
     border-radius: 2px;
-    padding: 16px;
+    padding: 10px 12px;
     color: #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 3px 3px 0px #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
-  .giro:hover, .card:hover:not(.on), .tpl:hover {
-    transform: translateY(-2px);
-    box-shadow: 6px 6px 0px #0f172a;
+  .scale-btn:hover:not(.on) {
+    transform: translateY(-1px);
+    box-shadow: 4px 4px 0px #0f172a;
   }
-  .giro, .tpl { display: flex; flex-direction: column; gap: 6px; }
-  .giro span, .tpl span, .includes, .deps, .card .summary { font-size: 12.5px; color: #475569; line-height: 1.35; }
+  .scale-btn.on {
+    background: #0f172a;
+    color: #ffffff;
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+  .scale-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+  .scale-head strong { font-size: 13px; font-weight: 800; }
+  .scale-price { font-size: 12px; font-weight: 800; font-family: var(--font-mono, monospace); color: #0284c7; }
+  .scale-btn.on .scale-price { color: #38bdf8; }
+  .scale-summary { font-size: 11px; color: #64748b; line-height: 1.3; }
+  .scale-btn.on .scale-summary { color: #cbd5e1; }
+  .scale-specs {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .scale-btn.on .scale-specs {
+    border-top-color: rgba(255, 255, 255, 0.2);
+    color: #e2e8f0;
+  }
+
+  .capacity-box-wrapper {
+    margin-top: 14px;
+    background: #f8fafc;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+  .capacity-box-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .capacity-box-icon {
+    width: 28px;
+    height: 28px;
+    background: #e2e8f0;
+    border: 1.5px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f172a;
+    flex: none;
+  }
+  .capacity-box-header strong {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f172a;
+    display: block;
+  }
+  .capacity-box-header .muted-note {
+    font-size: 11.5px;
+    color: #64748b;
+    margin: 1px 0 0;
+  }
+
+  .capacity-adjusters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+  }
+  .adjuster-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    padding: 8px 12px;
+    border-radius: 2px;
+    gap: 8px;
+  }
+  .adjuster-info { display: flex; flex-direction: column; gap: 1px; }
+  .adjuster-info strong { font-size: 12px; font-weight: 800; color: #0f172a; }
+  .adjuster-info span { font-size: 10.5px; color: #64748b; }
+  .counter-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-icon-counter {
+    width: 26px;
+    height: 26px;
+    border: 2px solid #0f172a;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 2px;
+    font-weight: bold;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    transition: transform 0.1s ease;
+  }
+  .btn-icon-counter:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 2.5px 2.5px 0px #0f172a;
+  }
+  .btn-icon-counter:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .counter-val {
+    font-size: 14px;
+    font-weight: 800;
+    font-family: var(--font-mono, monospace);
+    min-width: 18px;
+    text-align: center;
+  }
+
+  .section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill-btn {
+    padding: 5px 10px;
+    border: 1.5px solid #0f172a;
+    border-radius: 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    cursor: pointer;
+    transition: all 0.1s ease;
+    display: inline-flex;
+    align-items: center;
+  }
+  .pill-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+  }
+  .pill-negocio.active {
+    background: #0284c7;
+    border-color: #0f172a;
+    color: #ffffff;
+  }
+  .pill-consumidor.active {
+    background: #059669;
+    border-color: #0f172a;
+    color: #ffffff;
+  }
+
+  .modules-container-section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .modules-group {
+    background: #f8fafc;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    padding: 16px;
+    box-shadow: 4px 4px 0px #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modules-group.group-negocio {
+    border-left: 6px solid #0284c7;
+    background: rgba(240, 249, 255, 0.7);
+  }
+  .modules-group.group-consumidor {
+    border-left: 6px solid #059669;
+    background: rgba(236, 253, 245, 0.7);
+  }
+  .group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 2px dashed #cbd5e1;
+    flex-wrap: wrap;
+  }
+  .group-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .group-icon-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 2px;
+    border: 1.5px solid #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .group-icon-badge.negocio {
+    background: #0284c7;
+    color: #ffffff;
+  }
+  .group-icon-badge.consumidor {
+    background: #059669;
+    color: #ffffff;
+  }
+  .group-header h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.2px;
+    text-transform: none;
+  }
+  .group-sub {
+    font-size: 11.5px;
+    color: #64748b;
+    margin: 2px 0 0;
+    line-height: 1.3;
+  }
+  .group-counter {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 2px;
+    border: 1.5px solid #0f172a;
+    font-family: var(--font-mono, monospace);
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    white-space: nowrap;
+  }
+  .group-counter.negocio {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .group-counter.consumidor {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  .giros, .cards, .tpls { display: grid; gap: 10px; }
+  .giros, .tpls { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .cards, .cards.compact-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+    gap: 10px !important;
+  }
   
-  .giro.on, .card.on {
+  .giro {
+    flex: 0 0 230px;
+    min-width: 220px;
+    text-align: left;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    padding: 10px 12px;
+    color: #0f172a;
+    box-shadow: 3px 3px 0px #0f172a;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .giro:hover {
+    transform: translateY(-1px);
+    box-shadow: 4px 4px 0px #0f172a;
+  }
+  .giro-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1.5px solid #0f172a;
+  }
+  .giro.on .giro-icon {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+  .giro-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .giro-body strong {
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .giro-body span {
+    font-size: 11px;
+    color: #475569;
+    line-height: 1.3;
+  }
+  
+  .card, .tpl {
+    text-align: left;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    padding: 12px;
+    color: #0f172a;
+    box-shadow: 3px 3px 0px #0f172a;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .card:hover:not(.on), .tpl:hover {
+    transform: translateY(-1px);
+    box-shadow: 4px 4px 0px #0f172a;
+  }
+  .tpl { display: flex; flex-direction: column; gap: 4px; }
+  .tpl span, .deps, .card .card-desc { font-size: 11.5px; color: #475569; line-height: 1.35; }
+  
+  .giro.on {
     background: #0f172a;
     border-color: #0f172a;
     color: #ffffff;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 3px 3px 0px #0f172a;
   }
-  .giro.on strong, .card.on strong { color: #ffffff; }
-  .giro.on span, .card.on .summary, .card.on .includes, .card.on .deps { color: #cbd5e1; }
+  .giro.on .giro-body strong { color: #ffffff; }
+  .giro.on .giro-body span { color: #cbd5e1; }
   
-  .card { display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
-  .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
-  .card-top strong, .giro strong, .tpl strong { font-size: 15px; font-weight: 800; }
+  /* Negocio Selection: Deep Vibrant Blue */
+  .card.on.on-negocio {
+    background: #0f2b48 !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+    box-shadow: 3px 3px 0px #0284c7 !important;
+  }
+  .card.on.on-negocio strong { color: #ffffff !important; }
+  .card.on.on-negocio .card-desc { color: #f1f5f9 !important; background: transparent !important; }
+  .card.on.on-negocio .deps { color: #93c5fd !important; }
+  .card.on.on-negocio .price { color: #38bdf8 !important; }
+  .card.on.on-negocio .side-pill { color: #7dd3fc !important; background: rgba(2, 132, 199, 0.3) !important; }
+
+  /* Consumidor Selection: Emerald Vibrant Green */
+  .card.on.on-consumidor {
+    background: #063c28 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+    box-shadow: 3px 3px 0px #059669 !important;
+  }
+  .card.on.on-consumidor strong { color: #ffffff !important; }
+  .card.on.on-consumidor .card-desc { color: #f1f5f9 !important; background: transparent !important; }
+  .card.on.on-consumidor .deps { color: #86efac !important; }
+  .card.on.on-consumidor .price { color: #34d399 !important; }
+  .card.on.on-consumidor .side-pill { color: #a7f3d0 !important; background: rgba(5, 150, 105, 0.3) !important; }
   
-  .card.on .status-pill {
-    background: rgba(255, 255, 255, 0.15);
+  .card.compact {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 95px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .card-top { display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; }
+  .card-title-group { display: flex; flex-direction: column; gap: 2px; }
+  .card-title-group strong, .giro strong, .tpl strong { font-size: 13.5px; font-weight: 800; }
+  .card-right-group { display: flex; align-items: center; gap: 6px; }
+  
+  .side-pill {
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #0284c7;
+    letter-spacing: 0.03em;
+    padding: 2px 6px;
+    border-radius: 2px;
+    display: inline-block;
+    width: fit-content;
+    background: #f0f9ff;
+  }
+  .side-pill.consumidor {
+    color: #059669;
+    background: #ecfdf5;
+  }
+  
+  .btn-detail-eye {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid #0f172a;
+    border-radius: 2px;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .btn-detail-eye:hover {
+    transform: translateY(-1px);
+    background: #f8fafc;
+  }
+  .card.on .btn-detail-eye {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.2);
     color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 1.5px 1.5px 0px rgba(0, 0, 0, 0.4);
   }
-  .price { margin-top: auto; font-size: 16px; font-weight: 800; font-family: var(--font-mono, monospace); }
-  .price small { font-family: var(--font-sans); font-weight: 600; color: #64748b; font-size: 12px; }
-  .card.on .price small { color: #94a3b8; }
+  .card.on .btn-detail-eye:hover {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .price { margin-top: auto; font-size: 14.5px; font-weight: 800; font-family: var(--font-mono, monospace); color: #0284c7; }
+  .price small { font-family: var(--font-sans); font-weight: 600; color: #64748b; font-size: 11px; }
+  .card.on .price small { color: #cbd5e1; }
   .included { margin-top: 12px; font-size: 13px; color: #334155; line-height: 1.4; padding: 10px 14px; background: #f1f5f9; border-left: 3px solid #0f172a; }
+
+  /* Modal Details & Preview */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1000;
+  }
+  .modal-card {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    box-shadow: 8px 8px 0px #0f172a;
+    max-width: 580px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: modalPop 0.15s ease-out;
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 18px 20px 14px;
+    border-bottom: 2px solid #0f172a;
+    background: #f8fafc;
+    gap: 12px;
+  }
+  .modal-title-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .modal-title-wrap h2 { font-size: 20px; font-weight: 800; margin: 0; color: #0f172a; }
+  .modal-price { font-size: 15px; font-weight: 800; font-family: var(--font-mono, monospace); color: #0284c7; }
+  
+  .btn-close {
+    width: 32px;
+    height: 32px;
+    border: 2px solid #0f172a;
+    background: #ffffff;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    flex: none;
+  }
+  .btn-close:hover { background: #fee2e2; }
+  
+  .modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .detail-section h3 {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+    margin: 0 0 8px;
+  }
+  .modal-desc { font-size: 14px; line-height: 1.5; color: #1e293b; }
+  .includes-box {
+    margin-top: 10px;
+    background: #f1f5f9;
+    border-left: 3px solid #0f172a;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: #334155;
+    line-height: 1.4;
+  }
+  .benefits-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+  }
+  .benefits-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #1e293b;
+    border: none;
+    padding: 0;
+  }
+  :global(.check-icon) {
+    color: #059669;
+    flex: none;
+  }
+  
+  .highlight-box {
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    padding: 12px 14px;
+    background: #f0fdf4;
+  }
+  .highlight-box.negocio {
+    background: #f0f9ff;
+    border-color: #0284c7;
+  }
+  .highlight-box.consumidor {
+    background: #ecfdf5;
+    border-color: #059669;
+  }
+  .highlight-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .highlight-box p { font-size: 12.5px; line-height: 1.45; color: #334155; margin: 0; }
+  .deps-notice {
+    font-size: 12px;
+    color: #b45309;
+    background: #fffbeb;
+    border: 1px dashed #f59e0b;
+    padding: 10px 12px;
+    border-radius: 2px;
+  }
+
+  .modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 2px solid #0f172a;
+    background: #f8fafc;
+  }
+  .btn-negocio { background: #0284c7; border-color: #0284c7; }
+  .btn-negocio:hover { background: #0369a1; }
+  .btn-consumidor { background: #059669; border-color: #059669; }
+  .btn-consumidor:hover { background: #047857; }
   
   .custom {
     margin-top: 14px;
@@ -634,6 +1877,15 @@
     border-bottom: 1px dashed #cbd5e1;
     font-size: 13.5px;
   }
+  .empty-quote-notice {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    padding: 12px;
+    border-radius: 2px;
+    margin: 6px 0;
+  }
+  .empty-quote-notice strong { font-size: 13px; color: #0f172a; margin-bottom: 3px; }
+  .empty-quote-notice small { color: #64748b; font-size: 12px; line-height: 1.35; }
   li div { display: flex; flex-direction: column; gap: 2px; }
   small { color: #64748b; font-size: 11.5px; }
   .discount { color: #047857; font-weight: 700; }
@@ -664,6 +1916,12 @@
     transform: translate(-1px, -1px);
     box-shadow: 4px 4px 0px #0f172a;
   }
+  .btn-solid:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none !important;
+  }
   .btn-outline {
     background: #fff;
     color: #0f172a;
@@ -680,8 +1938,123 @@
   }
   
   .continue { width: 100%; margin-top: 14px; padding: 13px; font-size: 15px; }
-  .continue:disabled { opacity: 0.7; cursor: wait; }
   .pay-error { color: #ef4444; font-size: 13px; margin-top: 8px; font-weight: 600; }
+  
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  .field-group label {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0;
+    display: block;
+  }
+  .field-group input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    background: #ffffff;
+    font-family: inherit;
+  }
+  .field-group input:focus {
+    outline: none;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+  }
+  
+  .btn-clear-cart {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 14px;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    background: #ffffff;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-clear-cart:hover {
+    background: #fef2f2;
+    transform: translateY(-1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+
+  .confirm-modal {
+    max-width: 440px !important;
+    padding: 22px !important;
+  }
+  .confirm-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    border-bottom: none !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 16px;
+  }
+  .confirm-icon-wrap {
+    width: 42px;
+    height: 42px;
+    background: #fee2e2;
+    color: #dc2626;
+    border: 2px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .confirm-text-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .confirm-text-wrap h2 {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 0;
+    color: #0f172a;
+    letter-spacing: -0.3px;
+  }
+  .confirm-text-wrap p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #64748b;
+  }
+  .confirm-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+    padding-top: 14px;
+  }
+  .btn-danger {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #0f172a !important;
+  }
+  .btn-danger:hover {
+    background: #b91c1c !important;
+  }
   
   .fake-card {
     margin: 12px 0 8px;
@@ -710,7 +2083,7 @@
 
   @media (max-width: 980px) {
     .plan { padding: 20px 16px 40px; }
-    .layout, .pay-layout, .cards { grid-template-columns: 1fr; }
+    .layout, .pay-layout { grid-template-columns: 1fr; }
     .plan-head { align-items: flex-start; }
     .quote { position: static; }
     .summary-acts { flex-direction: column; }

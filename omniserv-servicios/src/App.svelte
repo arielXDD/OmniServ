@@ -1,14 +1,20 @@
 <script lang="ts">
   import TiendaCliente from './views/TiendaCliente.svelte';
   import AgendarCliente from './views/AgendarCliente.svelte';
+  import MenuRestaurante from './views/MenuRestaurante.svelte';
+  import CatalogoB2B from './views/CatalogoB2B.svelte';
   import ArmaTuPlan from './views/ArmaTuPlan.svelte';
+  import VitrinaStock from './views/VitrinaStock.svelte';
+  import EncargoPickUp from './views/EncargoPickUp.svelte';
+  import PortalCliente from './views/PortalCliente.svelte';
+  import RecepcionTaller from './views/RecepcionTaller.svelte';
   import {
     Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
     CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
-    ArrowLeft, Laptop, Sliders, Store, Crown, Eye
+    ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'arma-tu-plan';
   let activeView = $state<ViewMode>('catalog');
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let searchQuery = $state('');
@@ -48,6 +54,38 @@
       target: 'agendar-preview' as ViewMode
     },
     {
+      id: 'menu-qr',
+      name: 'Menú Digital Interactivo & QR para Restaurantes',
+      side: 'consumidor' as const,
+      summary: 'Carta virtual interactiva para comensales en mesa, llamada al mesero y comanda directa a cocina.',
+      planIncluded: 'Giro Restaurante / Bar / Cafetería o Plan Starter',
+      features: [
+        'Lectura instantánea de QR por mesa',
+        'Llamada de atención a meseros en sala',
+        'Comanda de cocina con notas personalizadas',
+        'Filtros por categorías (Entradas, Fuertes, Bebidas)'
+      ],
+      badge: 'PLAN STARTER',
+      type: 'interactive',
+      target: 'menu-preview' as ViewMode
+    },
+    {
+      id: 'catalogo-b2b',
+      name: 'Catálogo Mayorista B2B & Cotizador de Volumen',
+      side: 'consumidor' as const,
+      summary: 'Muestrario digital industrial con escala de precios por volumen, fichas técnicas y generador de cotizaciones en PDF.',
+      planIncluded: 'Plan Empresarial / Multi-sucursal & Mayoreo',
+      features: [
+        'Matriz de descuentos por escala de volumen',
+        'Fichas técnicas y especificaciones industriales',
+        'Formulario de cotización con datos de razón social / RFC',
+        'Cálculo automático de IVA y flete corporativo'
+      ],
+      badge: 'PLAN EMPRESARIAL',
+      type: 'interactive',
+      target: 'b2b-preview' as ViewMode
+    },
+    {
       id: 'vitrina',
       name: 'Vitrina Digital & Consulta de Stock',
       side: 'consumidor' as const,
@@ -55,12 +93,13 @@
       planIncluded: 'Plan Básico de Mostrador + Escaparate',
       features: [
         'Consulta de existencias en tiempo real',
-        'Disponibilidad por sucursal',
-        'Búsqueda instantánea por SKU'
+        'Disponibilidad y desglose por sucursal',
+        'Ubicación física en tienda por pasillo y estante',
+        'Búsqueda instantánea por SKU y código de barras'
       ],
       badge: 'ESENCIAL',
-      type: 'demo',
-      target: 'tienda-preview' as ViewMode
+      type: 'interactive',
+      target: 'vitrina-preview' as ViewMode
     },
     {
       id: 'encargo',
@@ -69,13 +108,14 @@
       summary: 'El cliente aparta su pedido desde su celular y pasa a pagar y recoger en mostrador.',
       planIncluded: 'Giro Ferretería / Refaccionaria / Boutique',
       features: [
-        'Reserva temporal de stock',
-        'Evita doble venta en caja',
-        'Aviso al teléfono cuando esté listo'
+        'Reserva y bloqueo temporal de stock (2h a 24h)',
+        'Evita doble venta y desabasto en caja',
+        'Generación de folio y QR de retiro express',
+        'Pago directo en mostrador al recoger'
       ],
       badge: 'OPERATIVO',
-      type: 'demo',
-      target: 'tienda-preview' as ViewMode
+      type: 'interactive',
+      target: 'encargo-preview' as ViewMode
     },
     {
       id: 'tu-cuenta',
@@ -84,28 +124,30 @@
       summary: 'Espacio personal para consultar tickets pasados, facturación y puntos de lealtad acumulados.',
       planIncluded: 'Plan Avanzado / Módulo CRM & Fidelización',
       features: [
-        'Historial de pedidos y citas',
-        'Descarga de comprobantes',
-        'Consulta de saldo en puntos'
+        'Historial de compras y desglose de tickets',
+        'Descarga de facturas CFDI 4.0 (PDF y XML)',
+        'Monedero y puntos de lealtad canjeables',
+        'Gestión de perfil y datos fiscales del SAT'
       ],
       badge: 'FIDELIZACIÓN',
-      type: 'demo',
-      target: 'tienda-preview' as ViewMode
+      type: 'interactive',
+      target: 'tu-cuenta-preview' as ViewMode
     },
     {
       id: 'taller-pos',
       name: 'Recepción de Vehículos / Órdenes de Servicio',
       side: 'negocio' as const,
-      summary: 'Hoja de recepción y asignación de refacciones para talleres mecánicos y de reparación.',
+      summary: 'Hoja de recepción técnica, inventario de daños, kilometraje y asignación de refacciones para talleres.',
       planIncluded: 'Giro Taller con Refacciones',
       features: [
-        'Diagnóstico inicial y kilometraje',
-        'Asignación de técnico responsable',
-        'Cotización previa a la reparación'
+        'Inspección de carrocería y nivel de combustible',
+        'Checklist de inventario de accesorios y herramientas',
+        'Asignación a técnico mecánico responsable',
+        'Cotizador integrado de refacciones y mano de obra'
       ],
       badge: 'ESPECIALIZADO',
-      type: 'demo',
-      target: 'agendar-preview' as ViewMode
+      type: 'interactive',
+      target: 'taller-preview' as ViewMode
     },
   ];
 
@@ -122,6 +164,18 @@
   <TiendaCliente onBack={() => (activeView = 'catalog')} />
 {:else if activeView === 'agendar-preview'}
   <AgendarCliente onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'menu-preview'}
+  <MenuRestaurante onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'b2b-preview'}
+  <CatalogoB2B onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'vitrina-preview'}
+  <VitrinaStock onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'encargo-preview'}
+  <EncargoPickUp onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'tu-cuenta-preview'}
+  <PortalCliente onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'taller-preview'}
+  <RecepcionTaller onBack={() => (activeView = 'catalog')} />
 {:else if activeView === 'arma-tu-plan'}
   <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
 {:else}
@@ -185,7 +239,7 @@
             class:active={filterSide === 'consumidor'}
             onclick={() => (filterSide = 'consumidor')}
           >
-            👤 Para Clientes / Consumidor ({templates.filter(t => t.side === 'consumidor').length})
+            Para Clientes / Consumidor ({templates.filter(t => t.side === 'consumidor').length})
           </button>
           <button
             type="button"
@@ -193,7 +247,7 @@
             class:active={filterSide === 'negocio'}
             onclick={() => (filterSide = 'negocio')}
           >
-            🏢 Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
+            Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
           </button>
         </div>
       </div>
@@ -209,7 +263,7 @@
               <div class="card-head">
                 <span class="badge-tag">{t.badge}</span>
                 <span class="side-tag" class:consumer={t.side === 'consumidor'}>
-                  {t.side === 'consumidor' ? '👤 LADO CLIENTE' : '🏢 LADO NEGOCIO'}
+                  {t.side === 'consumidor' ? 'LADO CLIENTE' : 'LADO NEGOCIO'}
                 </span>
               </div>
 
@@ -246,8 +300,38 @@
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'portal-citas'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'portal-citas')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'agendar-preview')}>
                     <span>Probar Portal de Citas en Vivo</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'menu-qr'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'menu-preview')}>
+                    <span>Probar Menú Digital QR & Cocina</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'catalogo-b2b'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'b2b-preview')}>
+                    <span>Probar Catálogo Mayorista B2B</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'vitrina'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'vitrina-preview')}>
+                    <span>Probar Vitrina & Stock en Vivo</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'encargo'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'encargo-preview')}>
+                    <span>Probar Encargo & Pick-up en Caja</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'tu-cuenta'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tu-cuenta-preview')}>
+                    <span>Probar Portal Cliente & Mi Cuenta</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'taller-pos'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'taller-preview')}>
+                    <span>Probar Recepción de Vehículos Taller</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else}

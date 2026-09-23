@@ -1,730 +1,1036 @@
 <script lang="ts">
   import {
-    Calendar, Clock, User, Phone, CheckCircle2, ChevronRight,
-    MapPin, Sparkles, Check, ArrowLeft, Shield, AlertCircle
+    Calendar,
+    Clock,
+    User,
+    Phone,
+    Mail,
+    CheckCircle2,
+    Scissors,
+    Sparkles,
+    ShieldCheck,
+    ChevronRight,
+    MapPin,
+    ArrowLeft,
+    Star
   } from 'lucide-svelte';
-  import type { CatalogItem, Staff } from '../lib/types';
-  import { money } from '../lib/format';
 
-  let {
-    catalog = [],
-    staff = [],
-    tenantName = 'OmniServ Citas & Spa',
-    onClosePortal,
-    onBookAppointment,
-  }: {
-    catalog: CatalogItem[];
-    staff?: Staff[];
+  interface Props {
+    catalog?: any[];
+    staff?: any[];
     tenantName?: string;
+    onBack?: () => void;
     onClosePortal?: () => void;
-    onBookAppointment?: (appt: any) => void;
-  } = $props();
+  }
 
-  // Servicios filtrados
-  const serviceItems = $derived(
-    catalog.filter(i => i.type === 'service' && i.is_active).length > 0
-      ? catalog.filter(i => i.type === 'service' && i.is_active)
-      : [
-          { id: 'srv-1', name: 'Corte de Cabello & Peinado Deluxe', base_price: 380, tax_rate_pct: 16, type: 'service' as const, is_active: true },
-          { id: 'srv-2', name: 'Coloración Global & Brillo Espejo', base_price: 950, tax_rate_pct: 16, type: 'service' as const, is_active: true },
-          { id: 'srv-3', name: 'Tratamiento Capilar Plex & Keratina', base_price: 720, tax_rate_pct: 16, type: 'service' as const, is_active: true },
-          { id: 'srv-4', name: 'Manicura Rusa & Esmaltado Semipermanente', base_price: 450, tax_rate_pct: 16, type: 'service' as const, is_active: true },
-          { id: 'srv-5', name: 'Masaje Relajante con Aromaterapia 60m', base_price: 850, tax_rate_pct: 16, type: 'service' as const, is_active: true },
-        ]
-  );
+  let { onBack, onClosePortal } = $props<Props>();
 
-  const staffList = $derived(
-    staff.length > 0
-      ? staff
-      : [
-          { id: 'st-1', full_name: 'Ana Sofía Garza (Master Stylist)', role: 'tecnico' as const },
-          { id: 'st-2', full_name: 'Carlos Mendoza (Especialista Color)', role: 'tecnico' as const },
-          { id: 'st-3', full_name: 'Cualquier especialista disponible', role: 'tecnico' as const },
-        ]
-  );
+  const handleBack = () => {
+    if (onBack) onBack();
+    else if (onClosePortal) onClosePortal();
+  };
 
-  // Estados del asistente de reserva
-  let selectedService = $state<CatalogItem | null>(null);
-  let selectedStaff = $state<string>('');
-  let selectedDate = $state<string>(new Date().toISOString().split('T')[0]);
-  let selectedTime = $state<string>('11:00');
-  
-  // Datos del cliente
-  let clientName = $state('');
-  let clientPhone = $state('');
-  let clientNotes = $state('');
-  let step = $state<'select' | 'confirm' | 'confirmed'>('select');
-  let confirmedFolio = $state('');
+  interface Service {
+    id: string;
+    name: string;
+    duration: string;
+    price: number;
+    description: string;
+    icon: string;
+    popular?: boolean;
+  }
 
-  const timeSlots = [
-    '09:00', '10:00', '11:00', '12:30', '14:00', '15:30', '16:30', '17:30', '18:30'
+  const services: Service[] = [
+    {
+      id: 'srv-1',
+      name: 'Corte de Cabello & Styling Pro',
+      duration: '45 min',
+      price: 250,
+      description: 'Asesoría de imagen personalizada, corte con tijera/máquina, lavado revitalizante y peinado.',
+      icon: 'scissors',
+      popular: true
+    },
+    {
+      id: 'srv-2',
+      name: 'Barba de Precisión & Toalla Caliente',
+      duration: '35 min',
+      price: 180,
+      description: 'Perfilado con navaja tradicional, exfoliación, tratamiento con aceites esenciales y toalla al vapor.',
+      icon: 'sparkles'
+    },
+    {
+      id: 'srv-3',
+      name: 'Combo Completo OmniStyle',
+      duration: '75 min',
+      price: 380,
+      description: 'Corte estilizado + Ritual de barba completo + Mascarilla purificante facial + Bebida de cortesía.',
+      icon: 'sparkles',
+      popular: true
+    },
+    {
+      id: 'srv-4',
+      name: 'Tratamiento Capilar & Hidratación',
+      duration: '50 min',
+      price: 320,
+      description: 'Terapia nutritiva de keratina y colágeno para reparar puntas y devolver brillo natural.',
+      icon: 'shield'
+    }
   ];
 
-  function handleSelectService(s: CatalogItem) {
-    selectedService = s;
+  const specialists = [
+    { id: 'esp-1', name: 'Carlos Mendoza', role: 'Master Stylist', rating: 4.9, reviews: 142 },
+    { id: 'esp-2', name: 'Valeria Ramos', role: 'Colorista & Barber Pro', rating: 5.0, reviews: 98 },
+    { id: 'esp-3', name: 'Cualquier especialista disponible', role: 'Asignación automática más rápida', rating: 4.9, reviews: 300 }
+  ];
+
+  const availableTimes = [
+    '10:00 AM', '11:00 AM', '12:30 PM', '02:00 PM', '03:30 PM', '05:00 PM', '06:30 PM', '07:30 PM'
+  ];
+
+  let selectedService = $state<Service>(services[0]);
+  let selectedSpecialist = $state(specialists[0].id);
+  let selectedDate = $state('2026-09-25');
+  let selectedTime = $state('11:00 AM');
+
+  let clientName = $state('');
+  let clientPhone = $state('');
+  let clientEmail = $state('');
+  let clientNotes = $state('');
+
+  let bookingConfirmed = $state(false);
+  let bookingId = $state('');
+
+  function handleConfirmBooking(e: Event) {
+    e.preventDefault();
+    if (!clientName || !clientPhone) return;
+    bookingId = 'AG-' + Math.floor(100000 + Math.random() * 900000);
+    bookingConfirmed = true;
   }
 
-  function handleProceedToDetails() {
-    if (!selectedService) {
-      alert('Por favor selecciona un servicio');
-      return;
-    }
-    step = 'confirm';
-  }
-
-  function handleConfirmAppointment() {
-    if (!clientName.trim() || !clientPhone.trim()) {
-      alert('Por favor llena tu nombre y teléfono para confirmar la reservación.');
-      return;
-    }
-
-    confirmedFolio = `CIT-${Math.floor(1000 + Math.random() * 9000)}`;
-    step = 'confirmed';
-
-    if (onBookAppointment) {
-      onBookAppointment({
-        folio: confirmedFolio,
-        service: selectedService,
-        date: selectedDate,
-        time: selectedTime,
-        clientName,
-        clientPhone,
-        notes: clientNotes,
-      });
-    }
-  }
-
-  function resetForm() {
-    selectedService = null;
+  function resetBooking() {
+    bookingConfirmed = false;
     clientName = '';
     clientPhone = '';
+    clientEmail = '';
     clientNotes = '';
-    step = 'select';
   }
 </script>
 
 <div class="booking-portal">
-  <!-- Top header -->
-  <header class="booking-topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="logo-box">
-          <Calendar size={20} />
-        </div>
-        <div>
-          <h2>{tenantName}</h2>
-          <p>Portal de Reservaciones y Citas en Línea</p>
-        </div>
-      </div>
-      {#if onClosePortal}
-        <button class="btn-return" onclick={onClosePortal}>
-          ← Volver a Plantillas
+  <!-- Header -->
+  <header class="top-nav">
+    <div class="nav-content">
+      {#if onBack || onClosePortal}
+        <button type="button" class="btn-back" onclick={handleBack}>
+          <ArrowLeft size={18} />
+          <span>Volver al Catálogo</span>
         </button>
       {/if}
+      <div class="brand">
+        <div class="brand-logo">
+          <Scissors size={22} color="#0f172a" />
+        </div>
+        <div>
+          <span class="brand-name">STUDIO BARBER & SPA</span>
+          <span class="badge-tech">PLANTILLA SERVICIOS / CITAS</span>
+        </div>
+      </div>
+      <div class="shop-status">
+        <span class="status-dot"></span> Abierto Hoy · 9:00 AM - 8:30 PM
+      </div>
     </div>
   </header>
 
-  <!-- Main wizard content -->
-  <main class="booking-main">
-    <div class="main-container">
+  <main class="main-container">
+    {#if bookingConfirmed}
+      <!-- Success Confirmation Screen -->
+      <div class="confirmation-card">
+        <div class="confirm-icon">
+          <CheckCircle2 size={56} color="#16a34a" />
+        </div>
+        <div class="badge-success">CITA CONFIRMADA EXITOSAMENTE</div>
+        <h2>¡Listo, te esperamos pronto!</h2>
+        <p class="confirm-desc">Hemos reservado tu horario y enviado la confirmación vía WhatsApp y correo.</p>
 
-      {#if step === 'select'}
-        <div class="wizard-header">
-          <span class="step-badge">Paso 1 de 2</span>
-          <h1>Elige tu Servicio y Horario</h1>
-          <p class="wizard-sub">Selecciona el tratamiento deseado y tu especialista de preferencia.</p>
+        <div class="ticket-box">
+          <div class="ticket-row">
+            <span class="ticket-label">Código de Reserva:</span>
+            <span class="ticket-val mono">{bookingId}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Servicio:</span>
+            <span class="ticket-val bold">{selectedService.name}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Fecha y Hora:</span>
+            <span class="ticket-val">{selectedDate} · {selectedTime}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Especialista:</span>
+            <span class="ticket-val">{specialists.find(s => s.id === selectedSpecialist)?.name}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Total a Pagar en Local:</span>
+            <span class="ticket-val price">${selectedService.price} MXN</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Cliente:</span>
+            <span class="ticket-val">{clientName} ({clientPhone})</span>
+          </div>
         </div>
 
-        <div class="booking-grid">
-          <!-- Columna 1: Catálogo de Servicios -->
-          <section class="section-card">
-            <h3 class="section-title">1. Selecciona el Servicio</h3>
+        <div class="location-box">
+          <MapPin size={18} />
+          <span>Av. Reforma 450, Piso 2, Ciudad de México (Estacionamiento incluido)</span>
+        </div>
+
+        <div class="confirm-actions">
+          <button type="button" class="btn-primary" onclick={resetBooking}>
+            Hacer otra reservación
+          </button>
+          {#if onBack || onClosePortal}
+            <button type="button" class="btn-outline" onclick={handleBack}>
+              Regresar al Selector de Plantillas
+            </button>
+          {/if}
+        </div>
+      </div>
+    {:else}
+      <!-- Booking Workflow -->
+      <div class="booking-grid">
+        <!-- Left: Selection Steps -->
+        <div class="booking-flow">
+          <!-- Step 1: Select Service -->
+          <section class="step-card">
+            <div class="step-header">
+              <span class="step-number">1</span>
+              <div>
+                <h3>Selecciona tu Servicio</h3>
+                <p class="step-subtitle">Elige el tratamiento o experiencia que deseas recibir</p>
+              </div>
+            </div>
+
             <div class="services-list">
-              {#each serviceItems as s}
+              {#each services as srv}
                 <button
                   type="button"
                   class="service-item"
-                  class:selected={selectedService?.id === s.id}
-                  onclick={() => handleSelectService(s)}
+                  class:active={selectedService.id === srv.id}
+                  onclick={() => selectedService = srv}
                 >
-                  <div class="service-info">
-                    <span class="service-pill">SERVICIO PROFESIONAL</span>
-                    <strong class="service-name">{s.name}</strong>
-                    <span class="service-dur">Aprox. 45 - 60 min · Garantía de satisfacción</span>
+                  <div class="srv-left">
+                    <div class="srv-icon-box">
+                      <Scissors size={20} />
+                    </div>
+                    <div class="srv-info">
+                      <div class="srv-title-row">
+                        <span class="srv-name">{srv.name}</span>
+                        {#if srv.popular}
+                          <span class="badge-pop">POPULAR</span>
+                        {/if}
+                      </div>
+                      <p class="srv-desc">{srv.description}</p>
+                      <div class="srv-meta">
+                        <Clock size={13} /> <span>{srv.duration}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div class="service-price">
-                    {money(s.base_price)}
+                  <div class="srv-price">
+                    <span class="price-val">${srv.price}</span>
+                    <span class="price-curr">MXN</span>
                   </div>
                 </button>
               {/each}
             </div>
           </section>
 
-          <!-- Columna 2: Fecha, Hora y Especialista -->
-          <section class="section-card">
-            <h3 class="section-title">2. Fecha, Hora y Especialista</h3>
-
-            <div class="field-block">
-              <label for="appt-date">Fecha de la cita</label>
-              <input
-                id="appt-date"
-                type="date"
-                bind:value={selectedDate}
-                min={new Date().toISOString().split('T')[0]}
-              />
-            </div>
-
-            <div class="field-block">
-              <label for="appt-staff">Especialista / Profesional</label>
-              <select id="appt-staff" bind:value={selectedStaff}>
-                <option value="">Cualquier especialista disponible</option>
-                {#each staffList as st}
-                  <option value={st.id}>{st.full_name}</option>
-                {/each}
-              </select>
-            </div>
-
-            <div class="field-block">
-              <span class="field-label">Horarios disponibles</span>
-              <div class="time-grid">
-
-                {#each timeSlots as slot}
-                  <button
-                    type="button"
-                    class="time-pill"
-                    class:selected={selectedTime === slot}
-                    onclick={() => (selectedTime = slot)}
-                  >
-                    <Clock size={13} />
-                    <span>{slot}</span>
-                  </button>
-                {/each}
+          <!-- Step 2: Select Specialist -->
+          <section class="step-card">
+            <div class="step-header">
+              <span class="step-number">2</span>
+              <div>
+                <h3>Elige tu Especialista</h3>
+                <p class="step-subtitle">Profesionales certificados listos para atenderte</p>
               </div>
             </div>
 
-            <div class="selection-summary">
-              <div class="summary-line">
-                <span>Servicio:</span>
-                <strong>{selectedService?.name || 'Ninguno seleccionado'}</strong>
-              </div>
-              <div class="summary-line">
-                <span>Horario:</span>
-                <strong>{selectedDate} a las {selectedTime} hrs</strong>
-              </div>
-              <div class="summary-line total">
-                <span>Total estimado:</span>
-                <strong class="price-txt">{selectedService ? money(selectedService.base_price) : '$0.00'}</strong>
+            <div class="specialists-grid">
+              {#each specialists as esp}
+                <button
+                  type="button"
+                  class="specialist-card"
+                  class:active={selectedSpecialist === esp.id}
+                  onclick={() => selectedSpecialist = esp.id}
+                >
+                  <div class="esp-avatar">
+                    <User size={22} />
+                  </div>
+                  <div class="esp-details">
+                    <span class="esp-name">{esp.name}</span>
+                    <span class="esp-role">{esp.role}</span>
+                    <div class="esp-rating">
+                      <Star size={13} fill="#eab308" color="#eab308" />
+                      <span>{esp.rating} ({esp.reviews} opiniones)</span>
+                    </div>
+                  </div>
+                </button>
+              {/each}
+            </div>
+          </section>
+
+          <!-- Step 3: Select Date & Time -->
+          <section class="step-card">
+            <div class="step-header">
+              <span class="step-number">3</span>
+              <div>
+                <h3>Fecha y Horario</h3>
+                <p class="step-subtitle">Disponibilidad en tiempo real sincronizada</p>
               </div>
             </div>
 
-            <button
-              class="btn-continue"
-              disabled={!selectedService}
-              onclick={handleProceedToDetails}
-            >
-              Continuar con mis datos →
-            </button>
+            <div class="datetime-container">
+              <div class="date-picker-group">
+                <span class="input-label">Día de la Cita:</span>
+                <input
+                  type="date"
+                  bind:value={selectedDate}
+                  min="2026-09-22"
+                  class="custom-date-input"
+                />
+              </div>
+
+              <div class="time-picker-group">
+                <span class="input-label">Horarios Disponibles:</span>
+                <div class="time-slots">
+                  {#each availableTimes as time}
+                    <button
+                      type="button"
+                      class="time-btn"
+                      class:active={selectedTime === time}
+                      onclick={() => selectedTime = time}
+                    >
+                      {time}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
-      {:else if step === 'confirm'}
-        <div class="wizard-header">
-          <span class="step-badge">Paso 2 de 2</span>
-          <h1>Confirma tus Datos de Contacto</h1>
-          <p class="wizard-sub">Te enviaremos la confirmación y recordatorios por WhatsApp y correo.</p>
-        </div>
+        <!-- Right: Summary & Customer Data -->
+        <aside class="booking-sidebar">
+          <form class="summary-card" onsubmit={handleConfirmBooking}>
+            <h3 class="summary-title">Resumen de tu Cita</h3>
 
-        <div class="confirm-card">
-          <div class="form-container">
-            <div class="form-row">
-              <div class="input-grp">
-                <label for="c-name">Nombre completo *</label>
-                <input id="c-name" type="text" bind:value={clientName} placeholder="Ej. Mariana López" />
+            <div class="summary-breakdown">
+              <div class="summary-item">
+                <span class="s-label">Servicio</span>
+                <span class="s-value">{selectedService.name}</span>
               </div>
-              <div class="input-grp">
-                <label for="c-phone">Teléfono WhatsApp *</label>
-                <input id="c-phone" type="tel" bind:value={clientPhone} placeholder="Ej. 81 1234 5678" />
+              <div class="summary-item">
+                <span class="s-label">Duración</span>
+                <span class="s-value">{selectedService.duration}</span>
               </div>
-            </div>
-
-            <div class="input-grp">
-              <label for="c-notes">Notas o especificaciones para el especialista</label>
-              <textarea id="c-notes" rows={3} bind:value={clientNotes} placeholder="Ej. Preferencia de estilo, alergias o solicitudes especiales..."></textarea>
-            </div>
-
-            <div class="booking-summary-box">
-              <div class="box-row">
-                <span>Tratamiento:</span>
-                <strong>{selectedService?.name}</strong>
+              <div class="summary-item">
+                <span class="s-label">Fecha & Hora</span>
+                <span class="s-value">{selectedDate} @ {selectedTime}</span>
               </div>
-              <div class="box-row">
-                <span>Fecha y Hora:</span>
-                <strong>{selectedDate} · {selectedTime} hrs</strong>
+              <div class="summary-item">
+                <span class="s-label">Especialista</span>
+                <span class="s-value">{specialists.find(s => s.id === selectedSpecialist)?.name}</span>
               </div>
-              <div class="box-row total">
-                <span>Precio a liquidar en sucursal:</span>
-                <strong>{selectedService ? money(selectedService.base_price) : '$0.00'}</strong>
+              <div class="divider"></div>
+              <div class="summary-total">
+                <span>Total Estimado</span>
+                <span class="total-price">${selectedService.price} MXN</span>
               </div>
             </div>
 
-            <div class="btn-group">
-              <button class="btn-back" onclick={() => (step = 'select')}>← Cambiar horario/servicio</button>
-              <button class="btn-confirm" onclick={handleConfirmAppointment}>Confirmar Reservación</button>
+            <div class="customer-form-section">
+              <h4>Tus Datos de Contacto</h4>
+              
+              <div class="field-group">
+                <label for="c-name" class="field-label">Nombre Completo *</label>
+                <div class="input-wrapper">
+                  <User size={16} />
+                  <input
+                    id="c-name"
+                    type="text"
+                    required
+                    placeholder="Ej. Rodrigo Morales"
+                    bind:value={clientName}
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="c-phone" class="field-label">Teléfono / WhatsApp *</label>
+                <div class="input-wrapper">
+                  <Phone size={16} />
+                  <input
+                    id="c-phone"
+                    type="tel"
+                    required
+                    placeholder="55 1234 5678"
+                    bind:value={clientPhone}
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="c-email" class="field-label">Correo Electrónico (opcional)</label>
+                <div class="input-wrapper">
+                  <Mail size={16} />
+                  <input
+                    id="c-email"
+                    type="email"
+                    placeholder="rodrigo@ejemplo.com"
+                    bind:value={clientEmail}
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="c-notes" class="field-label">Instrucciones Especiales</label>
+                <textarea
+                  id="c-notes"
+                  rows="2"
+                  placeholder="¿Algún requerimiento o alergia?"
+                  bind:value={clientNotes}
+                ></textarea>
+              </div>
+
+              <button type="submit" class="btn-submit-booking">
+                Confirmar y Agendar Cita
+              </button>
+
+              <div class="guarantee-badge">
+                <ShieldCheck size={16} color="#16a34a" />
+                <span>Sin cargos anticipados · Cancela gratis hasta 2h antes</span>
+              </div>
             </div>
-          </div>
-        </div>
-
-      {:else}
-        <!-- Cita Confirmada -->
-        <div class="success-wrap">
-          <div class="success-box">
-            <div class="check-icon">
-              <Check size={40} />
-            </div>
-            <h2>¡Tu Cita está Confirmada!</h2>
-            <div class="folio-tag">Folio: <strong>{confirmedFolio}</strong></div>
-
-            <p class="success-desc">
-              Hemos reservado tu espacio en nuestra agenda. Se ha enviado una copia de los detalles al <strong>{clientPhone}</strong>.
-            </p>
-
-            <div class="details-card">
-              <div class="detail-line">
-                <span>Servicio:</span>
-                <strong>{selectedService?.name}</strong>
-              </div>
-              <div class="detail-line">
-                <span>Fecha:</span>
-                <strong>{selectedDate}</strong>
-              </div>
-              <div class="detail-line">
-                <span>Hora:</span>
-                <strong>{selectedTime} hrs</strong>
-              </div>
-              <div class="detail-line">
-                <span>Titular:</span>
-                <strong>{clientName}</strong>
-              </div>
-            </div>
-
-            <button class="btn-finish" onclick={resetForm}>
-              Agendar otra cita
-            </button>
-          </div>
-        </div>
-      {/if}
-
-    </div>
+          </form>
+        </aside>
+      </div>
+    {/if}
   </main>
 </div>
 
 <style>
   .booking-portal {
     min-height: 100vh;
-    background: #f8fafc;
-    color: #0f172a;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+    background-color: var(--bg-main, #f8fafc);
+    color: var(--text-main, #0f172a);
   }
 
-  .booking-topbar {
+  .top-nav {
     background: #ffffff;
-    border-bottom: 2px solid #0f172a;
-    padding: 16px 24px;
+    border-bottom: 2px solid var(--border-color, #0f172a);
+    padding: 1rem 1.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 40;
   }
-  .topbar-inner {
-    max-width: 1100px;
+
+  .nav-content {
+    max-width: 1200px;
     margin: 0 auto;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
   }
+
+  .btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.85rem;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .btn-back:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+    background: #f1f5f9;
+  }
+
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 0.75rem;
   }
-  .logo-box {
-    width: 40px;
-    height: 40px;
-    background: #0f172a;
-    color: #fff;
+  .brand-logo {
+    font-size: 1.75rem;
+    background: #fef08a;
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 2px;
-    box-shadow: 2px 2px 0px #0f172a;
-  }
-  .brand h2 {
-    font-size: 18px;
-    font-weight: 800;
-  }
-  .brand p {
-    font-size: 11px;
-    color: #64748b;
-    font-weight: 600;
-  }
-  .btn-return {
-    padding: 8px 14px;
     border: 2px solid #0f172a;
-    background: #ffffff;
-    font-weight: 700;
-    font-size: 13px;
+    border-radius: 10px;
     box-shadow: 2px 2px 0px #0f172a;
-    border-radius: 2px;
   }
-
-  .booking-main {
-    padding: 36px 24px 60px;
+  .brand-name {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
   }
-  .main-container {
-    max-width: 1100px;
-    margin: 0 auto;
-  }
-
-  .wizard-header {
-    margin-bottom: 28px;
-    text-align: center;
-  }
-  .step-badge {
-    background: #0f172a;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 800;
-    padding: 3px 10px;
-    border-radius: 2px;
-    text-transform: uppercase;
+  .badge-tech {
     display: inline-block;
-    margin-bottom: 8px;
-  }
-  .wizard-header h1 {
-    font-size: 28px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 0.65rem;
     font-weight: 800;
-    letter-spacing: -0.5px;
-    margin-bottom: 6px;
+    padding: 0.15rem 0.4rem;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    letter-spacing: 0.04em;
   }
-  .wizard-sub {
-    font-size: 14px;
-    color: #64748b;
+
+  .shop-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #475569;
+    background: #f8fafc;
+    padding: 0.4rem 0.75rem;
+    border-radius: 20px;
+    border: 1px solid #cbd5e1;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    background: #22c55e;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  .main-container {
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 0 1.5rem 3rem;
   }
 
   .booking-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
+    grid-template-columns: 1fr 380px;
+    gap: 2rem;
+    align-items: start;
   }
 
-  .section-card {
+  @media (max-width: 960px) {
+    .booking-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .booking-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  .step-card {
     background: #ffffff;
     border: 2px solid #0f172a;
-    border-radius: 2px;
-    padding: 24px;
+    border-radius: 12px;
     box-shadow: 4px 4px 0px #0f172a;
-  }
-  .section-title {
-    font-size: 16px;
-    font-weight: 800;
-    margin-bottom: 18px;
-    padding-bottom: 10px;
-    border-bottom: 2px dashed #cbd5e1;
+    padding: 1.5rem;
   }
 
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .step-number {
+    width: 34px;
+    height: 34px;
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 900;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+  .step-header h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+  .step-subtitle {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    color: #64748b;
+  }
+
+  /* Services List */
   .services-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 0.75rem;
   }
   .service-item {
-    padding: 14px;
-    border: 2px solid #cbd5e1;
-    border-radius: 2px;
-    background: #fff;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    cursor: pointer;
     text-align: left;
     transition: all 0.15s ease;
   }
   .service-item:hover {
     border-color: #0f172a;
+    background: #f8fafc;
   }
-  .service-item.selected {
+  .service-item.active {
     border-color: #0f172a;
-    background: #0f172a;
-    color: #fff;
+    background: #fefce8;
     box-shadow: 3px 3px 0px #0f172a;
   }
-  .service-pill {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #64748b;
-  }
-  .service-item.selected .service-pill {
-    color: #94a3b8;
-  }
-  .service-name {
-    display: block;
-    font-size: 14px;
-    font-weight: 700;
-    margin: 2px 0;
-  }
-  .service-dur {
-    font-size: 11.5px;
-    color: #64748b;
-  }
-  .service-item.selected .service-dur {
-    color: #cbd5e1;
-  }
-  .service-price {
-    font-family: var(--font-mono, monospace);
-    font-weight: 800;
-    font-size: 16px;
-    white-space: nowrap;
-    margin-left: 12px;
-  }
-
-  .field-block {
-    margin-bottom: 16px;
+  .srv-left {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    align-items: flex-start;
+    gap: 1rem;
   }
-  .field-block label, .field-label {
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: #0f172a;
-  }
-
-  .field-block input, .field-block select {
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    padding: 10px;
-    font-size: 14px;
-    background: #fff;
-  }
-
-  .time-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-  .time-pill {
-    padding: 8px 6px;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    background: #fff;
-    font-weight: 700;
-    font-size: 12px;
+  .srv-icon-box {
+    width: 40px;
+    height: 40px;
+    background: #f1f5f9;
+    border: 1.5px solid #0f172a;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    flex-shrink: 0;
   }
-  .time-pill.selected {
-    background: #0f172a;
-    color: #fff;
+  .service-item.active .srv-icon-box {
+    background: #fde047;
   }
-
-  .selection-summary {
-    background: #f1f5f9;
-    border: 1.5px solid #0f172a;
-    padding: 14px;
-    border-radius: 2px;
-    margin: 20px 0;
-  }
-  .summary-line {
+  .srv-title-row {
     display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    margin-bottom: 4px;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .srv-name {
+    font-weight: 800;
+    font-size: 0.95rem;
+  }
+  .badge-pop {
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+  .srv-desc {
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+    color: #64748b;
+    line-height: 1.35;
+  }
+  .srv-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 700;
     color: #475569;
   }
-  .summary-line.total {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px dashed #94a3b8;
+  .srv-price {
+    text-align: right;
+    margin-left: 1rem;
+    flex-shrink: 0;
+  }
+  .price-val {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 900;
     color: #0f172a;
   }
-  .price-txt {
-    font-family: var(--font-mono, monospace);
-    font-size: 16px;
+  .price-curr {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #64748b;
   }
 
-  .btn-continue {
-    width: 100%;
-    padding: 14px;
-    background: #0f172a;
-    color: #fff;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-size: 14.5px;
-    font-weight: 800;
-    box-shadow: 3px 3px 0px #0f172a;
-  }
-  .btn-continue:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  /* Form Step */
-  .confirm-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
-    box-shadow: 6px 6px 0px #0f172a;
-    max-width: 600px;
-    margin: 0 auto;
-    padding: 32px;
-    border-radius: 2px;
-  }
-  .form-container {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .form-row {
+  /* Specialists */
+  .specialists-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.85rem;
   }
-  .input-grp {
+  .specialist-card {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .input-grp label {
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .input-grp input, .input-grp textarea {
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    padding: 10px 12px;
-    font-size: 14px;
-  }
-
-  .booking-summary-box {
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
-    padding: 16px;
-    border-radius: 2px;
-  }
-  .box-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    margin-bottom: 6px;
-  }
-  .box-row.total {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px dashed #cbd5e1;
-    font-size: 14px;
-  }
-
-  .btn-group {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
-  }
-  .btn-back {
-    padding: 12px 16px;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem;
+    background: #ffffff;
     border: 2px solid #cbd5e1;
-    background: #fff;
-    font-weight: 700;
-    border-radius: 2px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s ease;
   }
-  .btn-confirm {
-    flex: 1;
-    padding: 12px 20px;
-    background: #047857;
-    color: #fff;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-weight: 800;
+  .specialist-card:hover {
+    border-color: #0f172a;
+  }
+  .specialist-card.active {
+    border-color: #0f172a;
+    background: #e0f2fe;
     box-shadow: 3px 3px 0px #0f172a;
   }
-
-  /* Success View */
-  .success-wrap {
-    max-width: 500px;
-    margin: 0 auto;
-  }
-  .success-box {
-    background: #ffffff;
-    border: 2px solid #0f172a;
-    box-shadow: 6px 6px 0px #0f172a;
-    padding: 36px 28px;
-    text-align: center;
-    border-radius: 2px;
-  }
-  .check-icon {
-    width: 64px;
-    height: 64px;
-    background: #dcfce7;
-    color: #047857;
-    border: 2px solid #0f172a;
+  .esp-avatar {
+    width: 44px;
+    height: 44px;
+    background: #f1f5f9;
+    border: 1.5px solid #0f172a;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: 0 auto 16px;
+    flex-shrink: 0;
   }
-  .success-box h2 {
-    font-size: 22px;
+  .specialist-card.active .esp-avatar {
+    background: #38bdf8;
+    color: #0f172a;
+  }
+  .esp-name {
+    display: block;
     font-weight: 800;
-    margin-bottom: 6px;
+    font-size: 0.85rem;
   }
-  .folio-tag {
-    display: inline-block;
-    background: #f1f5f9;
-    border: 1.5px solid #0f172a;
-    padding: 4px 12px;
-    border-radius: 2px;
-    font-size: 13px;
-    margin-bottom: 14px;
+  .esp-role {
+    display: block;
+    font-size: 0.75rem;
+    color: #64748b;
   }
-  .success-desc {
-    font-size: 13.5px;
-    color: #475569;
-    line-height: 1.5;
-    margin-bottom: 20px;
-  }
-  .details-card {
-    text-align: left;
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
-    padding: 14px;
-    border-radius: 2px;
-    margin-bottom: 24px;
-  }
-  .detail-line {
+  .esp-rating {
     display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    padding: 4px 0;
-  }
-  .btn-finish {
-    width: 100%;
-    padding: 12px;
-    background: #0f172a;
-    color: #fff;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-weight: 800;
-    box-shadow: 3px 3px 0px #0f172a;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-top: 0.2rem;
   }
 
-  @media (max-width: 768px) {
-    .booking-grid, .form-row {
-      grid-template-columns: 1fr;
-    }
-    .topbar-inner {
-      flex-direction: column;
-      gap: 12px;
-      align-items: flex-start;
-    }
+  /* Datetime */
+  .datetime-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .input-label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+  }
+  .custom-date-input {
+    width: 100%;
+    max-width: 280px;
+    padding: 0.75rem 1rem;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .time-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 0.6rem;
+  }
+  .time-btn {
+    padding: 0.6rem 0.5rem;
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .time-btn:hover {
+    border-color: #0f172a;
+    background: #f8fafc;
+  }
+  .time-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    box-shadow: 2px 2px 0px #64748b;
+  }
+
+  /* Sidebar */
+  .summary-card {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 12px;
+    box-shadow: 4px 4px 0px #0f172a;
+    padding: 1.5rem;
+    position: sticky;
+    top: 5rem;
+  }
+  .summary-title {
+    margin: 0 0 1rem;
+    font-size: 1.1rem;
+    font-weight: 900;
+    border-bottom: 2px dashed #cbd5e1;
+    padding-bottom: 0.75rem;
+  }
+  .summary-breakdown {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .summary-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+  }
+  .s-label {
+    color: #64748b;
+    font-weight: 600;
+  }
+  .s-value {
+    font-weight: 800;
+    text-align: right;
+  }
+  .divider {
+    height: 1px;
+    background: #cbd5e1;
+    margin: 0.4rem 0;
+  }
+  .summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 900;
+    font-size: 1rem;
+  }
+  .total-price {
+    font-size: 1.3rem;
+    color: #0f172a;
+  }
+
+  .customer-form-section h4 {
+    margin: 0 0 1rem;
+    font-size: 0.95rem;
+    font-weight: 800;
+  }
+  .field-group {
+    margin-bottom: 0.85rem;
+  }
+  .field-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+    color: #334155;
+  }
+  .input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    transition: border-color 0.15s;
+  }
+  .input-wrapper:focus-within {
+    border-color: #0f172a;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .input-wrapper input {
+    border: none;
+    outline: none;
+    width: 100%;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  textarea {
+    width: 100%;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    font-family: inherit;
+    resize: none;
+    box-sizing: border-box;
+  }
+  textarea:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+
+  .btn-submit-booking {
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.85rem;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 3px 3px 0px #64748b;
+    transition: all 0.15s ease;
+  }
+  .btn-submit-booking:hover {
+    background: #1e293b;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px #0f172a;
+  }
+
+  .guarantee-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.85rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Confirmation */
+  .confirmation-card {
+    max-width: 620px;
+    margin: 2rem auto;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 16px;
+    box-shadow: 6px 6px 0px #0f172a;
+    padding: 2.5rem 2rem;
+    text-align: center;
+  }
+  .confirm-icon {
+    margin-bottom: 1rem;
+  }
+  .badge-success {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 0.75rem;
+    font-weight: 900;
+    padding: 0.3rem 0.75rem;
+    border: 1.5px solid #16a34a;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.75rem;
+  }
+  .confirmation-card h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.75rem;
+    font-weight: 900;
+  }
+  .confirm-desc {
+    color: #64748b;
+    font-size: 0.95rem;
+    margin: 0 0 1.75rem;
+  }
+  .ticket-box {
+    background: #f8fafc;
+    border: 2px dashed #94a3b8;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  .ticket-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+  }
+  .ticket-label {
+    color: #64748b;
+    font-weight: 600;
+  }
+  .ticket-val {
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .ticket-val.mono {
+    font-family: var(--font-mono, monospace);
+    font-weight: 900;
+    background: #e2e8f0;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+  }
+  .ticket-val.price {
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: #16a34a;
+  }
+  .location-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: #475569;
+    font-weight: 600;
+    margin-bottom: 1.75rem;
+  }
+  .confirm-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .btn-primary {
+    padding: 0.85rem;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 3px 3px 0px #64748b;
+  }
+  .btn-outline {
+    padding: 0.85rem;
+    background: #ffffff;
+    color: #0f172a;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 3px 3px 0px #0f172a;
   }
 </style>

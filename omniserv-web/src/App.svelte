@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import {
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
-    LogOut, Sparkles, Store,
+    LogOut, Sparkles, Store, Sliders,
   } from 'lucide-svelte';
   import { api, login, logout, getUser, tryRefresh } from './lib/api';
   import { NativePOS } from './lib/native';
@@ -467,12 +467,15 @@
 
 {#if loading}
   <div class="boot">Cargando OmniServ…</div>
+{:else if showPlan}
+  <Contratar onBack={() => (showPlan = false)} />
 {:else if showGallery}
   <GaleriaPlantillas
     {catalog}
     {staff}
     tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
     onBack={() => (showGallery = false)}
+    onOpenPlan={() => { showGallery = false; showPlan = true; }}
   />
 {:else if showStorefront}
   <TiendaCliente
@@ -481,34 +484,28 @@
     onClosePortal={() => (showStorefront = false)}
   />
 {:else if !user}
-  {#if showPlan}
-    <Contratar onBack={() => (showPlan = false)} />
-  {:else}
-    <div class="login-wrap">
-      <div class="login-card">
-        <div class="brand">
-          <div class="logo"><Sparkles size={18} color="#fff" /></div>
-          <div>
-            <h1>OmniServ</h1>
-            <p>Tu negocio, en todas partes</p>
-          </div>
-        </div>
-        <form onsubmit={onLogin}>
-          <label for="login-email">Correo</label>
-          <input id="login-email" type="email" bind:value={email} required />
-          <label for="login-password">Contraseña</label>
-          <input id="login-password" type="password" bind:value={password} required />
-          <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
-        </form>
-        <div style="display:flex;gap:8px;margin-top:10px;">
-          <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showPlan = true)}>Arma tu plan</button>
-          <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showGallery = true)}>Ver Plantillas 🎨</button>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="logo"><Sparkles size={18} color="#fff" /></div>
+        <div>
+          <h1>OmniServ</h1>
+          <p>Tu negocio, en todas partes</p>
         </div>
       </div>
+      <form onsubmit={onLogin}>
+        <label for="login-email">Correo</label>
+        <input id="login-email" type="email" bind:value={email} required />
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" type="password" bind:value={password} required />
+        <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
+      </form>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showPlan = true)}>Arma tu plan</button>
+        <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showGallery = true)}>Ver Plantillas 🎨</button>
+      </div>
     </div>
-  {/if}
-
-
+  </div>
 {:else}
   <div class="shell" class:pos-mode={tab === 'pos'}>
     <aside>
@@ -548,6 +545,9 @@
         {/if}
       </div>
       <div class="side-foot">
+        <button class="nav-item" onclick={() => (showPlan = true)} style="color:var(--text-main);font-weight:600;margin-bottom:4px">
+          <Sliders size={15} /> Arma tu plan / Contratar 📋
+        </button>
         <button class="nav-item" onclick={() => (showGallery = true)} style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sparkles size={15} /> Plantillas y Portales 🎨
         </button>
