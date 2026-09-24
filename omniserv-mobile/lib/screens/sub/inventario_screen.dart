@@ -215,15 +215,46 @@ class _InventarioScreenState extends State<InventarioScreen> {
 
     final canAdjust = state.user?.role == 'owner' || state.user?.role == 'admin';
 
+    final totalValuation = state.inventory.fold<double>(
+      0.0,
+      (sum, item) => sum + (item.quantity * item.price),
+    );
+
     return Scaffold(
       backgroundColor: OmniColors.canvas,
       appBar: AppBar(
-        title: const Text('Inventario'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Inventario & Almacén'),
+            Text(
+              '${state.inventory.length} productos · Valuación: \$${totalValuation.toStringAsFixed(2)}',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                color: OmniColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Escanear código',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Lector activado: Cámara y pistola Bluetooth listas.'),
+                  backgroundColor: OmniColors.ink,
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
           if (canAdjust)
             IconButton(
               tooltip: 'Nuevo ítem / producto',

@@ -8,19 +8,37 @@
   import EncargoPickUp from './views/EncargoPickUp.svelte';
   import PortalCliente from './views/PortalCliente.svelte';
   import RecepcionTaller from './views/RecepcionTaller.svelte';
+  import GestorInventarioMovil from './views/GestorInventarioMovil.svelte';
   import {
     Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
     CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
-    ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2
+    ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2,
+    Boxes, Smartphone
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
   let activeView = $state<ViewMode>('catalog');
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let searchQuery = $state('');
 
   // Catálogo completo de plantillas sincronizado con los servicios y planes
   const templates = [
+    {
+      id: 'inventario-movil',
+      name: 'Gestor de Inventario & Almacén Móvil',
+      side: 'negocio' as const,
+      summary: 'App móvil para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras en abarrotes y carnicerías.',
+      planIncluded: 'Plan Estándar / Giro Abarrotes & Carnes / Módulo Inventario',
+      features: [
+        'Simulador de escaneo de código de barras',
+        'Ajustes rápidos de stock: entradas, salidas y mermas',
+        'Kardex de movimientos y trazabilidad por lote',
+        'Conteo cíclico y auditoría física de anaquel'
+      ],
+      badge: 'APP MÓVIL',
+      type: 'interactive',
+      target: 'inventario-movil-preview' as ViewMode
+    },
     {
       id: 'tienda-ecommerce',
       name: 'Tienda Online & Escaparate E-commerce',
@@ -176,6 +194,8 @@
   <PortalCliente onBack={() => (activeView = 'catalog')} />
 {:else if activeView === 'taller-preview'}
   <RecepcionTaller onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'inventario-movil-preview'}
+  <GestorInventarioMovil onBack={() => (activeView = 'catalog')} />
 {:else if activeView === 'arma-tu-plan'}
   <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
 {:else}
@@ -294,7 +314,12 @@
 
               <!-- Footer action -->
               <div class="card-action">
-                {#if t.id === 'tienda-ecommerce'}
+                {#if t.id === 'inventario-movil'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'inventario-movil-preview')}>
+                    <span>Probar App de Inventario Móvil</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'tienda-ecommerce'}
                   <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tienda-preview')}>
                     <span>Probar Tienda Online en Vivo</span>
                     <ArrowRight size={16} />

@@ -1,49 +1,69 @@
 <script lang="ts">
-  import {
-    Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
-    CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle, ArrowLeft
-  } from 'lucide-svelte';
-  import { templates, verticals, offeringById } from '../lib/offerings';
-  import type { CatalogItem, Staff } from '../lib/types';
   import TiendaCliente from './TiendaCliente.svelte';
   import AgendarCliente from './AgendarCliente.svelte';
   import MenuRestaurante from './MenuRestaurante.svelte';
   import CatalogoB2B from './CatalogoB2B.svelte';
+  import ArmaTuPlan from './Contratar.svelte';
   import VitrinaStock from './VitrinaStock.svelte';
   import EncargoPickUp from './EncargoPickUp.svelte';
   import PortalCliente from './PortalCliente.svelte';
   import RecepcionTaller from './RecepcionTaller.svelte';
+  import GestorInventarioMovil from './GestorInventarioMovil.svelte';
+  import {
+    Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
+    CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
+    ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2,
+    Boxes, Smartphone
+  } from 'lucide-svelte';
 
-  let {
-    catalog = [],
-    staff = [],
-    tenantName = 'OmniServ Demo',
-    onBack,
-    onOpenPlan,
-  }: {
-    catalog: CatalogItem[];
-    staff?: Staff[];
+  interface Props {
+    catalog?: any[];
+    staff?: any[];
     tenantName?: string;
-    onBack: () => void;
+    onBack?: () => void;
     onOpenPlan?: () => void;
-  } = $props();
+  }
 
-  // Tipo de vista actual
-  let activePreview = $state<string | null>(null);
+  let { catalog = [], staff = [], tenantName = 'OmniServ Store', onBack, onOpenPlan }: Props = $props();
+
+  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
+  let activeView = $state<ViewMode>('catalog');
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let searchQuery = $state('');
 
-  // Enriquecer plantillas con información del plan donde están incluidas
-  const enrichedTemplates = [
+  // Catálogo completo de plantillas sincronizado con los servicios y planes
+  const templates = [
+    {
+      id: 'inventario-movil',
+      name: 'Gestor de Inventario & Almacén Móvil',
+      side: 'negocio' as const,
+      summary: 'App móvil para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras en abarrotes y carnicerías.',
+      planIncluded: 'Plan Estándar / Giro Abarrotes & Carnes / Módulo Inventario',
+      features: [
+        'Simulador de escaneo de código de barras',
+        'Ajustes rápidos de stock: entradas, salidas y mermas',
+        'Kardex de movimientos y trazabilidad por lote',
+        'Conteo cíclico y auditoría física de anaquel'
+      ],
+      badge: 'APP MÓVIL',
+      type: 'interactive',
+      target: 'inventario-movil-preview' as ViewMode
+    },
     {
       id: 'tienda-ecommerce',
       name: 'Tienda Online & Escaparate E-commerce',
       side: 'consumidor' as const,
       summary: 'Catálogo de productos y servicios con carrito, cálculo de IVA, selección de envío y pago en línea.',
       planIncluded: 'Giro Boutique / Ferretería / Refaccionaria o Plan con Módulo "Escaparate"',
-      features: ['Catálogo con filtros por categoría', 'Carrito de compras lateral (Drawer)', 'Checkout con cálculo de envío y pago', 'Diseño Neo-Brutalist responsive'],
+      features: [
+        'Catálogo con filtros por categoría',
+        'Carrito de compras lateral (Drawer)',
+        'Checkout con cálculo de envío y pago',
+        'Diseño Neo-Brutalist responsive'
+      ],
       badge: 'MÁS POPULAR',
       type: 'interactive',
+      target: 'tienda-preview' as ViewMode
     },
     {
       id: 'portal-citas',
@@ -51,9 +71,15 @@
       side: 'consumidor' as const,
       summary: 'Agenda pública para que los clientes elijan servicio, especialista, fecha y hora sin llamar.',
       planIncluded: 'Giro Taller / Salón de Belleza / Consultorio o Plan con Módulo "Agenda"',
-      features: ['Selección de especialista y horario', 'Confirmación automática con folio', 'Cálculo de precio y duración', 'Integración directa con el POS'],
+      features: [
+        'Selección de especialista y horario',
+        'Confirmación automática con folio',
+        'Cálculo de precio y duración',
+        'Integración directa con el POS'
+      ],
       badge: 'NUEVO',
       type: 'interactive',
+      target: 'agendar-preview' as ViewMode
     },
     {
       id: 'menu-qr',
@@ -61,9 +87,15 @@
       side: 'consumidor' as const,
       summary: 'Carta virtual interactiva para comensales en mesa, llamada al mesero y comanda directa a cocina.',
       planIncluded: 'Giro Restaurante / Bar / Cafetería o Plan Starter',
-      features: ['Lectura instantánea de QR por mesa', 'Llamada de atención a meseros en sala', 'Comanda de cocina con notas personalizadas', 'Filtros por categorías (Entradas, Fuertes, Bebidas)'],
+      features: [
+        'Lectura instantánea de QR por mesa',
+        'Llamada de atención a meseros en sala',
+        'Comanda de cocina con notas personalizadas',
+        'Filtros por categorías (Entradas, Fuertes, Bebidas)'
+      ],
       badge: 'PLAN STARTER',
       type: 'interactive',
+      target: 'menu-preview' as ViewMode
     },
     {
       id: 'catalogo-b2b',
@@ -71,9 +103,15 @@
       side: 'consumidor' as const,
       summary: 'Muestrario digital industrial con escala de precios por volumen, fichas técnicas y generador de cotizaciones en PDF.',
       planIncluded: 'Plan Empresarial / Multi-sucursal & Mayoreo',
-      features: ['Matriz de descuentos por escala de volumen', 'Fichas técnicas y especificaciones industriales', 'Formulario de cotización con datos de razón social / RFC', 'Cálculo automático de IVA y flete corporativo'],
+      features: [
+        'Matriz de descuentos por escala de volumen',
+        'Fichas técnicas y especificaciones industriales',
+        'Formulario de cotización con datos de razón social / RFC',
+        'Cálculo automático de IVA y flete corporativo'
+      ],
       badge: 'PLAN EMPRESARIAL',
       type: 'interactive',
+      target: 'b2b-preview' as ViewMode
     },
     {
       id: 'vitrina',
@@ -81,9 +119,15 @@
       side: 'consumidor' as const,
       summary: 'Permite a los clientes consultar qué productos hay en existencia antes de acudir a la tienda.',
       planIncluded: 'Plan Básico de Mostrador + Escaparate',
-      features: ['Consulta de existencias en tiempo real', 'Disponibilidad y desglose por sucursal', 'Ubicación física en tienda por pasillo y estante', 'Búsqueda instantánea por SKU y código de barras'],
+      features: [
+        'Consulta de existencias en tiempo real',
+        'Disponibilidad y desglose por sucursal',
+        'Ubicación física en tienda por pasillo y estante',
+        'Búsqueda instantánea por SKU y código de barras'
+      ],
       badge: 'ESENCIAL',
       type: 'interactive',
+      target: 'vitrina-preview' as ViewMode
     },
     {
       id: 'encargo',
@@ -91,9 +135,15 @@
       side: 'consumidor' as const,
       summary: 'El cliente aparta su pedido desde su celular y pasa a pagar y recoger en mostrador.',
       planIncluded: 'Giro Ferretería / Refaccionaria / Boutique',
-      features: ['Reserva y bloqueo temporal de stock (2h a 24h)', 'Evita doble venta y desabasto en caja', 'Generación de folio y QR de retiro express', 'Pago directo en mostrador al recoger'],
+      features: [
+        'Reserva y bloqueo temporal de stock (2h a 24h)',
+        'Evita doble venta y desabasto en caja',
+        'Generación de folio y QR de retiro express',
+        'Pago directo en mostrador al recoger'
+      ],
       badge: 'OPERATIVO',
       type: 'interactive',
+      target: 'encargo-preview' as ViewMode
     },
     {
       id: 'tu-cuenta',
@@ -101,9 +151,15 @@
       side: 'consumidor' as const,
       summary: 'Espacio personal para consultar tickets pasados, facturación y puntos de lealtad acumulados.',
       planIncluded: 'Plan Avanzado / Módulo CRM & Fidelización',
-      features: ['Historial de compras y desglose de tickets', 'Descarga de facturas CFDI 4.0 (PDF y XML)', 'Monedero y puntos de lealtad canjeables', 'Gestión de perfil y datos fiscales del SAT'],
+      features: [
+        'Historial de compras y desglose de tickets',
+        'Descarga de facturas CFDI 4.0 (PDF y XML)',
+        'Monedero y puntos de lealtad canjeables',
+        'Gestión de perfil y datos fiscales del SAT'
+      ],
       badge: 'FIDELIZACIÓN',
       type: 'interactive',
+      target: 'tu-cuenta-preview' as ViewMode
     },
     {
       id: 'taller-pos',
@@ -111,14 +167,20 @@
       side: 'negocio' as const,
       summary: 'Hoja de recepción técnica, inventario de daños, kilometraje y asignación de refacciones para talleres.',
       planIncluded: 'Giro Taller con Refacciones',
-      features: ['Inspección de carrocería y nivel de combustible', 'Checklist de inventario de accesorios y herramientas', 'Asignación a técnico mecánico responsable', 'Cotizador integrado de refacciones y mano de obra'],
+      features: [
+        'Inspección de carrocería y nivel de combustible',
+        'Checklist de inventario de accesorios y herramientas',
+        'Asignación a técnico mecánico responsable',
+        'Cotizador integrado de refacciones y mano de obra'
+      ],
       badge: 'ESPECIALIZADO',
       type: 'interactive',
+      target: 'taller-preview' as ViewMode
     },
   ];
 
   const filteredTemplates = $derived(
-    enrichedTemplates.filter(t => {
+    templates.filter(t => {
       const matchSide = filterSide === 'all' || t.side === filterSide;
       const matchSearch = !searchQuery || t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.summary.toLowerCase().includes(searchQuery.toLowerCase());
       return matchSide && matchSearch;
@@ -126,47 +188,26 @@
   );
 </script>
 
-{#if activePreview === 'tienda-ecommerce'}
-  <TiendaCliente
-    {catalog}
-    {tenantName}
-    onClosePortal={() => (activePreview = null)}
-  />
-{:else if activePreview === 'portal-citas'}
-  <AgendarCliente
-    {catalog}
-    {staff}
-    {tenantName}
-    onClosePortal={() => (activePreview = null)}
-  />
-{:else if activePreview === 'menu-qr'}
-  <MenuRestaurante
-    onBack={() => (activePreview = null)}
-  />
-{:else if activePreview === 'catalogo-b2b'}
-  <CatalogoB2B
-    onBack={() => (activePreview = null)}
-  />
-{:else if activePreview === 'vitrina'}
-  <VitrinaStock
-    {tenantName}
-    onBack={() => (activePreview = null)}
-  />
-{:else if activePreview === 'encargo'}
-  <EncargoPickUp
-    {tenantName}
-    onBack={() => (activePreview = null)}
-  />
-{:else if activePreview === 'tu-cuenta'}
-  <PortalCliente
-    {tenantName}
-    onBack={() => (activePreview = null)}
-  />
-{:else if activePreview === 'taller-pos'}
-  <RecepcionTaller
-    {tenantName}
-    onBack={() => (activePreview = null)}
-  />
+{#if activeView === 'tienda-preview'}
+  <TiendaCliente onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'agendar-preview'}
+  <AgendarCliente onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'menu-preview'}
+  <MenuRestaurante onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'b2b-preview'}
+  <CatalogoB2B onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'vitrina-preview'}
+  <VitrinaStock onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'encargo-preview'}
+  <EncargoPickUp onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'tu-cuenta-preview'}
+  <PortalCliente onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'taller-preview'}
+  <RecepcionTaller onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'inventario-movil-preview'}
+  <GestorInventarioMovil onBack={() => (activeView = 'catalog')} />
+{:else if activeView === 'arma-tu-plan'}
+  <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
 {:else}
   <div class="gallery-layout">
     <!-- Header -->
@@ -174,22 +215,27 @@
       <div class="header-container">
         <div class="brand">
           <div class="logo-box">
-            <img src="/logo_sinfondo.png" alt="OmniServ" class="brand-logo-img" />
+            <img src="/logo_sinfondo.png" alt="OmniServ Logo" class="brand-logo-img" />
           </div>
           <div>
-            <h1>Galería de Plantillas OmniServ</h1>
+            <div class="brand-title-row">
+              <h1>OmniServ Servicios & Plantillas</h1>
+              <span class="hub-pill">PORTAL DEDICADO</span>
+            </div>
             <p>Explora y prueba las interfaces interactivas para clientes y negocios según tu plan.</p>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          {#if onOpenPlan}
-            <button class="btn-arma-plan" type="button" onclick={onOpenPlan}>
-              <Sparkles size={16} /> Arma tu plan
-            </button>
-          {/if}
-          <button class="btn-back" onclick={onBack}>
-            <ArrowLeft size={16} /> Volver al Inicio
+        
+        <div class="header-actions">
+          <button type="button" class="btn-arma-plan" onclick={() => (activeView = 'arma-tu-plan')}>
+            <Sliders size={16} />
+            <span>Arma tu plan</span>
           </button>
+          <a href="http://localhost:5173" target="_blank" rel="noreferrer" class="btn-pos">
+            <Laptop size={16} />
+            <span>Volver a OmniServ Web (POS)</span>
+            <ExternalLink size={14} />
+          </a>
         </div>
       </div>
     </header>
@@ -210,25 +256,28 @@
         <!-- Filter tabs -->
         <div class="filter-tabs">
           <button
+            type="button"
             class="tab-btn"
             class:active={filterSide === 'all'}
             onclick={() => (filterSide = 'all')}
           >
-            Todas ({enrichedTemplates.length})
+            Todas ({templates.length})
           </button>
           <button
+            type="button"
             class="tab-btn"
             class:active={filterSide === 'consumidor'}
             onclick={() => (filterSide = 'consumidor')}
           >
-            Para Clientes / Consumidor ({enrichedTemplates.filter(t => t.side === 'consumidor').length})
+            Para Clientes / Consumidor ({templates.filter(t => t.side === 'consumidor').length})
           </button>
           <button
+            type="button"
             class="tab-btn"
             class:active={filterSide === 'negocio'}
             onclick={() => (filterSide = 'negocio')}
           >
-            Para el Negocio ({enrichedTemplates.filter(t => t.side === 'negocio').length})
+            Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
           </button>
         </div>
       </div>
@@ -275,48 +324,53 @@
 
               <!-- Footer action -->
               <div class="card-action">
-                {#if t.id === 'tienda-ecommerce'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'tienda-ecommerce')}>
+                {#if t.id === 'inventario-movil'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'inventario-movil-preview')}>
+                    <span>Probar App de Inventario Móvil</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'tienda-ecommerce'}
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tienda-preview')}>
                     <span>Probar Tienda Online en Vivo</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'portal-citas'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'portal-citas')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'agendar-preview')}>
                     <span>Probar Portal de Citas en Vivo</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'menu-qr'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'menu-qr')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'menu-preview')}>
                     <span>Probar Menú Digital QR & Cocina</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'catalogo-b2b'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'catalogo-b2b')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'b2b-preview')}>
                     <span>Probar Catálogo Mayorista B2B</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'vitrina'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'vitrina')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'vitrina-preview')}>
                     <span>Probar Vitrina & Stock en Vivo</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'encargo'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'encargo')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'encargo-preview')}>
                     <span>Probar Encargo & Pick-up en Caja</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'tu-cuenta'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'tu-cuenta')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tu-cuenta-preview')}>
                     <span>Probar Portal Cliente & Mi Cuenta</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else if t.id === 'taller-pos'}
-                  <button class="btn-launch primary" onclick={() => (activePreview = 'taller-pos')}>
+                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'taller-preview')}>
                     <span>Probar Recepción de Vehículos Taller</span>
                     <ArrowRight size={16} />
                   </button>
                 {:else}
-                  <button class="btn-launch outline" onclick={() => (activePreview = 'tienda-ecommerce')}>
+                  <button type="button" class="btn-launch outline" onclick={() => (activeView = t.target)}>
                     <span>Ver Demostración</span>
                     <ExternalLink size={16} />
                   </button>
@@ -343,7 +397,7 @@
   .gallery-header {
     background: #ffffff;
     border-bottom: 2px solid #0f172a;
-    padding: 24px;
+    padding: 20px 24px;
   }
   .header-container {
     max-width: 1240px;
@@ -378,15 +432,38 @@
     object-fit: contain;
     filter: brightness(0) invert(1);
   }
+  .brand-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
   .brand h1 {
     font-size: 22px;
     font-weight: 800;
     letter-spacing: -0.5px;
+    margin: 0;
+  }
+  .hub-pill {
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
   }
   .brand p {
     font-size: 13px;
     color: #64748b;
+    margin: 3px 0 0;
   }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
   .btn-arma-plan {
     padding: 9px 16px;
     background: #fef08a;
@@ -407,8 +484,9 @@
     transform: translate(-1px, -1px);
     box-shadow: 3px 3px 0px #0f172a;
   }
-  .btn-back {
-    padding: 8px 14px;
+
+  .btn-pos {
+    padding: 9px 16px;
     background: #ffffff;
     color: #0f172a;
     border: 2px solid #0f172a;
@@ -419,9 +497,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    text-decoration: none;
+    transition: all 0.15s ease;
   }
-  .btn-back:hover {
+  .btn-pos:hover {
     background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
   }
 
   /* Toolbar */
@@ -472,6 +554,7 @@
     font-size: 13px;
     border-radius: 2px;
     box-shadow: 2px 2px 0px #0f172a;
+    cursor: pointer;
   }
   .tab-btn.active {
     background: #0f172a;
@@ -638,9 +721,88 @@
     background: #f1f5f9;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 900px) {
+    .gallery-header {
+      padding: 16px;
+    }
+    .header-container {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    .header-actions {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      gap: 8px;
+    }
+    .btn-arma-plan, .btn-pos {
+      width: 100%;
+      justify-content: center;
+      padding: 11px 16px;
+    }
+    .toolbar-section {
+      padding: 14px 16px;
+    }
+    .toolbar-container {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .search-box {
+      max-width: none;
+      width: 100%;
+    }
+    .filter-tabs {
+      display: flex;
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+      flex-wrap: nowrap;
+    }
+    .tab-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .gallery-main {
+      padding: 20px 16px 48px;
+    }
+    .templates-grid {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .brand {
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .logo-box {
+      width: 38px;
+      height: 38px;
+      padding: 4px;
+    }
+    .brand-title-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .brand h1 {
+      font-size: 19px;
+    }
+    .brand p {
+      font-size: 12px;
+    }
     .templates-grid {
       grid-template-columns: 1fr;
+    }
+    .template-card {
+      box-shadow: 3px 3px 0px #0f172a;
+    }
+    .card-content {
+      padding: 16px;
     }
   }
 </style>
