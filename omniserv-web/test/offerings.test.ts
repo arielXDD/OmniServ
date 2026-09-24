@@ -43,9 +43,9 @@ test('el paquete de mostrador descuenta 10 % solo sobre sus servicios', () => {
   const selected = selectionForVertical('mostrador');
   const quote = buildQuote(selected, 'mostrador', 'monthly');
   assert.equal(quote.packageDiscountCents, 74_70);
-  assert.equal(quote.monthlySubtotalCents, 1_171_30);
-  assert.equal(quote.monthlyTaxCents, 187_41);
-  assert.equal(quote.monthlyTotalCents, 1_358_71);
+  assert.equal(quote.monthlySubtotalCents, 672_30);
+  assert.equal(quote.monthlyTaxCents, 107_57);
+  assert.equal(quote.monthlyTotalCents, 779_87);
   assert.equal(quote.dueCents, quote.monthlyTotalCents);
 });
 
@@ -56,9 +56,9 @@ test('un extra fuera del paquete se cobra a precio de lista', () => {
   assert.equal(extra?.inPackage, false);
   assert.equal(extra?.listCents, 249_00);
   assert.equal(quote.packageDiscountCents, 164_30);
-  assert.equal(quote.monthlySubtotalCents, 2_226_70);
-  assert.equal(quote.monthlyTaxCents, 356_27);
-  assert.equal(quote.monthlyTotalCents, 2_582_97);
+  assert.equal(quote.monthlySubtotalCents, 1_727_70);
+  assert.equal(quote.monthlyTaxCents, 276_43);
+  assert.equal(quote.monthlyTotalCents, 2_004_13);
 });
 
 test('sin giro no hay descuento de paquete', () => {
@@ -68,12 +68,12 @@ test('sin giro no hay descuento de paquete', () => {
 });
 
 test('el anual descuenta 15 % sobre doce meses y luego cobra IVA', () => {
-  const quote = buildQuote([], null, 'annual');
-  assert.equal(quote.annualSubtotalCents, 499_00 * 12);
-  assert.equal(quote.annualDiscountCents, 89_820);
-  assert.equal(quote.annualAfterDiscountCents, 5_089_80);
-  assert.equal(quote.annualTaxCents, 814_37);
-  assert.equal(quote.annualTotalCents, 5_904_17);
+  const quote = buildQuote(['caja'], null, 'annual');
+  assert.equal(quote.annualSubtotalCents, 349_00 * 12);
+  assert.equal(quote.annualDiscountCents, 628_20);
+  assert.equal(quote.annualAfterDiscountCents, 3_559_80);
+  assert.equal(quote.annualTaxCents, 569_57);
+  assert.equal(quote.annualTotalCents, 4_129_37);
   assert.equal(quote.dueCents, quote.annualTotalCents);
 });
 
@@ -97,7 +97,7 @@ test('el plan personalizado no hereda el descuento del giro', () => {
 test('las plantillas disponibles son las que cubre el pago', () => {
   const paid = selectionForVertical('ferreteria');
   const names = templatesForPayment(paid, null).map((item) => item.id).sort();
-  assert.deepEqual(names, ['encargo', 'ferreteria', 'mostrador', 'refaccionaria', 'vitrina'].sort());
+  assert.deepEqual(names, ['ferreteria', 'inventario-movil', 'menu-qr', 'mostrador', 'refaccionaria', 'tienda-ecommerce'].sort());
 });
 
 test('el plan personalizado entra como plantilla propia', () => {

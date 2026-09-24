@@ -572,7 +572,18 @@ const consumerTemplates: Template[] = [
   { id: 'tu-cuenta', name: 'Portal del Cliente & Historial de Compras', side: 'consumidor', summary: 'Historial de tickets, monedero de puntos y descarga de facturas CFDI 4.0.', requires: ['cuenta', 'puntos', 'factura'] },
 ];
 
+const businessTemplates: Template[] = [
+  {
+    id: 'inventario-movil',
+    name: 'Gestor de Inventario & Almacén Móvil',
+    side: 'negocio',
+    summary: 'App móvil y terminal de mano para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras.',
+    requires: ['inventario'],
+  },
+];
+
 export const templates: Template[] = [
+  ...businessTemplates,
   ...verticals.map((item) => ({
     id: item.id,
     name: item.name,

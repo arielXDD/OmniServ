@@ -21,6 +21,10 @@
     Tag,
     SlidersHorizontal,
     Trash2,
+    Key,
+    Smartphone,
+    Download,
+    Copy,
   } from 'lucide-svelte';
   import { money } from '../lib/format';
   import {
@@ -239,6 +243,9 @@
     step = 'pay';
   }
 
+  let appActivationKey = $state('');
+  let copiedKey = $state(false);
+
   async function onPay(e: Event) {
     e.preventDefault();
     if (paying) return;
@@ -251,8 +258,27 @@
     paying = true;
     await new Promise((resolve) => setTimeout(resolve, 600));
     reference = `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    // Generar clave de plantilla móvil según lo pagado
+    if (selected.includes('inventario') && selected.includes('caja')) {
+      appActivationKey = 'OMNI-FULL-2026';
+    } else if (selected.includes('inventario')) {
+      appActivationKey = 'OMNI-INV-2026';
+    } else if (selected.includes('caja')) {
+      appActivationKey = 'OMNI-POS-2026';
+    } else {
+      appActivationKey = `OMNI-PLN-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+    }
+
     paying = false;
     step = 'done';
+  }
+
+  function copyKeyToClipboard() {
+    if (!appActivationKey) return;
+    navigator.clipboard?.writeText(appActivationKey);
+    copiedKey = true;
+    setTimeout(() => { copiedKey = false; }, 3000);
   }
 
   function editAgain() {
@@ -277,6 +303,8 @@
     cvv = '';
     payError = '';
     reference = '';
+    appActivationKey = '';
+    copiedKey = false;
   }
 
   function statusLabel(status: OfferingStatus): string {
@@ -313,6 +341,47 @@
       {/if}
       <p class="ref">Referencia <span class="money">{reference}</span> · {money(pesos(quote.dueCents))}</p>
       <p class="note">Simulación local. No hubo cargo ni alta del negocio. El cobro real, cuando exista, redirige a Mercado Libre.</p>
+
+      <!-- TARJETA DE CLAVE DE ACTIVACIÓN PARA APP MÓVIL -->
+      <div class="app-activation-box">
+        <div class="activation-header">
+          <div class="activation-badge-ico">
+            <Smartphone size={22} />
+            <Key size={14} class="key-sub-ico" />
+          </div>
+          <div class="activation-titles">
+            <h3>Clave de Plantilla & Desbloqueo Móvil</h3>
+            <p>Ingresa esta clave en tu teléfono o tablet para descargar automáticamente la configuración de este plan.</p>
+          </div>
+        </div>
+
+        <div class="key-display-row">
+          <div class="key-code-pill">
+            <span class="key-label">CLAVE DE LICENCIA:</span>
+            <strong class="key-string">{appActivationKey}</strong>
+          </div>
+          <button type="button" class="btn-copy-key" onclick={copyKeyToClipboard}>
+            {#if copiedKey}
+              <Check size={16} />
+              <span>¡Copiada!</span>
+            {:else}
+              <Copy size={16} />
+              <span>Copiar clave</span>
+            {/if}
+          </button>
+        </div>
+
+        <div class="activation-features-list">
+          <div class="feat-item">
+            <Check size={14} color="#16a34a" />
+            <span>Descarga inmediata de servicios de <strong>{selected.includes('inventario') ? 'Inventario Físico & Báscula' : 'Caja & Mostrador'}</strong></span>
+          </div>
+          <div class="feat-item">
+            <Check size={14} color="#16a34a" />
+            <span>Configuración de usuarios ({quote.users}) y sucursales ({quote.branches}) en la app</span>
+          </div>
+        </div>
+      </div>
 
       <h2 class="block-title">Plantillas de este pago</h2>
       <p class="muted">Entran las plantillas cuyos servicios están cubiertos por lo que acabas de simular.</p>
@@ -2170,5 +2239,130 @@
     .done {
       padding: 20px 14px;
     }
+  }
+
+  /* Tarjeta de clave de activación móvil */
+  .app-activation-box {
+    background: #f8fafc;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin: 20px 0 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 3px 3px 0px #0f172a;
+    text-align: left;
+  }
+
+  .activation-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .activation-badge-ico {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    background: #fef08a;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #854d0e;
+    flex-shrink: 0;
+  }
+
+  .key-sub-ico {
+    position: absolute;
+    bottom: -3px;
+    right: -3px;
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: 50%;
+    padding: 2px;
+  }
+
+  .activation-titles h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .activation-titles p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .key-display-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .key-code-pill {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .key-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: #64748b;
+    letter-spacing: 0.5px;
+  }
+
+  .key-string {
+    font-family: var(--font-mono, monospace);
+    font-size: 18px;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: 1px;
+  }
+
+  .btn-copy-key {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+    transition: transform 0.1s ease;
+  }
+
+  .btn-copy-key:hover {
+    transform: translateY(-1px);
+  }
+
+  .activation-features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #cbd5e1;
+  }
+
+  .feat-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #334155;
   }
 </style>

@@ -26,7 +26,15 @@
     Eye,
     TrendingDown,
     TrendingUp,
-    Smartphone
+    Smartphone,
+    Key,
+    Download,
+    Check,
+    Lock,
+    Unlock,
+    Shield,
+    CloudDownload,
+    PackageCheck
   } from 'lucide-svelte';
 
   interface Props {
@@ -373,6 +381,85 @@
     newPrice = 140;
     newCost = 100;
   }
+
+  // ─── LÓGICA DE CLAVE DE PLANTILLA Y DESCARGA MODULAR MÓVIL ────────────────
+  // Inicia en estado "bloqueado / sin módulos" si no se ha activado la clave
+  let isAppActivated = $state(false);
+  let templateKeyInput = $state('');
+  let activationError = $state('');
+  let isDownloadingModule = $state(false);
+  let downloadProgress = $state(0);
+  let downloadStatusText = $state('');
+  let unlockedModuleName = $state('');
+  let showActivationModal = $state(false);
+
+  const DEMO_KEYS: Record<string, { name: string; type: string; summary: string }> = {
+    'OMNI-INV-2026': {
+      name: 'Gestor de Almacén & Inventario Físico',
+      type: 'inventario',
+      summary: 'Módulos de pesaje, kardex, auditoría, mermas y escaneo de códigos para abarrotes y carnes.'
+    },
+    'OMNI-POS-2026': {
+      name: 'Punto de Venta & Caja Móvil',
+      type: 'caja',
+      summary: 'Módulos de turnos de efectivo, cobro con tarjeta, tickets y cortes de caja.'
+    },
+    'OMNI-FULL-2026': {
+      name: 'Paquete Completo Operación Pro',
+      type: 'full',
+      summary: 'Todos los servicios de mostrador, almacén, agenda de citas y auditoría sincronizados.'
+    }
+  };
+
+  async function activateWithKey(customKey?: string) {
+    const key = (customKey || templateKeyInput).trim().toUpperCase();
+    activationError = '';
+    if (!key) {
+      activationError = 'Por favor ingresa la clave de tu plantilla contratada.';
+      return;
+    }
+
+    const templateInfo = DEMO_KEYS[key] || {
+      name: `Módulo Personalizado (${key})`,
+      type: 'custom',
+      summary: 'Servicios contratados en tu plan descargados en tiempo real.'
+    };
+
+    isDownloadingModule = true;
+    downloadProgress = 0;
+    unlockedModuleName = templateInfo.name;
+    downloadStatusText = 'Validando clave de licencia con el servidor OmniServ...';
+
+    // Simulación de descarga por etapas de los módulos correspondientes
+    await new Promise(r => setTimeout(r, 600));
+    downloadProgress = 25;
+    downloadStatusText = `Descargando paquetes de ${templateInfo.name}...`;
+
+    await new Promise(r => setTimeout(r, 700));
+    downloadProgress = 60;
+    downloadStatusText = 'Configurando base de datos local y catálogo de productos...';
+
+    await new Promise(r => setTimeout(r, 650));
+    downloadProgress = 90;
+    downloadStatusText = 'Sincronizando lectores de códigos de barras y báscula...';
+
+    await new Promise(r => setTimeout(r, 500));
+    downloadProgress = 100;
+    downloadStatusText = '¡Instalación completada con éxito!';
+
+    await new Promise(r => setTimeout(r, 400));
+    isDownloadingModule = false;
+    isAppActivated = true;
+    showActivationModal = false;
+    scanToast = `¡Plantilla "${templateInfo.name}" instalada y lista para operar!`;
+    setTimeout(() => { scanToast = null; }, 5000);
+  }
+
+  function resetAppToEmpty() {
+    isAppActivated = false;
+    templateKeyInput = '';
+    activationError = '';
+  }
 </script>
 
 <div class="mobile-app-wrapper">
@@ -398,66 +485,79 @@
           <div class="app-badge-title">
             <Boxes size={16} class="brand-icon" />
             <span class="app-name">OmniStock Manager</span>
-            <span class="pill-app-type">MÓVIL</span>
+            <span class="pill-app-type">{isAppActivated ? 'MÓVIL' : 'SIN ACTIVAR'}</span>
           </div>
-          <span class="tenant-tagline">{tenantName}</span>
+          <span class="tenant-tagline">{isAppActivated ? tenantName : 'Terminal Móvil en Blanco'}</span>
         </div>
-        <button
-          type="button"
-          class="btn-scanner-trigger"
-          onclick={() => triggerScanSimulation('750100234001')}
-          title="Simular Lector de Códigos"
-        >
-          <Barcode size={18} />
-          <ScanLine size={12} class="scan-overlay-ico" />
-        </button>
+        {#if isAppActivated}
+          <button
+            type="button"
+            class="btn-scanner-trigger"
+            onclick={() => triggerScanSimulation('750100234001')}
+            title="Simular Lector de Códigos"
+          >
+            <Barcode size={18} />
+            <ScanLine size={12} class="scan-overlay-ico" />
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="btn-key-trigger"
+            onclick={() => (showActivationModal = true)}
+            title="Ingresar clave de plantilla"
+          >
+            <Key size={16} />
+          </button>
+        {/if}
       </div>
 
-      <!-- Quick Branch Selector & Valuation Banner -->
-      <div class="branch-valuation-strip">
-        <div class="branch-chip">
-          <Warehouse size={13} />
-          <select bind:value={selectedBranch} class="branch-select">
-            <option value="Matriz Centro">Matriz: Carnicería Centro</option>
-            <option value="Sucursal Norte">Sucursal 2: Abarrotes Norte</option>
-            <option value="Bodega Fría">Bodega y Almacén Frío</option>
-          </select>
+      {#if isAppActivated}
+        <!-- Quick Branch Selector & Valuation Banner -->
+        <div class="branch-valuation-strip">
+          <div class="branch-chip">
+            <Warehouse size={13} />
+            <select bind:value={selectedBranch} class="branch-select">
+              <option value="Matriz Centro">Matriz: Carnicería Centro</option>
+              <option value="Sucursal Norte">Sucursal 2: Abarrotes Norte</option>
+              <option value="Bodega Fría">Bodega y Almacén Frío</option>
+            </select>
+          </div>
+          <div class="quick-stats">
+            <span class="val-cost">Costo: <strong>${totalValuation.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</strong></span>
+          </div>
         </div>
-        <div class="quick-stats">
-          <span class="val-cost">Costo: <strong>${totalValuation.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</strong></span>
-        </div>
-      </div>
 
-      <!-- Module Navigation Tabs -->
-      <nav class="app-tabs">
-        <button
-          type="button"
-          class="tab-link"
-          class:active={currentTab === 'almacen'}
-          onclick={() => (currentTab = 'almacen')}
-        >
-          <Boxes size={15} />
-          <span>Stock ({inventory.length})</span>
-        </button>
-        <button
-          type="button"
-          class="tab-link"
-          class:active={currentTab === 'entradas'}
-          onclick={() => (currentTab = 'entradas')}
-        >
-          <History size={15} />
-          <span>Kardex / Movs</span>
-        </button>
-        <button
-          type="button"
-          class="tab-link"
-          class:active={currentTab === 'auditoria'}
-          onclick={() => (currentTab = 'auditoria')}
-        >
-          <CheckCircle2 size={15} />
-          <span>Conteo Físico</span>
-        </button>
-      </nav>
+        <!-- Module Navigation Tabs -->
+        <nav class="app-tabs">
+          <button
+            type="button"
+            class="tab-link"
+            class:active={currentTab === 'almacen'}
+            onclick={() => (currentTab = 'almacen')}
+          >
+            <Boxes size={15} />
+            <span>Stock ({inventory.length})</span>
+          </button>
+          <button
+            type="button"
+            class="tab-link"
+            class:active={currentTab === 'entradas'}
+            onclick={() => (currentTab = 'entradas')}
+          >
+            <History size={15} />
+            <span>Kardex / Movs</span>
+          </button>
+          <button
+            type="button"
+            class="tab-link"
+            class:active={currentTab === 'auditoria'}
+            onclick={() => (currentTab = 'auditoria')}
+          >
+            <CheckCircle2 size={15} />
+            <span>Conteo Físico</span>
+          </button>
+        </nav>
+      {/if}
     </header>
 
     <!-- Scan Toast Notification -->
@@ -470,7 +570,105 @@
 
     <!-- Main Screen Content Area -->
     <main class="app-body">
-      {#if currentTab === 'almacen'}
+      {#if !isAppActivated}
+        <!-- PANTALLA INICIAL: APP VACÍA SIN MÓDULOS HASTA QUE SE INGRESE LA CLAVE -->
+        <div class="empty-app-state">
+          <div class="empty-device-badge">
+            <Smartphone size={32} class="empty-phone-ico" />
+            <Lock size={18} class="lock-sub-ico" />
+          </div>
+
+          <h3 class="empty-title">Terminal Móvil Sin Módulos</h3>
+          <p class="empty-subtitle">
+            Al contratar o pagar tu plantilla de <strong>Inventario Físico</strong> o <strong>Punto de Venta</strong> en OmniServ, se genera una <strong>Clave de Licencia</strong> para descargar automáticamente los servicios en este dispositivo.
+          </p>
+
+          <!-- Formulario de ingreso de clave -->
+          <div class="activation-card-box">
+            <label for="key-input" class="key-input-label">
+              <Key size={14} />
+              <span>Ingresa tu Clave de Plantilla / Módulo:</span>
+            </label>
+            <div class="key-input-row">
+              <input
+                id="key-input"
+                type="text"
+                bind:value={templateKeyInput}
+                placeholder="Ej. OMNI-INV-2026"
+                class="key-text-field"
+                disabled={isDownloadingModule}
+                onkeydown={(e) => { if (e.key === 'Enter') activateWithKey(); }}
+              />
+              <button
+                type="button"
+                class="btn-activate-submit"
+                disabled={isDownloadingModule || !templateKeyInput.trim()}
+                onclick={() => activateWithKey()}
+              >
+                {#if isDownloadingModule}
+                  <CloudDownload size={16} class="spin-icon" />
+                  <span>Instalando...</span>
+                {:else}
+                  <Download size={16} />
+                  <span>Desbloquear</span>
+                {/if}
+              </button>
+            </div>
+
+            {#if activationError}
+              <div class="activation-error-msg">
+                <AlertTriangle size={13} />
+                <span>{activationError}</span>
+              </div>
+            {/if}
+          </div>
+
+          <!-- Barra de progreso interactiva si está descargando -->
+          {#if isDownloadingModule}
+            <div class="downloading-progress-box">
+              <div class="progress-info-row">
+                <span class="progress-task">{downloadStatusText}</span>
+                <span class="progress-pct">{downloadProgress}%</span>
+              </div>
+              <div class="progress-bar-track">
+                <div class="progress-bar-fill" style="width: {downloadProgress}%"></div>
+              </div>
+              <p class="progress-subnote">Instalando módulos de balanza, kardex y almacén offline...</p>
+            </div>
+          {/if}
+
+          <!-- Claves rápidas de demostración -->
+          <div class="demo-keys-section">
+            <span class="demo-keys-title">O prueba con una clave generada al pagar:</span>
+            <div class="keys-chips-list">
+              <button
+                type="button"
+                class="demo-key-chip primary"
+                onclick={() => { templateKeyInput = 'OMNI-INV-2026'; activateWithKey('OMNI-INV-2026'); }}
+              >
+                <Boxes size={13} />
+                <div class="chip-text">
+                  <strong>OMNI-INV-2026</strong>
+                  <small>Descargar Gestor de Inventario & Almacén (Carnes/Abarrotes)</small>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                class="demo-key-chip secondary"
+                onclick={() => { templateKeyInput = 'OMNI-FULL-2026'; activateWithKey('OMNI-FULL-2026'); }}
+              >
+                <PackageCheck size={13} />
+                <div class="chip-text">
+                  <strong>OMNI-FULL-2026</strong>
+                  <small>Descargar Paquete Completo (Inventario + POS + Auditoría)</small>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      {:else if currentTab === 'almacen'}
         <!-- Search and Quick Category Bar -->
         <div class="search-section">
           <div class="search-bar-input">
@@ -736,18 +934,29 @@
 
     <!-- Bottom App Navigation Footer -->
     <footer class="app-footer">
-      <div class="footer-nav-item active">
-        <Boxes size={18} />
-        <span>Inventario</span>
-      </div>
-      <div class="footer-nav-item" onclick={handleExit}>
-        <Smartphone size={18} />
-        <span>POS Móvil</span>
-      </div>
-      <div class="footer-nav-item" onclick={() => (currentTab = 'entradas')}>
-        <History size={18} />
-        <span>Kardex</span>
-      </div>
+      {#if isAppActivated}
+        <button type="button" class="footer-nav-btn active" onclick={() => (currentTab = 'almacen')}>
+          <Boxes size={17} />
+          <span>Inventario</span>
+        </button>
+        <button type="button" class="footer-nav-btn" onclick={handleExit}>
+          <Smartphone size={17} />
+          <span>POS Móvil</span>
+        </button>
+        <button type="button" class="footer-nav-btn" onclick={() => (currentTab = 'entradas')}>
+          <History size={17} />
+          <span>Kardex</span>
+        </button>
+        <button type="button" class="footer-nav-btn reset" onclick={resetAppToEmpty} title="Probar con otra clave">
+          <Key size={17} />
+          <span>Clave</span>
+        </button>
+      {:else}
+        <div class="footer-unactivated-bar">
+          <Lock size={14} />
+          <span>Ingresa una clave para habilitar módulos</span>
+        </div>
+      {/if}
     </footer>
   </div>
 
@@ -1672,5 +1881,296 @@
     font-weight: 800;
     cursor: pointer;
     box-shadow: 2px 2px 0px #0f172a;
+  }
+
+  /* ─── ESTILOS DE ACTIVACIÓN POR CLAVE & ESTADO VACÍO ─── */
+  .btn-key-trigger {
+    background: #fef08a;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #854d0e;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+  }
+
+  .empty-app-state {
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .empty-device-badge {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    background: #f1f5f9;
+    border: 2.5px solid #0f172a;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #475569;
+    box-shadow: 3px 3px 0px #0f172a;
+    margin-bottom: 6px;
+  }
+
+  .lock-sub-ico {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1.5px solid #0f172a;
+    border-radius: 50%;
+    padding: 2px;
+  }
+
+  .empty-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+
+  .empty-subtitle {
+    margin: 0;
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.45;
+    max-width: 320px;
+  }
+
+  .activation-card-box {
+    width: 100%;
+    background: #f8fafc;
+    border: 2px solid #0f172a;
+    border-radius: 10px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    box-shadow: 2.5px 2.5px 0px #0f172a;
+    margin-top: 4px;
+  }
+
+  .key-input-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .key-input-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .key-text-field {
+    flex: 1;
+    padding: 9px 10px;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 800;
+    font-family: var(--font-mono, monospace);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: #ffffff;
+  }
+
+  .btn-activate-submit {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 12px;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+
+  .btn-activate-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .activation-error-msg {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #dc2626;
+  }
+
+  .downloading-progress-box {
+    width: 100%;
+    background: #ecfdf5;
+    border: 2px solid #059669;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    box-shadow: 2px 2px 0px #059669;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .progress-info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    color: #065f46;
+  }
+
+  .progress-bar-track {
+    width: 100%;
+    height: 8px;
+    background: #a7f3d0;
+    border: 1.5px solid #065f46;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: #059669;
+    transition: width 0.3s ease;
+  }
+
+  .progress-subnote {
+    margin: 0;
+    font-size: 10px;
+    font-weight: 600;
+    color: #047857;
+  }
+
+  .demo-keys-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    margin-top: 6px;
+  }
+
+  .demo-keys-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .keys-chips-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .demo-key-chip {
+    padding: 10px 12px;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    cursor: pointer;
+    background: #ffffff;
+    box-shadow: 2px 2px 0px #0f172a;
+    text-align: left;
+    transition: transform 0.1s ease;
+  }
+
+  .demo-key-chip:hover {
+    transform: translateY(-1px);
+  }
+
+  .demo-key-chip.primary {
+    border-color: #16a34a;
+    background: #f0fdf4;
+    box-shadow: 2px 2px 0px #16a34a;
+    color: #15803d;
+  }
+
+  .demo-key-chip.secondary {
+    border-color: #3b82f6;
+    background: #eff6ff;
+    box-shadow: 2px 2px 0px #3b82f6;
+    color: #1d4ed8;
+  }
+
+  .chip-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .chip-text strong {
+    font-size: 12px;
+    font-weight: 900;
+    font-family: var(--font-mono, monospace);
+  }
+
+  .chip-text small {
+    font-size: 10px;
+    color: #475569;
+    line-height: 1.25;
+  }
+
+  .footer-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: transparent;
+    border: none;
+    font-size: 10px;
+    font-weight: 800;
+    color: #64748b;
+    cursor: pointer;
+  }
+
+  .footer-nav-btn.active {
+    color: #0f172a;
+  }
+
+  .footer-nav-btn.reset {
+    color: #b45309;
+  }
+
+  .footer-unactivated-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  .spin-icon {
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
   }
 </style>
