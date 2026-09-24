@@ -7,6 +7,7 @@ class OmniColors {
   static const paper = Color(0xFFF4F1EA);
   static const ticket = Color(0xFFFFFDF7);
   static const ink = Color(0xFF0F172A);
+  static const primary = ink;
   static const inkHover = Color(0xFF1E293B);
   static const secondary = Color(0xFF475569);
   static const muted = Color(0xFF94A3B8);

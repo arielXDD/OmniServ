@@ -217,7 +217,14 @@ class _InventarioScreenState extends State<InventarioScreen> {
 
     final totalValuation = state.inventory.fold<double>(
       0.0,
-      (sum, item) => sum + (item.quantity * item.price),
+      (sum, item) {
+        final catItem = state.catalog.cast<CatalogItem?>().firstWhere(
+              (c) => c?.id == item.id || c?.name.toLowerCase() == item.name.toLowerCase(),
+              orElse: () => null,
+            );
+        final price = catItem?.basePrice ?? 0.0;
+        return sum + (item.quantity * price);
+      },
     );
 
     return Scaffold(

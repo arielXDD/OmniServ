@@ -88,8 +88,8 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
     final state = context.watch<AppState>();
     final userName = state.user?.name ?? 'Cajero';
 
-    return WillPopScope(
-      onWillPop: () async => widget.isDismissible,
+    return PopScope(
+      canPop: widget.isDismissible,
       child: Scaffold(
         backgroundColor: OmniColors.canvas,
         appBar: widget.isDismissible
@@ -112,7 +112,7 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: OmniColors.primary.withOpacity(0.08),
+                  color: OmniColors.primary.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(

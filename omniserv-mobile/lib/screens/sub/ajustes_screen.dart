@@ -127,16 +127,16 @@ class AjustesScreen extends StatelessWidget {
                 ),
               );
               if (newUrl != null && newUrl.isNotEmpty && context.mounted) {
+                final appState = context.read<AppState>();
+                final messenger = ScaffoldMessenger.of(context);
                 await api.setBaseUrl(newUrl);
-                await context.read<AppState>().loadAll();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Servidor actualizado a: ${api.baseUrl}'),
-                      backgroundColor: OmniColors.cash,
-                    ),
-                  );
-                }
+                await appState.loadAll();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('Servidor actualizado a: ${api.baseUrl}'),
+                    backgroundColor: OmniColors.cash,
+                  ),
+                );
               }
             },
             child: Row(
