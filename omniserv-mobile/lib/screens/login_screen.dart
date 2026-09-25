@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../config/env.dart';
 import '../services/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
@@ -17,8 +18,12 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   // Credenciales demo precargadas solo en builds de depuración (hallazgo H6).
-  final _email = TextEditingController(text: kDebugMode ? 'admin@demo.com' : '');
-  final _password = TextEditingController(text: kDebugMode ? 'OmniServ2026!' : '');
+  final _email = TextEditingController(
+    text: kDebugMode ? 'admin@demo.com' : '',
+  );
+  final _password = TextEditingController(
+    text: kDebugMode ? 'OmniServ2026!' : '',
+  );
   final _mfaCode = TextEditingController();
 
   bool _loading = false;
@@ -150,7 +155,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: OmniColors.ink,
                 borderRadius: BorderRadius.circular(2),
               ),
-              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.auto_awesome,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 12),
             Column(
@@ -218,7 +227,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
                 )
               : const Text('Iniciar sesión'),
         ),
@@ -233,30 +245,37 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
 
         const SizedBox(height: 10),
-        InkWell(
-          onTap: () async {
-            if (await showServerConfigDialog(context) && mounted) setState(() {});
-          },
-          borderRadius: BorderRadius.circular(2),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.dns_outlined, size: 14, color: OmniColors.muted),
-                const SizedBox(width: 6),
-                Text(
-                  api.baseUrl.replaceAll('/api/v1', ''),
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 11,
+        if (serverUrlEditable)
+          InkWell(
+            onTap: () async {
+              if (await showServerConfigDialog(context) && mounted) {
+                setState(() {});
+              }
+            },
+            borderRadius: BorderRadius.circular(2),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.dns_outlined,
+                    size: 14,
                     color: OmniColors.muted,
-                    decoration: TextDecoration.underline,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    api.baseUrl.replaceAll('/api/v1', ''),
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11,
+                      color: OmniColors.muted,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -283,11 +302,17 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 Text(
                   'Doble Factor (MFA)',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 Text(
                   'Seguridad requerida',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: OmniColors.muted),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: OmniColors.muted,
+                  ),
                 ),
               ],
             ),
@@ -296,7 +321,11 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 16),
         Text(
           'Ingresa el código de 6 dígitos generado por tu app de autenticación (Google Authenticator, Microsoft Auth, etc.):',
-          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: OmniColors.muted, height: 1.4),
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: OmniColors.muted,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 20),
         const _Label('Código de 6 dígitos'),
@@ -307,7 +336,11 @@ class _LoginScreenState extends State<LoginScreen> {
           textInputAction: TextInputAction.done,
           autofocus: true,
           maxLength: 6,
-          style: GoogleFonts.jetBrainsMono(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 4),
+          style: GoogleFonts.jetBrainsMono(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 4,
+          ),
           textAlign: TextAlign.center,
           enabled: !_loading,
           onSubmitted: (_) => _verifyMFA(),
@@ -327,7 +360,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
                 )
               : const Text('Verificar y entrar'),
         ),
@@ -339,7 +375,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
   }
-
 }
 
 class _Label extends StatelessWidget {
@@ -347,13 +382,13 @@ class _Label extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: OmniColors.secondary,
-        ),
-      );
+    text,
+    style: const TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: OmniColors.secondary,
+    ),
+  );
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -361,19 +396,19 @@ class _ErrorBanner extends StatelessWidget {
   final String msg;
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: OmniColors.roseBg,
-          border: Border.all(color: OmniColors.roseBorder),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        child: Text(
-          msg,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: OmniColors.rose,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: OmniColors.roseBg,
+      border: Border.all(color: OmniColors.roseBorder),
+      borderRadius: BorderRadius.circular(2),
+    ),
+    child: Text(
+      msg,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: OmniColors.rose,
+      ),
+    ),
+  );
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SOLO builds de depuración: permite HTTP a la API local (IP de la PC en la red)
+     y CAs de usuario para inspeccionar tráfico en desarrollo. Nunca se empaqueta en release. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

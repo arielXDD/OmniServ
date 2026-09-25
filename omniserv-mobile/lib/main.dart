@@ -8,12 +8,19 @@ import 'services/device_data.dart';
 import 'services/license_service.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
+import 'config/env.dart';
 import 'services/api_client.dart';
 import 'theme/omni_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es_MX', null);
+  // Un release sin URL https ni clave de licencias no debe funcionar (F2.3).
+  final problems = releaseConfigProblems();
+  if (problems.isNotEmpty) {
+    runApp(_MisconfiguredApp(problems));
+    return;
+  }
   await api.init();
   // Si el servidor desvincula el teléfono, se borra su sesión y se vuelve a activar (M1.8).
   api.onDeviceRevoked = () {
@@ -38,6 +45,29 @@ void main() async {
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
+
+/// Se muestra solo si el build de release se compiló sin la configuración obligatoria.
+class _MisconfiguredApp extends StatelessWidget {
+  const _MisconfiguredApp(this.problems);
+  final List<String> problems;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Esta versión de OmniServ no está configurada correctamente y no puede usarse.\n\n'
+                '${problems.join('\n')}\n\nDescarga la app desde la tienda oficial.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      );
+}
 
 class OmniServApp extends StatelessWidget {
   const OmniServApp({super.key});

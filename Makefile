@@ -13,7 +13,7 @@ ifneq (,$(wildcard ./.env))
 endif
 
 .PHONY: help up down logs db-shell redis-shell migrate migrate-down \
-        migrate-create provision build run dev test test-integration lint keys clean
+        migrate-create provision build run dev test test-integration mobile-release lint keys clean
 
 ## ─── Ayuda ──────────────────────────────────────────────────────────────────
 help: ## Muestra esta ayuda
@@ -73,6 +73,9 @@ dev: ## Ejecutar con recarga automática (requiere: go install github.com/air-ve
 
 test: ## Correr tests
 	cd $(APP_DIR) && go test ./... -v -race -count=1
+
+mobile-release: ## APK de release firmado y endurecido: make mobile-release API_BASE_URL=https://... LICENSE_PUBKEY_FILE=public.pem
+	API_BASE_URL="$(API_BASE_URL)" LICENSE_PUBKEY_FILE="$(LICENSE_PUBKEY_FILE)" bash omniserv-mobile/scripts/build-release.sh apk
 
 test-integration: ## Tests de aislamiento entre negocios (requiere Postgres local y DB_APP_USER)
 	cd $(APP_DIR) && OMNISERV_INTEGRATION=1 go test ./internal/platform/db/ -run Aislamiento -v -count=1

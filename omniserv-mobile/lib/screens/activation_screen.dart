@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../config/env.dart';
 import '../services/activation_code.dart';
 import '../services/api_client.dart';
 import '../state/app_state.dart';
@@ -59,19 +60,23 @@ class _ActivationScreenState extends State<ActivationScreen> {
     if (_loading) return;
     final body = normalizeActivationCode(_code.text);
     if (body == null) {
-      setState(() => _error = 'El código debe tener el formato OMNI-XXXX-XXXX-XXXX.');
+      setState(
+        () => _error = 'El código debe tener el formato OMNI-XXXX-XXXX-XXXX.',
+      );
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
     });
-    final err = await context.read<AppState>().activateDevice(formatActivationCode(body), {
-      'name': _name.text.trim(),
-      'model': _platformName,
-      'os': kIsWeb ? 'web' : Platform.operatingSystemVersion,
-      'app_version': '1.0.0',
-    });
+    final err = await context
+        .read<AppState>()
+        .activateDevice(formatActivationCode(body), {
+          'name': _name.text.trim(),
+          'model': _platformName,
+          'os': kIsWeb ? 'web' : Platform.operatingSystemVersion,
+          'app_version': '1.0.0',
+        });
     if (!mounted) return;
     if (err != null) {
       setState(() {
@@ -86,13 +91,15 @@ class _ActivationScreenState extends State<ActivationScreen> {
   }
 
   Future<void> _scan() async {
-    final raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const QrScanScreen()),
-    );
+    final raw = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const QrScanScreen()));
     if (raw == null || !mounted) return;
     final code = codeFromScan(raw);
     if (code == null) {
-      setState(() => _error = 'El QR no contiene un código de activación de OmniServ.');
+      setState(
+        () => _error = 'El QR no contiene un código de activación de OmniServ.',
+      );
       return;
     }
     _code.text = code;
@@ -121,28 +128,48 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: OmniColors.ink,
-                            borderRadius: BorderRadius.circular(2),
+                      Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: OmniColors.ink,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: const Icon(
+                              Icons.auto_awesome,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ),
-                          child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-                        ),
-                        const SizedBox(width: 12),
-                        Text('OmniServ',
-                            style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800)),
-                      ]),
+                          const SizedBox(width: 12),
+                          Text(
+                            'OmniServ',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 22),
-                      Text('Activa este teléfono',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w700)),
+                      Text(
+                        'Activa este teléfono',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       const Text(
                         'Escribe el código que generó el dueño del negocio en el panel web '
                         '(Configuración → Códigos de activación). Se descargarán solo los módulos contratados.',
-                        style: TextStyle(fontSize: 13, color: OmniColors.secondary, height: 1.4),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: OmniColors.secondary,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       if (_canScan) ...[
@@ -153,14 +180,22 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           onPressed: _loading ? null : _scan,
                         ),
                         const SizedBox(height: 14),
-                        const Row(children: [
-                          Expanded(child: Divider()),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Text('o escríbelo', style: TextStyle(fontSize: 12, color: OmniColors.muted)),
-                          ),
-                          Expanded(child: Divider()),
-                        ]),
+                        const Row(
+                          children: [
+                            Expanded(child: Divider()),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                'o escríbelo',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: OmniColors.muted,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Divider()),
+                          ],
+                        ),
                         const SizedBox(height: 14),
                       ],
                       TextField(
@@ -172,7 +207,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         textCapitalization: TextCapitalization.characters,
                         textInputAction: TextInputAction.next,
                         inputFormatters: [_ActivationCodeFormatter()],
-                        style: GoogleFonts.jetBrainsMono(fontSize: 17, letterSpacing: 1.2),
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 17,
+                          letterSpacing: 1.2,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Código de activación',
                           hintText: 'OMNI-XXXX-XXXX-XXXX',
@@ -202,9 +240,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             border: Border.all(color: OmniColors.roseBorder),
                             borderRadius: BorderRadius.circular(2),
                           ),
-                          child: Text(_error!,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600, color: OmniColors.rose)),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: OmniColors.rose,
+                            ),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -215,7 +258,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : const Text('Activar'),
                       ),
                       const SizedBox(height: 18),
@@ -223,20 +270,28 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         onPressed: _loading
                             ? null
                             : () => Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const LoginScreen(),
                                 ),
+                              ),
                         child: const Text('Soy dueño: entrar con correo'),
                       ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.dns_outlined, size: 14),
-                        label: Text(api.baseUrl.replaceAll('/api/v1', ''),
-                            style: GoogleFonts.jetBrainsMono(fontSize: 11)),
-                        onPressed: _loading
-                            ? null
-                            : () async {
-                                if (await showServerConfigDialog(context) && mounted) setState(() {});
-                              },
-                      ),
+                      if (serverUrlEditable)
+                        TextButton.icon(
+                          icon: const Icon(Icons.dns_outlined, size: 14),
+                          label: Text(
+                            api.baseUrl.replaceAll('/api/v1', ''),
+                            style: GoogleFonts.jetBrainsMono(fontSize: 11),
+                          ),
+                          onPressed: _loading
+                              ? null
+                              : () async {
+                                  if (await showServerConfigDialog(context) &&
+                                      mounted) {
+                                    setState(() {});
+                                  }
+                                },
+                        ),
                     ],
                   ),
                 ),
@@ -253,7 +308,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
 /// guiones automáticos.
 class _ActivationCodeFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final formatted = formatWhileTyping(newValue.text);
     return TextEditingValue(
       text: formatted,

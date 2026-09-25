@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/env.dart';
 import '../models/device_session.dart';
 import 'secure_store.dart';
 
@@ -157,9 +158,13 @@ class ApiClient {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_legacyTokenKey);
+    // La URL del build manda; la guardada solo se usa en desarrollo.
+    _baseUrl = configuredApiBaseUrl ?? _defaultBaseUrl;
     final savedUrl = prefs.getString(_urlKey);
-    if (savedUrl != null && savedUrl.isNotEmpty) {
+    if (serverUrlEditable && savedUrl != null && savedUrl.isNotEmpty) {
       _baseUrl = savedUrl;
+    } else if (!serverUrlEditable) {
+      await prefs.remove(_urlKey);
     }
     await loadToken();
   }
@@ -182,23 +187,11 @@ class ApiClient {
     }
   }
 
+  /// Cambia la dirección del servidor. Solo en desarrollo: en release la URL es la
+  /// fijada en el build (API_BASE_URL) y no se puede cambiar desde la app (F2.3).
   Future<void> setBaseUrl(String url) async {
-    var formatted = url.trim();
-    if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
-      formatted = 'http://$formatted';
-    }
-    // Corregir si se escribió punto en vez de dos puntos antes del puerto
-    final dotPortRegex = RegExp(r'^(https?://\d+\.\d+\.\d+\.\d+)\.(\d{2,5})(.*)$');
-    if (dotPortRegex.hasMatch(formatted)) {
-      formatted = formatted.replaceAllMapped(dotPortRegex, (m) => '${m[1]}:${m[2]}${m[3]}');
-    }
-    if (formatted.endsWith('/')) {
-      formatted = formatted.substring(0, formatted.length - 1);
-    }
-    if (!formatted.endsWith('/api/v1')) {
-      formatted = '$formatted/api/v1';
-    }
-    _baseUrl = formatted;
+    if (!serverUrlEditable) return;
+    _baseUrl = normalizeApiBaseUrl(url);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_urlKey, _baseUrl);
   }

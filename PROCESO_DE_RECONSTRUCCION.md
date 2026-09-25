@@ -24,7 +24,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 (F2.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 2 / 12 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
@@ -72,7 +72,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | -- | ----- | -------- | ------ |
 | F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ✅ |
 | F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | 🟡 |
-| F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false`; inyectar `LICENSE_PUBKEY_B64` en el build de release (sin ella ninguna licencia es válida) | H7 | ❌ |
+| F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false`; inyectar `LICENSE_PUBKEY_B64` en el build de release (sin ella ninguna licencia es válida) | H7 | ✅ |
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
 | F2.6 | CSP en Tauri | M5 | ❌ |
@@ -338,6 +338,23 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente según el orden: **F2.3** (APK de release seguro, necesario antes de probar con clientes) o arrancar **M2.1** (base local cifrada, que reemplaza el catálogo temporal en JSON).
 
 **Commit:** `feat: desvincular dispositivos desde el panel con borrado remoto (M1.8)`
+
+### 2026-09-25: Sesión 8 · APK de release seguro
+
+**Plan de la sesión**
+- F2.3 Sin tráfico en claro ni CAs de usuario en release; URL del servidor fija por entorno; keystore de release propio (sin firmar con la clave de debug); `allowBackup=false`; clave pública de licencia inyectada en el build.
+
+**Hecho**
+- ✅ **F2.3** Android: `network_security_config.xml` de `src/main` (release y profile) **sin tráfico en claro y solo CAs del sistema**; la configuración permisiva (HTTP a la API local + CAs de usuario) pasó a `src/debug`. Se quitó `usesCleartextTraffic="true"`. `allowBackup=false`, `fullBackupContent=false` y `data_extraction_rules.xml` (Android 12+: nada se respalda ni se transfiere a otro equipo). Firma de release con **keystore propia** (`android/key.properties` no versionado o variables `OMNISERV_KEYSTORE*`); sin ella el build de release **falla** con un mensaje claro (antes se firmaba con la clave de debug). Dart: `lib/config/env.dart` con `API_BASE_URL` fija en el build (en release solo `https://` y **no se puede cambiar** desde la app; el diálogo del servidor solo existe en desarrollo) y `LICENSE_PUBKEY_B64`; si un release se compila sin ellas, la app arranca en una pantalla de error (falla cerrado). Sin esquema, las URLs van por `https://` (solo localhost/IPs privadas por `http://`, en desarrollo). Nuevo `omniserv-mobile/scripts/build-release.sh` (y `make mobile-release`) que exige URL https y una clave **pública**, compila con `--obfuscate` y guarda los símbolos aparte; instrucciones en `omniserv-mobile/RELEASE.md`.
+- Verificado: `flutter analyze` sin problemas y **46** tests (8 nuevos de URL y configuración de release); el script rechaza URL http, una clave privada y la falta de clave; release sin keystore → `BUILD FAILED` con el mensaje; release con una keystore de prueba (fuera del repo) → APK firmado con esa clave (esquema v2, no la de debug), manifiesto sin `usesCleartextTraffic`, sin `debuggable`, `allowBackup=false`, y la configuración de red empaquetada con `cleartextTrafficPermitted=false` y solo `system`; el APK de debug conserva la configuración permisiva. El APK de release de prueba se borró.
+
+**Pendiente / notas**
+- Crear la keystore **real** de producción y guardarla en un gestor de secretos (ver `RELEASE.md`): es una decisión y un secreto del negocio.
+- iOS ya no tenía excepciones de ATS (HTTPS obligatorio por defecto); falta configurar firma y build de iOS cuando haya cuenta de Apple.
+- El build de release avisa que una librería nativa trae información de depuración DWARF; revisar en M6.3 (MobSF).
+- Siguiente: **F2.4** (pinning SPKI con pin de respaldo) o **M2.1** (base local cifrada).
+
+**Commit:** `fix(mobile): build de release sin tráfico en claro, URL fija y firma propia (F2.3)`
 
 ---
 
