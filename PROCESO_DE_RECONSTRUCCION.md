@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-24 (sesión 3).
+Última actualización: 2026-09-24 (sesión 4).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,8 +24,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 12 |
-| **M1** | Activación de la app móvil por código de plantilla | ❌ | 0 / 8 |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 |
+| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 1 / 8 |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -70,7 +70,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Hallazgo | Estado |
 | -- | ----- | -------- | ------ |
-| F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ❌ |
+| F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ✅ |
 | F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | ❌ |
 | F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false` | H7 | ❌ |
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
@@ -91,7 +91,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
-| M1.1 | Migración: tabla `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS | ❌ |
+| M1.1 | Migración: tabla `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS | ✅ |
 | M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) | ❌ |
 | M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ❌ |
 | M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline | ❌ |
@@ -254,6 +254,21 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **Fase 2 (F2.1)** en paralelo con **M1 (M1.1)**.
 
 **Commit:** `fix(api): TLS con Caddy, límites de intentos en Redis y MFA reforzado (F1.5–F1.7)`
+
+### 2026-09-24: Sesión 4 · Fase 2 y M1 en paralelo
+
+**Plan de la sesión**
+- F2.1 Seed con contraseñas del entorno, bloqueado en producción; contraseñas de roles de BD fuera de las migraciones 007 y 011.
+- M1.1 Migración `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS.
+- Si queda tiempo: F2.2 y M1.2 en adelante.
+
+**Hecho (bloque 1: F2.1 y M1.1)**
+- ✅ **F2.1** Nuevo paquete `internal/platform/bootstrap` y comando `cmd/provision` (`make provision`), apto para producción: asigna la contraseña de `omniserv_app` desde `DB_APP_PASSWORD` (con `format('%L')`, sin concatenar SQL) y crea el superadmin desde `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` sin pisar uno existente (salvo `-reset-superadmin`). Valida longitud (≥16 en producción, ≥12 en desarrollo), variedad y rechaza las contraseñas que alguna vez estuvieron en el repositorio. `cmd/seed` se niega a correr fuera de `development`, lee `SEED_OWNER_PASSWORD`/`SEED_CAJERO_PASSWORD` y, si no hay `SUPERADMIN_PASSWORD`, genera una aleatoria y la muestra una sola vez. Migraciones 007 y 011 crean el rol **sin** contraseña; la nueva **016** borra la contraseña fija en bases existentes. Verificado en un Postgres desechable con **scram-sha-256** (como producción): las 17 migraciones aplican desde cero, las contraseñas viejas del repositorio y la vacía son rechazadas, `provision` en modo producción deja entrar a `omniserv_app` solo con `DB_APP_PASSWORD`, rechaza contraseñas débiles o publicadas, es idempotente, el seed se niega en producción, y la API **arrancó en modo producción** (rol sin privilegios de RLS, TLS por proxy, Redis) con el superadmin obligado a dar de alta el MFA.
+- ✅ **M1.1** Migración **017**: tablas `activation_codes` (solo `code_hash`, `code_hint` de 4 caracteres, `template`, `modules` limitados a `pos|agenda|crm|inventory`, `max_devices` 1–50, `used_devices`, expiración y revocación) y `activation_redemptions` (código ↔ dispositivo), ambas con RLS + FORCE. Función `activation_claim(hash)` `SECURITY DEFINER`: valida y consume un lugar en un solo `UPDATE` (no revela por qué falla). Tests: aislamiento entre negocios ahora cubre 30 tablas/vistas; `TestActivationClaim` verifica cupo, código inexistente, revocado, vencido, negocio suspendido, módulo inválido y **10 canjes concurrentes sobre 3 lugares → exactamente 3**. Migraciones 016–017 probadas `down` → `up`.
+
+**Pendiente / notas (bloque 1)**
+- El `SUPERADMIN_PASSWORD` del `.env` local es el valor de ejemplo `CHANGE_ME_IN_PRODUCTION`; `provision` lo rechaza. Cambiarlo (el superadmin local ya existe y conserva su contraseña).
+- Tras aplicar la migración 016 en cualquier base hay que correr `make provision` (si no, `omniserv_app` no puede autenticarse por contraseña).
 
 ---
 

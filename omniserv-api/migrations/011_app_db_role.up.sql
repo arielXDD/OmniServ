@@ -6,7 +6,8 @@
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'omniserv_app') THEN
-        CREATE ROLE omniserv_app WITH LOGIN PASSWORD 'omniserv_app_secure_pw';
+        -- Sin contraseña: se asigna con `go run ./cmd/provision` desde DB_APP_PASSWORD (F2.1).
+        CREATE ROLE omniserv_app WITH LOGIN;
     END IF;
 END
 $$;

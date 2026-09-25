@@ -28,7 +28,7 @@ import (
 )
 
 type fixture struct {
-	tenant, user, device, item, customer, sale, priceList, supplier, po, appt, email string
+	tenant, user, device, item, customer, sale, priceList, supplier, po, appt, activation, email string
 }
 
 var errRollback = errors.New("rollback de prueba")
@@ -76,7 +76,7 @@ func seed(t *testing.T, admin *db.Pool, label string) fixture {
 		tenant: uuid.NewString(), user: uuid.NewString(), device: uuid.NewString(),
 		item: uuid.NewString(), customer: uuid.NewString(), sale: uuid.NewString(),
 		priceList: uuid.NewString(), supplier: uuid.NewString(), po: uuid.NewString(),
-		appt:  uuid.NewString(),
+		appt: uuid.NewString(), activation: uuid.NewString(),
 		email: fmt.Sprintf("iso-%s-%s@test.local", label, uuid.NewString()[:8]),
 	}
 	shift, catID := uuid.NewString(), uuid.NewString()
@@ -121,6 +121,9 @@ func seed(t *testing.T, admin *db.Pool, label string) fixture {
 		{`INSERT INTO appointments (id, tenant_id, staff_id, scheduled_start, scheduled_end) VALUES ($1, $2, $3, now() + interval '1 day', now() + interval '1 day 1 hour')`,
 			[]interface{}{f.appt, f.tenant, f.user}},
 		{`INSERT INTO appointment_items (appointment_id, tenant_id, item_id) VALUES ($1, $2, $3)`, []interface{}{f.appt, f.tenant, f.item}},
+		{`INSERT INTO activation_codes (id, tenant_id, code_hash, code_hint, template, modules, max_devices, expires_at) VALUES ($1, $2, $3, 'ABCD', 'pos', '{pos}', 2, now() + interval '7 days')`,
+			[]interface{}{f.activation, f.tenant, "hash-" + f.activation}},
+		{`INSERT INTO activation_redemptions (tenant_id, activation_code_id, device_id) VALUES ($1, $2, $3)`, []interface{}{f.tenant, f.activation, f.device}},
 	}
 	err := admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		for _, st := range stmts {
@@ -139,7 +142,7 @@ func seed(t *testing.T, admin *db.Pool, label string) fixture {
 
 // Orden de borrado respetando llaves foráneas.
 var cleanupOrder = []string{
-	"appointment_items", "appointments", "staff_schedules", "purchase_order_items", "purchase_orders",
+	"activation_redemptions", "activation_codes", "appointment_items", "appointments", "staff_schedules", "purchase_order_items", "purchase_orders",
 	"suppliers", "sale_voids", "sale_payments", "sale_items", "sales", "sync_events", "sync_batches",
 	"cash_shifts", "inventory_movements", "inventory", "catalog_snapshots", "sensitive_data",
 	"customers", "permissions_override", "refresh_token_families", "audit_logs", "devices",
@@ -375,5 +378,98 @@ func TestAislamiento_SinTenantYFunciones(t *testing.T) {
 	})
 	if err != nil || n != 1 {
 		t.Errorf("platform_list_tenants: n=%d err=%v", n, err)
+	}
+}
+
+// activation_claim (M1.1): canje atómico sin tenant, con cupo, vencimiento y revocación.
+func TestActivationClaim(t *testing.T) {
+	app, admin := pools(t)
+	defer app.Close()
+	defer admin.Close()
+	a := seed(t, admin, "a")
+	ctx := context.Background()
+
+	mk := func(max int, expires string, revoked bool) string {
+		h := "hash-" + uuid.NewString()
+		q := `INSERT INTO activation_codes (tenant_id, code_hash, code_hint, template, modules, max_devices, expires_at, revoked_at)
+		      VALUES ($1, $2, 'WXYZ', 'inventario', '{inventory,pos}', $3, now() + $4::interval, CASE WHEN $5 THEN now() END)`
+		if err := admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, q, a.tenant, h, max, expires, revoked)
+			return err
+		}); err != nil {
+			t.Fatalf("crear código: %v", err)
+		}
+		return h
+	}
+	claim := func(h string) (tenant string, ok bool) {
+		err := app.WithNoTenant(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT tenant_id::text FROM activation_claim($1)`, h).Scan(&tenant)
+		})
+		return tenant, err == nil
+	}
+
+	h := mk(2, "7 days", false)
+	if tid, ok := claim(h); !ok || tid != a.tenant {
+		t.Fatalf("1.er canje: ok=%v tenant=%s", ok, tid)
+	}
+	if _, ok := claim(h); !ok {
+		t.Fatal("2.º canje (cupo 2) rechazado")
+	}
+	if _, ok := claim(h); ok {
+		t.Fatal("3.er canje aceptado con cupo 2")
+	}
+	if _, ok := claim("hash-que-no-existe"); ok {
+		t.Fatal("código inexistente aceptado")
+	}
+	if _, ok := claim(mk(1, "7 days", true)); ok {
+		t.Fatal("código revocado aceptado")
+	}
+	// Vencido: se crea válido y se envejece como admin (el CHECK exige expires_at > created_at).
+	vencido := mk(1, "1 day", false)
+	_ = admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE activation_codes SET created_at = now() - interval '10 days', expires_at = now() - interval '1 day' WHERE code_hash = $1`, vencido)
+		return err
+	})
+	if _, ok := claim(vencido); ok {
+		t.Fatal("código vencido aceptado")
+	}
+	// Negocio suspendido: sus códigos no sirven.
+	susp := mk(1, "7 days", false)
+	_ = admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE tenants SET status = 'suspended' WHERE id = $1`, a.tenant)
+		return err
+	})
+	if _, ok := claim(susp); ok {
+		t.Fatal("código de un negocio suspendido aceptado")
+	}
+	_ = admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE tenants SET status = 'active' WHERE id = $1`, a.tenant)
+		return err
+	})
+
+	// Concurrencia: 10 canjes simultáneos sobre un código de 3 lugares → exactamente 3.
+	conc := mk(3, "7 days", false)
+	results := make(chan bool, 10)
+	for i := 0; i < 10; i++ {
+		go func() { _, ok := claim(conc); results <- ok }()
+	}
+	won := 0
+	for i := 0; i < 10; i++ {
+		if <-results {
+			won++
+		}
+	}
+	if won != 3 {
+		t.Fatalf("canjes concurrentes exitosos = %d, se esperaban 3", won)
+	}
+
+	// Módulos fuera de la lista permitida: el CHECK los rechaza.
+	err := admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO activation_codes (tenant_id, code_hash, code_hint, template, modules, expires_at)
+			VALUES ($1, $2, 'AAAA', 'full', '{pos,superpoderes}', now() + interval '1 day')`, a.tenant, "hash-"+uuid.NewString())
+		return err
+	})
+	if err == nil {
+		t.Fatal("se aceptó un módulo inexistente")
 	}
 }

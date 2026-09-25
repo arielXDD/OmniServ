@@ -9,6 +9,7 @@ import (
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/ariel/omniserv-api/internal/platform/bootstrap"
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/logger"
@@ -24,6 +25,27 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		panic(err)
+	}
+	// Datos demo con contraseñas conocidas: jamás fuera de desarrollo (hallazgo H6).
+	// Para producción use cmd/provision (rol de la API y superadmin).
+	if !cfg.App.IsDevelopment() {
+		fmt.Fprintln(os.Stderr, "❌ El seed de datos demo solo corre con APP_ENV=development. En producción use: go run ./cmd/provision")
+		os.Exit(1)
+	}
+
+	// Contraseñas desde el entorno. Las cuentas demo conservan su contraseña documentada
+	// para desarrollo si no se define otra; el superadmin nunca tiene una fija.
+	ownerPass := envOr("SEED_OWNER_PASSWORD", "OmniServ2026!")
+	cajeroPass := envOr("SEED_CAJERO_PASSWORD", "Cajero123!")
+	superEmail := envOr("SUPERADMIN_EMAIL", "admin@omniserv.internal")
+	superPass := cfg.SuperAdmin.Password
+	generated := false
+	if superPass == "" {
+		superPass = bootstrap.RandomPassword()
+		generated = true
+	} else if err := bootstrap.ValidatePassword(superPass, 12); err != nil {
+		fmt.Fprintln(os.Stderr, "❌ SUPERADMIN_PASSWORD:", err)
+		os.Exit(1)
 	}
 
 	log, _ := logger.New(cfg.Log.Level, cfg.Log.Format)
@@ -54,22 +76,11 @@ func main() {
 			}
 		}
 
-		// 2. Insert Superadmin
-		superPass, _ := bcrypt.GenerateFromPassword([]byte("SuperAdmin2026!"), 12)
-		_, err = tx.Exec(ctx, `
-			INSERT INTO superadmins (email, password_hash, full_name)
-			VALUES ('admin@omniserv.internal', $1, 'OmniServ SuperAdmin')
-			ON CONFLICT (email) DO NOTHING;
-		`, string(superPass))
-		if err != nil {
-			return fmt.Errorf("superadmin insert: %w", err)
-		}
-
 		// 3. Insert Owner User
 		var ownerID string
 		err = tx.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = 'admin@demo.com' AND deleted_at IS NULL`, tenantID).Scan(&ownerID)
 		if err != nil {
-			hashedPass, _ := bcrypt.GenerateFromPassword([]byte("OmniServ2026!"), 12)
+			hashedPass, _ := bcrypt.GenerateFromPassword([]byte(ownerPass), 12)
 			_, err = tx.Exec(ctx, `
 				INSERT INTO users (tenant_id, email, password_hash, full_name, role, status)
 				VALUES ($1, 'admin@demo.com', $2, 'Administrador Demo', 'owner', 'active');
@@ -83,11 +94,11 @@ func main() {
 		var cajeroID string
 		err = tx.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = 'cajero@demo.com' AND deleted_at IS NULL`, tenantID).Scan(&cajeroID)
 		if err != nil {
-			cajeroPass, _ := bcrypt.GenerateFromPassword([]byte("Cajero123!"), 12)
+			cajeroHash, _ := bcrypt.GenerateFromPassword([]byte(cajeroPass), 12)
 			_, err = tx.Exec(ctx, `
 				INSERT INTO users (tenant_id, email, password_hash, full_name, role, status)
 				VALUES ($1, 'cajero@demo.com', $2, 'Cajero Demo', 'cajero', 'active');
-			`, tenantID, string(cajeroPass))
+			`, tenantID, string(cajeroHash))
 			if err != nil {
 				return fmt.Errorf("cajero user insert: %w", err)
 			}
@@ -129,11 +140,33 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Superadmin: se crea solo si no existe; nunca con una contraseña fija.
+	created, err := bootstrap.EnsureSuperAdmin(ctx, pool, superEmail, superPass, "OmniServ SuperAdmin", false)
+	if err != nil {
+		fmt.Println("❌ Error al crear el superadmin:", err)
+		os.Exit(1)
+	}
+
 	fmt.Println("==================================================")
-	fmt.Println("✅ Base de datos inicializada exitosamente:")
+	fmt.Println("✅ Base de datos de desarrollo inicializada:")
 	fmt.Println("   Tenant: 'Demo Salon & Spa' (slug: demo-salon)")
-	fmt.Println("   Superadmin: admin@omniserv.internal / SuperAdmin2026!")
-	fmt.Println("   Owner User: admin@demo.com / OmniServ2026!")
-	fmt.Println("   Cajero User: cajero@demo.com / Cajero123!")
+	fmt.Println("   Owner:  admin@demo.com  (SEED_OWNER_PASSWORD o la contraseña demo de CLAUDE.md)")
+	fmt.Println("   Cajero: cajero@demo.com (SEED_CAJERO_PASSWORD o la contraseña demo)")
+	switch {
+	case created && generated:
+		// Única vez que se muestra: no queda guardada en ningún lado.
+		fmt.Printf("   Superadmin: %s / %s  (generada; guárdela ahora)\n", superEmail, superPass)
+	case created:
+		fmt.Printf("   Superadmin: %s (contraseña de SUPERADMIN_PASSWORD)\n", superEmail)
+	default:
+		fmt.Printf("   Superadmin: %s ya existía; no se modificó\n", superEmail)
+	}
 	fmt.Println("==================================================")
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

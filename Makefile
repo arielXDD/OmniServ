@@ -13,7 +13,7 @@ ifneq (,$(wildcard ./.env))
 endif
 
 .PHONY: help up down logs db-shell redis-shell migrate migrate-down \
-        migrate-create build run dev test test-integration lint keys clean
+        migrate-create provision build run dev test test-integration lint keys clean
 
 ## ─── Ayuda ──────────────────────────────────────────────────────────────────
 help: ## Muestra esta ayuda
@@ -40,6 +40,9 @@ redis-shell: ## Abrir redis-cli en el contenedor
 ## ─── Migraciones ─────────────────────────────────────────────────────────────
 migrate: ## Aplicar migraciones pendientes
 	docker compose run --rm migrate
+
+provision: ## Asignar la contraseña del rol de la API y crear el superadmin (desde .env; apto para producción)
+	cd $(APP_DIR) && go run ./cmd/provision
 
 migrate-down: ## Revertir la última migración
 	docker run --rm --network omniserv_omniserv_net \
