@@ -112,6 +112,8 @@ type LoginRequest struct {
 
 type LoginResponse struct {
 	AccessToken  string   `json:"access_token,omitempty"`
+	// RefreshToken solo para audiencias mobile/pos (sin cookies); la web usa la cookie HttpOnly.
+	RefreshToken string `json:"refresh_token,omitempty"`
 	TokenType    string   `json:"token_type,omitempty"`
 	ExpiresIn    int      `json:"expires_in_seconds,omitempty"`
 	User         UserInfo `json:"user,omitempty"`
@@ -318,8 +320,13 @@ func (s *Service) respondLogin(c echo.Context, ctx context.Context, userID, tena
 		})
 	}()
 	s.setRefreshCookie(c, refreshToken)
+	bodyRefresh := ""
+	if audience == "mobile" || audience == "pos" {
+		bodyRefresh = refreshToken
+	}
 	return c.JSON(http.StatusOK, LoginResponse{
-		AccessToken: accessToken,
+		RefreshToken: bodyRefresh,
+		AccessToken:  accessToken,
 		TokenType:   "Bearer",
 		ExpiresIn:   int(s.cfg.AccessExpiry.Seconds()),
 		User: UserInfo{

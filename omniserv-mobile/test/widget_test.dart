@@ -1,10 +1,33 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:omniserv_mobile/main.dart';
+import 'package:omniserv_mobile/state/app_state.dart';
 
 void main() {
-  testWidgets('login shell', (tester) async {
-    await tester.pumpWidget(const OmniServApp());
-    expect(find.text('OmniServ'), findsOneWidget);
-    expect(find.text('Iniciar sesión'), findsOneWidget);
+  testWidgets('la app vacía abre en la pantalla de activación', (tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(create: (_) => AppState(), child: const OmniServApp()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Activa este teléfono'), findsOneWidget);
+    expect(find.byKey(const Key('code_field')), findsOneWidget);
+    expect(find.text('Soy dueño: entrar con correo'), findsOneWidget);
+  });
+
+  testWidgets('el código se formatea al escribir y se valida antes de enviarlo', (tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(create: (_) => AppState(), child: const OmniServApp()),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('code_field')), 'omni7kq4xm2p');
+    await tester.pump();
+    expect(find.text('OMNI-7KQ4-XM2P'), findsOneWidget);
+
+    // Incompleto: se rechaza sin llamar al servidor.
+    await tester.tap(find.byKey(const Key('activate_button')));
+    await tester.pump();
+    expect(find.byKey(const Key('activation_error')), findsOneWidget);
+    expect(find.textContaining('OMNI-XXXX-XXXX-XXXX'), findsWidgets);
   });
 }

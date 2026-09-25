@@ -19,7 +19,8 @@ android {
         applicationId = "com.omniserv.omniserv_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // flutter_secure_storage 11 (tokens en el Keystore, F2.2) requiere Android 7.0 (API 24).
+        minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

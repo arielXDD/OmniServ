@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActivationCode, Device, Staff, TenantSettings } from '../lib/types';
   import { api } from '../lib/api';
+  import QRCode from 'qrcode';
 
   let {
     devices, lastCode, staff, tenant, onPair, onSaveTenant, onCreateUser, onPatchUser,
@@ -23,6 +24,19 @@
   let codeTemplate = $state('inventario');
   let codeDevices = $state('1');
   let codeError = $state('');
+  // QR del código recién creado, generado en el navegador (el código nunca sale a un servicio externo).
+  let codeQR = $state('');
+
+  $effect(() => {
+    const code = newCode?.code;
+    if (!code) {
+      codeQR = '';
+      return;
+    }
+    QRCode.toString(code, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
+      .then((svg) => (codeQR = svg))
+      .catch(() => (codeQR = ''));
+  });
 
   const codeStatus: Record<ActivationCode['status'], string> = {
     active: 'Activo', used: 'Usado', expired: 'Vencido', revoked: 'Revocado',
@@ -214,6 +228,11 @@
     <div class="code-box">
       <span>Código de activación (solo se muestra ahora)</span>
       <strong class="activation-code">{newCode.code}</strong>
+      {#if codeQR}
+        <!-- SVG generado localmente por la librería qrcode a partir del código -->
+        <div class="qr" aria-label="QR del código de activación">{@html codeQR}</div>
+        <p>Escanéalo con la app OmniServ del teléfono (botón «Escanear código QR»).</p>
+      {/if}
       <p>Módulos: {newCode.modules.join(', ')} · hasta {newCode.max_devices} dispositivo(s)</p>
       <button type="button" class="btn-outline" onclick={() => navigator.clipboard?.writeText(newCode?.code ?? '')}>Copiar</button>
       <button type="button" class="btn-outline" onclick={() => (newCode = null)}>Ya lo guardé</button>
@@ -297,5 +316,7 @@
   .code-box strong { display: block; font-family: var(--font-mono); font-size: 32px; letter-spacing: 0.2em; margin: 6px 0; }
   .code-box .activation-code { font-size: clamp(18px, 5vw, 28px); letter-spacing: 0.08em; word-break: break-all; }
   .small { font-size: 13px; margin: 0 0 10px; }
+  .qr { width: 180px; height: 180px; margin: 8px 0; background: #fff; }
+  .qr :global(svg) { width: 100%; height: 100%; }
   .error-text { color: var(--danger, #dc2626); font-size: 13px; margin: 0 0 10px; }
 </style>

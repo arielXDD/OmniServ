@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../models/device_session.dart';
 import '../services/api_client.dart';
 import '../services/offline_service.dart';
 import '../services/ticket_service.dart';
@@ -359,7 +360,7 @@ class AppState extends ChangeNotifier {
 
       final token = data['access_token'] ?? data['token'];
       if (token != null) {
-        await api.saveToken(token);
+        await api.saveToken(token, refreshToken: data['refresh_token'] as String?);
       }
       final meData = await api.get('/auth/me');
       _set(() => user = User.fromJson(meData));
@@ -380,7 +381,7 @@ class AppState extends ChangeNotifier {
       });
       final token = data['access_token'] ?? data['token'];
       if (token != null) {
-        await api.saveToken(token);
+        await api.saveToken(token, refreshToken: data['refresh_token'] as String?);
       }
       final meData = await api.get('/auth/me');
       _set(() => user = User.fromJson(meData));
@@ -393,28 +394,34 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<String?> enrollDevice({required String pairingCode, required String deviceName}) async {
+  // ─── Dispositivo activado con código (M1.3 / M1.5) ─────────────────────
+  // Reemplaza el pairing viejo (/auth/devices/enroll), que fallaba sin sesión (M12).
+
+  DeviceSession? get deviceSession => api.device;
+
+  /// Canjea el código de activación. Devuelve null si salió bien o el mensaje de error.
+  Future<String?> activateDevice(String code, Map<String, String> deviceInfo) async {
     try {
-      final data = await api.post('/auth/devices/enroll', {
-        'pairing_code': pairingCode.trim().toUpperCase(),
-        'device_name': deviceName.trim(),
-        'device_type': 'mobile',
-        'os_info': 'Android / iOS',
-        'app_version': '1.0.0',
-      });
-      final token = data['access_token'] ?? data['token'];
-      if (token != null) {
-        await api.saveToken(token);
-      }
-      final meData = await api.get('/auth/me');
-      _set(() => user = User.fromJson(meData));
-      await loadAll();
+      await api.redeem(code, deviceInfo);
+      _set(() {});
       return null;
     } on ApiException catch (e) {
+      if (e.statusCode == 429) {
+        return 'Demasiados intentos. Espera unos minutos antes de volver a intentar.';
+      }
+      if (e.statusCode == 401) {
+        return 'El código no es válido, ya venció o no tiene lugares disponibles.';
+      }
       return e.message;
-    } catch (e) {
-      return 'Error de vinculación: $e';
+    } catch (_) {
+      return 'No se pudo conectar con el servidor. Revisa tu conexión.';
     }
+  }
+
+  /// Borra la sesión del dispositivo (desvinculación o borrado remoto).
+  Future<void> forgetDevice() async {
+    await api.clearDeviceSession();
+    _set(() {});
   }
 
   Future<void> logout() async {

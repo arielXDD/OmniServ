@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-24 (sesión 4).
+Última actualización: 2026-09-24 (sesión 5).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,8 +24,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 |
-| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 (F2.2 🟡) |
+| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2 y M1.5 🟡) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -71,7 +71,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ID | Tarea | Hallazgo | Estado |
 | -- | ----- | -------- | ------ |
 | F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ✅ |
-| F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | ❌ |
+| F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | 🟡 |
 | F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false` | H7 | ❌ |
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
@@ -95,7 +95,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) — falta el disparo automático desde el cobro (⏸️ proveedor de pagos) | 🟡 |
 | M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ✅ |
 | M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline (servidor; la verificación en la app es M1.7) | ✅ |
-| M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | ❌ |
+| M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | 🟡 |
 | M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | ❌ |
 | M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | ❌ |
 | M1.8 | Panel web: listar y desvincular dispositivos (borrado remoto) | ❌ |
@@ -163,7 +163,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 | TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 🟡 (Caddy + `StartTLS`; falta dominio real) |
 | PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 ✅ (ya no emite tokens) |
 | MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 ✅ (obligatorio para owner y superadmin en producción) |
-| Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 |
+| Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 🟡 (ya en `flutter_secure_storage`; falta probar en teléfono) |
 | Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 |
 | PII cifrada con pgcrypto ✅ | Las funciones existen, pero ningún handler las usa | F2.5 |
 | Audit log append-only ✅ | Se inserta en una goroutine (puede perderse) y no hay restricción de `UPDATE`/`DELETE` | F2.10 |
@@ -286,6 +286,25 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **F2.2** (tokens del móvil en `flutter_secure_storage`) y **M1.5** (pantalla de código en Flutter), que van juntos en la app.
 
 **Commit:** `feat(api): canje de códigos de activación, sesión de dispositivo y licencia firmada (M1.3, M1.4)`
+
+### 2026-09-24: Sesión 5 · App móvil: almacenamiento seguro y activación por código
+
+**Plan de la sesión**
+- F2.2 Tokens del móvil en `flutter_secure_storage`; refresh token en el body para `mobile`/`pos`.
+- M1.5 Pantalla única de código (y QR) al abrir la app vacía, usando `/activation/redeem`.
+- Si queda tiempo: M1.6 (descarga con progreso) y M1.7 (módulos según licencia verificada).
+
+**Hecho**
+- 🟡 **F2.2** `lib/services/secure_store.dart` (`flutter_secure_storage`: Keystore en Android, Keychain en iOS con `first_unlock_this_device`) guarda el access y refresh token del usuario y la sesión completa del dispositivo; al iniciar se **borra** el token viejo en texto plano de `SharedPreferences`. La API devuelve `refresh_token` en el body del login para `mobile`/`pos` (la web sigue solo con cookie HttpOnly) y `ApiClient` renueva la sesión sola ante un 401 y reintenta una vez (usuario: `/auth/refresh`; dispositivo: `/activation/refresh`). `minSdk` sube a 24 (lo exige el plugin).
+- 🟡 **M1.5** La app vacía abre en `ActivationScreen`: campo `OMNI-XXXX-XXXX-XXXX` con formato automático y validación local (mismas reglas que el servidor), botón **Escanear código QR** (`mobile_scanner`, solo Android/iOS; permiso de cámara y texto de iOS) y enlace "Soy dueño: entrar con correo" al login existente. Tras canjear se entra a `DeviceHomeScreen` (negocio + módulos de la licencia; base para M1.6/M1.7). Si el servidor desvincula el teléfono (`"wipe": true`) o su refresh es rechazado, se borra la sesión y se vuelve a la activación. Se eliminó el pairing viejo (`/auth/devices/enroll`, roto: M12) y su texto `OMNI-INV-2026`. El panel web muestra el **QR** del código recién creado (generado en el navegador con `qrcode`, sin servicios externos).
+- Verificado: `flutter analyze` sin problemas; **15/15** tests (`activation_code_test`, `api_client_test` con cliente HTTP simulado: token viejo borrado, tokens solo en el almacén seguro, sesión persistente, token correcto por ruta, renovación y reintento, borrado remoto, refresh copiado, refresh de usuario; y widget tests de la pantalla); prueba de contrato **real** contra la API local (`OMNISERV_E2E=1`): login mobile con refresh en el body → código → canje → `/device/me` → `/users` rechazado → renovación automática → segundo canje rechazado; APK debug compila (`minSdk 24`, permiso `CAMERA`); `pnpm check` sin errores.
+
+**Pendiente / notas**
+- **Falta la prueba en un teléfono físico** (sección 7): escanear el QR del panel, activar, cerrar y reabrir la app (sesión desde el Keystore), desvincular. No había teléfono ni emulador conectado; el APK está en `omniserv-mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+- El APK todavía permite HTTP en claro (`usesCleartextTraffic`), lo corrige **F2.3**.
+- Siguiente: **M1.6** (descarga con progreso) y **M1.7** (licencia verificada con la clave pública embebida), o **F2.3** (release sin cleartext, URL por *flavor*, keystore propio).
+
+**Commit:** `feat(mobile): activación por código con sesión en almacenamiento seguro (F2.2, M1.5)`
 
 ---
 

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'screens/login_screen.dart';
+import 'screens/activation_screen.dart';
+import 'screens/device_home_screen.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
 import 'services/api_client.dart';
@@ -11,6 +12,15 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es_MX', null);
   await api.init();
+  // Si el servidor desvincula el teléfono, se borra su sesión y se vuelve a activar (M1.8).
+  api.onDeviceRevoked = () => _navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => const ActivationScreen(
+            initialError: 'Este teléfono fue desvinculado del negocio. Actívalo de nuevo con un código.',
+          ),
+        ),
+        (_) => false,
+      );
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppState(),
@@ -19,6 +29,8 @@ void main() async {
   );
 }
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 class OmniServApp extends StatelessWidget {
   const OmniServApp({super.key});
 
@@ -26,6 +38,7 @@ class OmniServApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'OmniServ',
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: OmniTheme.light(),
       home: const _Splash(),
@@ -52,6 +65,14 @@ class _SplashState extends State<_Splash> {
     await Future.delayed(Duration.zero);
     if (!mounted) return;
 
+    // 1) Teléfono activado con código: su propia sesión (M1.5).
+    if (api.isActivatedDevice) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DeviceHomeScreen()),
+      );
+      return;
+    }
+    // 2) Sin sesión: la app vacía solo pide el código de activación.
     if (!api.hasToken) {
       _goLogin();
       return;
@@ -78,7 +99,7 @@ class _SplashState extends State<_Splash> {
   }
 
   void _goLogin() => Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => const ActivationScreen()),
       );
 
   void _goShell() => Navigator.of(context).pushReplacement(

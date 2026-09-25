@@ -6,7 +6,7 @@ import '../../state/app_state.dart';
 import '../../theme/omni_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/widgets.dart';
-import '../login_screen.dart';
+import '../activation_screen.dart';
 
 class AjustesScreen extends StatelessWidget {
   const AjustesScreen({super.key, required this.onLogout});
@@ -184,7 +184,7 @@ class AjustesScreen extends StatelessWidget {
                 await context.read<AppState>().logout();
                 if (context.mounted) {
                   Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    MaterialPageRoute(builder: (_) => const ActivationScreen()),
                     (_) => false,
                   );
                 }

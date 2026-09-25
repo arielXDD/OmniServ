@@ -6,7 +6,7 @@ import '../theme/omni_theme.dart';
 import 'agenda_screen.dart';
 import 'cobrar_screen.dart';
 import 'hoy_screen.dart';
-import 'login_screen.dart';
+import 'activation_screen.dart';
 import 'mas_screen.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -44,7 +44,7 @@ class _ShellScreenState extends State<ShellScreen> {
       MasScreen(
         onLogout: () {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            MaterialPageRoute(builder: (_) => const ActivationScreen()),
           );
         },
       ),
