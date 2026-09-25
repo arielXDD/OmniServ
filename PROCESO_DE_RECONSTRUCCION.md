@@ -1,0 +1,207 @@
+# OmniServ — PROCESO DE RECONSTRUCCIÓN
+
+Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
+Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
+Última actualización: 2026-09-24.
+
+**Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
+
+**Leyenda**
+
+| Símbolo | Significado                                   |
+| ------- | --------------------------------------------- |
+| ✅      | Hecho y verificado (compila / probado)        |
+| 🔧      | En progreso                                   |
+| 🟡      | Parcial (falta prueba o una parte)            |
+| ❌      | No empezado                                   |
+| ⏸️      | Pausado / bloqueado (ver nota)                |
+
+---
+
+## Resumen ejecutivo
+
+| Fase | Objetivo | Estado | Avance |
+| ---- | -------- | ------ | ------ |
+| **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ❌ | 0 / 9 |
+| **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | ❌ | 0 / 7 |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 10 |
+| **M1** | Activación de la app móvil por código de plantilla | ❌ | 0 / 8 |
+| **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
+| **M3** | Módulo Inventario local | ❌ | 0 / 5 |
+| **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
+| **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
+| **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
+
+**Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
+
+---
+
+## 1. Fase 0: agujeros críticos (antes de cualquier cliente real)
+
+| ID | Tarea | Hallazgo | Archivos | Estado |
+| -- | ----- | -------- | -------- | ------ |
+| F0.1 | Validar `aud`, `iss` y `alg` en `AuthJWT`; rechazar tokens `local_unlock` y `admin` en rutas normales; validar algoritmo también en `handleLoginMFA` | C3 | `internal/platform/middleware/middleware.go`, `internal/modules/auth/auth.go` | ❌ |
+| F0.2 | `/auth/pin/verify` deja de emitir tokens de red (o exige credencial de dispositivo) + bloqueo tras 5 intentos | C2 | `auth.go` | ❌ |
+| F0.3 | Quitar `modules` de `PATCH /tenant`; `RequireModule` pasa a *fail-closed* | C4 | `internal/modules/tenant/tenant.go`, `middleware.go` | ❌ |
+| F0.4 | `PATCH /users/:id`: solo un owner asigna o modifica owners; un admin no puede tocar a un owner | H1 | `auth.go` | ❌ |
+| F0.5 | Refresh: revisar `status` del usuario y del tenant; revocar sesiones al suspender o cambiar rol; no ignorar errores | H2 | `auth.go` | ❌ |
+| F0.6 | Móvil: eliminar el fallback `pin.length == 4` y las credenciales demo precargadas en release | H4, H6 | `omniserv-mobile/lib/state/app_state.dart`, `lib/screens/login_screen.dart` | ❌ |
+| F0.7 | Validar `quantity > 0`, `0 ≤ discount ≤ max_discount_pct`, pagos y `shift_id` en POS y sync (una función compartida) | H5 | `internal/modules/pos/pos.go`, `internal/modules/sync/sync.go` | ❌ |
+| F0.8 | Migración 013: `CHECK` de cantidad y descuento en `sale_items` | H5 | `migrations/013_*.sql` | ❌ |
+| F0.9 | Hash bcrypt dummy válido (anti-enumeración) y no registrar emails en logs | H8 | `auth.go` | ❌ |
+
+---
+
+## 2. Fase 1: aislamiento real, TLS y límites
+
+| ID | Tarea | Hallazgo | Archivos | Estado |
+| -- | ----- | -------- | -------- | ------ |
+| F1.1 | La API se conecta como `omniserv_app` (sin superusuario) y el superusuario queda solo para migraciones | C1 | `.env.example`, `docker-compose*.yml`, `config.go` | ❌ |
+| F1.2 | Función `SECURITY DEFINER` (o rol `omniserv_auth`) para login, refresh, PIN y auditoría sin tenant | C1 | `migrations/014_*.sql`, `auth.go` | ❌ |
+| F1.3 | `customer.upsert` sin escritura entre tenants (`WHERE customers.tenant_id = EXCLUDED.tenant_id`) | C1 | `sync.go` | ❌ |
+| F1.4 | Tests de integración "tenant A no ve ni modifica datos de tenant B" en cada módulo | C1 | `omniserv-api/internal/**/..._test.go` | ❌ |
+| F1.5 | TLS real: Caddy delante con Let's Encrypt, o `StartTLS()` en `main.go`; `IPExtractor` con proxy de confianza | C5, M1 | `cmd/api/main.go`, `server.go`, `docker-compose.prod.yml`, `Caddyfile` | ❌ |
+| F1.6 | Rate limit en Redis por cuenta, dispositivo e IP para login, MFA, PIN, pairing y activación | M1 | `server.go`, nuevo `internal/platform/ratelimit` | ❌ |
+| F1.7 | MFA: reautenticación para setup y disable, secreto cifrado, 5 intentos máximo y MFA obligatorio para superadmin y owners | H3 | `auth.go`, `totp.go` | ❌ |
+
+---
+
+## 3. Fase 2: endurecimiento
+
+| ID | Tarea | Hallazgo | Estado |
+| -- | ----- | -------- | ------ |
+| F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ❌ |
+| F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | ❌ |
+| F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false` | H7 | ❌ |
+| F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
+| F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
+| F2.6 | CSP en Tauri | M5 | ❌ |
+| F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh | M6, M7, M8 | ❌ |
+| F2.8 | `.dockerignore` + healthcheck que funcione en distroless; `sslmode` configurable | M2, M10 | ❌ |
+| F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit | M11 | ❌ |
+| F2.10 | Auditoría transaccional y *append-only*, backups cifrados y alertas de seguridad | Bajos | ❌ |
+
+---
+
+## 4. App móvil por plantillas (M1 a M6)
+
+### M1: Activación por código de plantilla
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M1.1 | Migración: tabla `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS | ❌ |
+| M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) | ❌ |
+| M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ❌ |
+| M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline | ❌ |
+| M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | ❌ |
+| M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | ❌ |
+| M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | ❌ |
+| M1.8 | Panel web: listar y desvincular dispositivos (borrado remoto) | ❌ |
+
+### M2: Núcleo offline
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M2.1 | Drift + SQLCipher; clave de la base de datos en secure storage | ❌ |
+| M2.2 | Outbox genérico (reemplaza la cola en `SharedPreferences`) → `POST /sync/batch` | ❌ |
+| M2.3 | `GET /sync/pull?since=` en la API (deltas por versión) | ❌ |
+| M2.4 | Empleados + PIN local (hash descargado, bloqueo por intentos, bloqueo por inactividad) | ❌ |
+| M2.5 | Sync en segundo plano (`workmanager`) | ❌ |
+| M2.6 | Reorganizar `omniserv-mobile/lib` en carpetas por módulo | ❌ |
+
+### M3: Inventario local
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M3.1 | Escáner de códigos de barras (`mobile_scanner`) | ❌ |
+| M3.2 | Conteo cíclico con diferencia contra el sistema | ❌ |
+| M3.3 | Ajustes con motivo obligatorio enviados como deltas (evento `inventory.adjust`) | ❌ |
+| M3.4 | Recepción de órdenes de compra | ❌ |
+| M3.5 | Alta rápida de producto con foto (owner/admin) | ❌ |
+
+### M4: Punto de venta móvil
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M4.1 | Carrito offline sobre la base local | ❌ |
+| M4.2 | Turno de caja y arqueo sobre la base local | ❌ |
+| M4.3 | Impresión Bluetooth ESC/POS | ❌ |
+| M4.4 | Compartir ticket como imagen/PDF | ❌ |
+| M4.5 | Límite de descuento aplicado en el teléfono y en el servidor | ❌ |
+
+### M5: Receptor de reservas (peluquería)
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M5.1 | `POST /public/{slug}/bookings` con captcha, rate limit y validación de horario | ❌ |
+| M5.2 | Tabla `device_push_tokens` + registro de FCM desde la app | ❌ |
+| M5.3 | Envío de push sin datos personales al crear una reserva | ❌ |
+| M5.4 | Bandeja de reservas en Flutter (pendientes / confirmadas / hoy) | ❌ |
+| M5.5 | Aceptar / reprogramar / rechazar, también desde la notificación | ❌ |
+| M5.6 | Conectar `AgendarCliente.svelte` al endpoint público | ❌ |
+| M5.7 | Enlace de un solo uso para que el cliente vea o cancele su reserva | ❌ |
+
+### M6: Piloto
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| M6.1 | Preparar entorno de staging con TLS | ❌ |
+| M6.2 | Piloto con 1 o 2 negocios reales | ❌ |
+| M6.3 | Repetir la auditoría con pruebas dinámicas (OWASP ZAP, MobSF) | ❌ |
+
+---
+
+## 5. Correcciones al documento `doc/estado-implementacion.md`
+
+La auditoría encontró que varias casillas marcadas como ✅ en ese documento no se cumplen en el código. Mientras la reconstrucción avanza, **este documento es la referencia del estado real**.
+
+| Dice `estado-implementacion.md` | Realidad (2026-09-24) | Se corrige en |
+| ------------------------------- | --------------------- | ------------- |
+| Rol DB no superuser `omniserv_app` ✅ | El rol existe, pero la API se conecta como `omniserv` (superusuario), así que la RLS no aplica | F1.1 – F1.2 |
+| TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 |
+| PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 |
+| MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 |
+| Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 |
+| Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 |
+| PII cifrada con pgcrypto ✅ | Las funciones existen, pero ningún handler las usa | F2.5 |
+| Audit log append-only ✅ | Se inserta en una goroutine (puede perderse) y no hay restricción de `UPDATE`/`DELETE` | F2.10 |
+| Cuarentena: sync valida `device_id` ✅ | `device_id` viene del body y no se verifica | F0.7 |
+| Export/borrado GDPR en módulo auth ✅ | No existen rutas `/gdpr/*` en `auth.go`; el export está en `GET /customers/:id/export` | Revisar |
+| CI con `golangci-lint` ✅ | El CI solo corre `go vet` y `govulncheck` | F2.9 |
+| Enrolamiento / pairing móvil ✅ | El móvil llama a `/auth/devices/enroll` sin sesión, así que falla con 401 | M1.3 |
+
+---
+
+## 6. Bitácora de sesiones
+
+> Formato de cada entrada: **fecha — título**, luego *Plan de la sesión*, *Hecho*, *Pendiente / notas* y *Commit*.
+
+### 2026-09-24: Sesión 1 · Auditoría y arranque de la reconstrucción
+
+**Plan de la sesión**
+- Auditar la seguridad de todo el sistema (API, BD, web/Tauri, móvil, infraestructura, CI).
+- Escribir el informe y el plan de la app móvil por plantillas.
+- Crear este documento de seguimiento.
+
+**Hecho**
+- ✅ Auditoría completa documentada en `doc/auditoria-seguridad-y-plan-movil.md`: 5 críticos, 8 altos, 12 medios y varios bajos.
+- ✅ Plan de la app móvil: app vacía → código de plantilla → licencia firmada → descarga de config y datos; módulos Inventario, POS y Receptor de reservas.
+- ✅ Creado `PROCESO_DE_RECONSTRUCCION.md` con todas las tareas numeradas (Fase 0–2, M1–M6).
+- ✅ Tabla de correcciones al estado declarado en `doc/estado-implementacion.md`.
+
+**Pendiente / notas**
+- Siguiente sesión: empezar la **Fase 0** (F0.1 → F0.9), en ese orden.
+- No se modificó código en esta sesión; solo documentación.
+
+**Commit:** `docs: agregar auditoría de seguridad y proceso de reconstrucción`
+
+---
+
+## 7. Cómo verificar cada fase
+
+| Fase | Verificación mínima antes de marcar ✅ |
+| ---- | -------------------------------------- |
+| Fase 0 | `go build ./... && go vet ./...`; prueba manual con `curl` de cada caso de ataque del informe (token `local_unlock` en `/pos/sales` → 401, `PATCH /tenant` con `modules` → sin efecto, venta con cantidad negativa → 400) |
+| Fase 1 | Tests de integración entre tenants en verde con la API conectada como `omniserv_app`; `curl -v https://...` muestra TLS válido |
+| Fase 2 | CI en verde con los nuevos pasos; APK release sin cleartext (revisión con MobSF) |
+| M1–M5 | `flutter analyze` limpio + prueba en dispositivo físico del flujo completo del módulo, con y sin red |
