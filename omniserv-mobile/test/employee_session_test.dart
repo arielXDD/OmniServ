@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniserv_mobile/core/auth/employee_session.dart';
 import 'package:omniserv_mobile/core/db/local_db.dart';
-import 'package:omniserv_mobile/screens/employee_lock_screen.dart';
+import 'package:omniserv_mobile/modules/device/employee_lock_screen.dart';
 
 // Hash generado por la API (Go, bcrypt costo 10) para el PIN 4821.
 const goHash4821 = r'$2a$10$j3ChK6FcHXOIeiZS1veX7emB0sFPbq60HFaA7UPmSNKExb/vvgTAe';

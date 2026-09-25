@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/api_client.dart';
-import '../services/license_service.dart';
-import 'auth/employee_session.dart';
-import 'db/encrypted_db.dart';
-import 'db/local_db.dart';
-import 'sync/device_sync.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/license/license_service.dart';
+import 'package:omniserv_mobile/core/auth/employee_session.dart';
+import 'package:omniserv_mobile/core/db/encrypted_db.dart';
+import 'package:omniserv_mobile/core/db/local_db.dart';
+import 'package:omniserv_mobile/core/sync/device_sync.dart';
 
 /// Piezas del teléfono activado que comparten las pantallas: base local cifrada
 /// (M2.1), sincronización (M2.2/M2.3) y empleado con PIN (M2.4).

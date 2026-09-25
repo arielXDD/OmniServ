@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 
-import '../../services/api_client.dart';
-import '../../services/license_service.dart';
-import '../db/local_db.dart';
-import 'outbox.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/license/license_service.dart';
+import 'package:omniserv_mobile/core/db/local_db.dart';
+import 'package:omniserv_mobile/core/sync/outbox.dart';
 
 class SyncReport {
   SyncReport({this.applied = 0, this.rejected = 0, this.pulled = false, this.error});

@@ -4,7 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-import '../db/local_db.dart';
+import 'package:omniserv_mobile/core/db/local_db.dart';
 
 /// Outbox genérico (M2.2): cada acción hecha en el teléfono se guarda primero en la
 /// base local cifrada y después se envía al servidor. Si no hay red, espera.

@@ -5,8 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../../services/secure_store.dart';
-import 'local_db.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
+import 'package:omniserv_mobile/core/db/local_db.dart';
 
 /// Base local cifrada del teléfono (M2.1).
 ///

@@ -26,7 +26,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 3 / 12 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
-| **M2** | Núcleo offline de la app (base local cifrada, sync) | 🔧 | 1 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico) |
+| **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
@@ -109,7 +109,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | M2.3 | `GET /device/sync/pull?since=` en la API (deltas de catálogo, existencias y empleados) | ✅ |
 | M2.4 | Empleados + PIN local (hash descargado, bloqueo por intentos, bloqueo por inactividad) — falta prueba en teléfono físico | 🟡 |
 | M2.5 | Sync en segundo plano (`workmanager`) — solo Android; falta prueba en teléfono físico y configurar iOS (BGTaskScheduler) cuando haya firma de Apple | 🟡 |
-| M2.6 | Reorganizar `omniserv-mobile/lib` en carpetas por módulo | ❌ |
+| M2.6 | Reorganizar `omniserv-mobile/lib` en carpetas por módulo | ✅ |
 | M2.7 | Modo dueño: las ventas sin red se envían con el token de quien tenga la sesión al sincronizar (si cambia el usuario, se atribuyen al nuevo). Ligar cada venta pendiente a su usuario o migrar el modo dueño al outbox por dispositivo | ❌ |
 
 ### M3: Inventario local
@@ -424,7 +424,10 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - `shift.open` desde el teléfono no devuelve el id del turno a la app: se resuelve en **M4.2** (turno de caja sobre la base local).
 - Nueva tarea **M2.7** (atribución de las ventas pendientes del modo dueño).
 
-**Commit:** `feat: núcleo offline de la app con base cifrada, outbox, pull por deltas y PIN por empleado (M2.1–M2.5)`
+**Commit:** `feat: núcleo offline de la app con base cifrada, outbox, pull por deltas y PIN por empleado (M2.1–M2.5)` (`d642d01`)
+
+- ✅ **M2.6** `lib/` reorganizado por módulo (37 archivos movidos con `git mv`; imports a `package:`): `core/` (config, net, security, license, db, sync, auth, models), `shared/` (tema, formatos, widgets, modelos), `modules/` (activation, device, pos, inventory, agenda, crm, owner). `core/` no depende de ningún módulo. Estructura documentada en `omniserv-mobile/lib/README.md`. Verificado: `flutter analyze` sin problemas, 76 tests, las 2 pruebas de contrato con la API real, código de Drift regenerado sin cambios y APK debug compilado.
+- **Commit:** `refactor(mobile): lib/ organizado en core, shared y módulos (M2.6)`
 
 ---
 

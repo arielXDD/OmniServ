@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'screens/activation_screen.dart';
-import 'core/device_runtime.dart';
-import 'core/sync/background_sync.dart';
-import 'screens/device_shell.dart';
-import 'screens/download_screen.dart';
-import 'screens/shell_screen.dart';
-import 'state/app_state.dart';
-import 'config/env.dart';
-import 'services/api_client.dart';
-import 'theme/omni_theme.dart';
+import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
+import 'package:omniserv_mobile/core/device_runtime.dart';
+import 'package:omniserv_mobile/core/sync/background_sync.dart';
+import 'package:omniserv_mobile/modules/device/device_shell.dart';
+import 'package:omniserv_mobile/modules/activation/download_screen.dart';
+import 'package:omniserv_mobile/modules/owner/shell_screen.dart';
+import 'package:omniserv_mobile/modules/owner/app_state.dart';
+import 'package:omniserv_mobile/core/config/env.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

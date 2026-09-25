@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:omniserv_mobile/models/device_session.dart';
-import 'package:omniserv_mobile/services/license.dart';
-import 'package:omniserv_mobile/services/license_service.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/core/models/device_session.dart';
+import 'package:omniserv_mobile/core/license/license.dart';
+import 'package:omniserv_mobile/core/license/license_service.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 
 final _priv = File('test/fixtures/test_license_private.pem').readAsStringSync();
 final _pub = File('test/fixtures/test_license_public.pem').readAsStringSync();

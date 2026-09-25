@@ -9,9 +9,9 @@ import 'package:http/testing.dart';
 import 'package:omniserv_mobile/core/db/local_db.dart';
 import 'package:omniserv_mobile/core/sync/device_sync.dart';
 import 'package:omniserv_mobile/core/sync/outbox.dart';
-import 'package:omniserv_mobile/models/device_session.dart';
-import 'package:omniserv_mobile/services/api_client.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/core/models/device_session.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response res(int status, Object body) =>

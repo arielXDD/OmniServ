@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:omniserv_mobile/services/activation_code.dart';
+import 'package:omniserv_mobile/modules/activation/activation_code.dart';
 
 void main() {
   group('normalizeActivationCode', () {

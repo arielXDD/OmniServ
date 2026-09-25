@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:omniserv_mobile/core/db/encrypted_db.dart';
-import 'package:omniserv_mobile/models/models.dart';
-import 'package:omniserv_mobile/services/api_client.dart';
-import 'package:omniserv_mobile/services/offline_service.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/shared/models/models.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/modules/owner/offline_service.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

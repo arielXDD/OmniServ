@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'package:bcrypt/bcrypt.dart';
 import 'package:flutter/foundation.dart';
 
-import '../db/local_db.dart';
+import 'package:omniserv_mobile/core/db/local_db.dart';
 
 enum PinResult { ok, wrong, locked, unknownEmployee }
 

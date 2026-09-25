@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:omniserv_mobile/screens/device_home_screen.dart';
-import 'package:omniserv_mobile/screens/download_screen.dart';
-import 'package:omniserv_mobile/services/license.dart';
+import 'package:omniserv_mobile/modules/device/device_home_screen.dart';
+import 'package:omniserv_mobile/modules/activation/download_screen.dart';
+import 'package:omniserv_mobile/core/license/license.dart';
 import 'package:provider/provider.dart';
-import 'package:omniserv_mobile/state/app_state.dart';
+import 'package:omniserv_mobile/modules/owner/app_state.dart';
 
 Widget _wrap(Widget child) => ChangeNotifierProvider(
       create: (_) => AppState(),

@@ -7,10 +7,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:omniserv_mobile/models/device_session.dart';
-import 'package:omniserv_mobile/services/api_client.dart';
-import 'package:omniserv_mobile/services/license.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/core/models/device_session.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/license/license.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 
 void main() {
   final enabled = Platform.environment['OMNISERV_E2E'] == '1';

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:omniserv_mobile/config/tls_anchors.dart';
-import 'package:omniserv_mobile/services/tls_pinning.dart';
+import 'package:omniserv_mobile/core/config/tls_anchors.dart';
+import 'package:omniserv_mobile/core/net/tls_pinning.dart';
 
 /// Hace un GET y devuelve "ok" o el tipo de error de TLS.
 Future<String> probe(HttpClient client, String url) async {

@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
-import '../../services/api_client.dart';
-import '../../services/license_service.dart';
-import '../db/encrypted_db.dart';
-import '../device_runtime.dart';
-import 'device_sync.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/license/license_service.dart';
+import 'package:omniserv_mobile/core/db/encrypted_db.dart';
+import 'package:omniserv_mobile/core/device_runtime.dart';
+import 'package:omniserv_mobile/core/sync/device_sync.dart';
 
 /// Sincronización en segundo plano (M2.5): cada ~15 min (mínimo de Android) y solo
 /// con red, aunque la app esté cerrada. Sube el outbox y baja los cambios.

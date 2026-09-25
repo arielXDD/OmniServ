@@ -9,8 +9,8 @@ import 'package:http/http.dart' as http;
 import 'package:omniserv_mobile/core/auth/employee_session.dart';
 import 'package:omniserv_mobile/core/db/encrypted_db.dart';
 import 'package:omniserv_mobile/core/sync/device_sync.dart';
-import 'package:omniserv_mobile/services/api_client.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/core/net/api_client.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 

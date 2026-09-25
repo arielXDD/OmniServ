@@ -4,7 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniserv_mobile/core/db/encrypted_db.dart';
 import 'package:omniserv_mobile/core/db/local_db.dart';
-import 'package:omniserv_mobile/services/secure_store.dart';
+import 'package:omniserv_mobile/core/security/secure_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
