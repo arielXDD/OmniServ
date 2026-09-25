@@ -87,6 +87,15 @@ void main() {
     expect(me2['device_id'], session.deviceId);
     expect(phone.device!.refreshToken, isNot(session.refreshToken), reason: 'el refresh rota');
 
+    // M1.8: el dueño desvincula el teléfono → la app recibe "wipe" y borra su sesión.
+    var wiped = false;
+    phone.onDeviceRevoked = () => wiped = true;
+    await owner.post('/auth/devices/${session.deviceId}/revoke', {'reason': 'prueba e2e'});
+    await expectLater(phone.get('/device/me'), throwsA(isA<DeviceRevokedException>()));
+    expect(wiped, isTrue);
+    expect(phone.isActivatedDevice, isFalse);
+    expect(phoneStore.values.containsKey('device_session'), isFalse);
+
     // El código era de un solo dispositivo: un segundo canje falla.
     final other = ApiClient(client: http.Client(), store: MemoryKeyValueStore());
     await other.init();

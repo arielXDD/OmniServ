@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-24 (sesión 5).
+Última actualización: 2026-09-25 (sesión 7).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -25,7 +25,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 (F2.2 🟡) |
-| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2, M1.5, M1.6 y M1.7 🟡) |
+| **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -98,7 +98,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | 🟡 |
 | M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | 🟡 |
 | M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | 🟡 |
-| M1.8 | Panel web: listar y desvincular dispositivos (borrado remoto) | ❌ |
+| M1.8 | Panel web: listar y desvincular dispositivos (borrado remoto) | ✅ |
 
 ### M2: Núcleo offline
 
@@ -323,6 +323,21 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **M1.8** (listar y desvincular dispositivos desde el panel web) para cerrar M1, o **F2.3**.
 
 **Commit:** `feat(mobile): licencia verificada offline y descarga inicial con progreso (M1.6, M1.7)`
+
+### 2026-09-25: Sesión 7 · Desvincular dispositivos desde el panel
+
+**Plan de la sesión**
+- M1.8 Listado de dispositivos con último uso y origen, y desvinculación desde el panel web con borrado remoto inmediato.
+
+**Hecho**
+- ✅ **M1.8** `GET /auth/devices` (ahora solo owner/admin) devuelve también sistema y versión, último uso, fecha de alta, motivo de desvinculación, el origen de la activación (pista del código y plantilla) y si la sesión del dispositivo sigue activa; ya no expone códigos de pairing de dispositivos activos. Nuevo `POST /auth/devices/:id/revoke` (owner/admin): marca el dispositivo `revoked` con motivo, borra su pairing y su PIN, revoca su sesión de dispositivo **y** las sesiones de usuario ligadas a ese `device_id`, y lo audita como crítico. La app recibe `{"wipe": true}` en su siguiente contacto y borra sesión, catálogo y estado de licencia. Panel web (Configuración → Dispositivos): tabla con origen, sistema/versión, último uso y estado, y botón **Desvincular** con confirmación y motivo.
+- Verificado: **16/16** casos contra la API (listado con origen y sesión activa, cajero 403, token de dispositivo 401 en la ruta del panel, desvincular → teléfono fuera de inmediato con `wipe`, su refresh también, la sesión de usuario ligada al teléfono ya no se renueva ni se puede volver a entrar con ese `device_id`, listado con motivo, doble desvinculación e id inexistente 404, auditoría crítica); la prueba de contrato de la app contra la API real ahora incluye la desvinculación (la app borra su sesión y avisa); `go test ./...` con integración, `flutter analyze`/`flutter test` (38) y `pnpm check` en verde.
+
+**Pendiente / notas**
+- Con M1.8 queda cerrada la parte de servidor y panel de M1. Faltan: **M1.2** (emisión automática al pagar, ⏸️ proveedor de pagos) y la **prueba en teléfono físico** de M1.5–M1.7.
+- Siguiente según el orden: **F2.3** (APK de release seguro, necesario antes de probar con clientes) o arrancar **M2.1** (base local cifrada, que reemplaza el catálogo temporal en JSON).
+
+**Commit:** `feat: desvincular dispositivos desde el panel con borrado remoto (M1.8)`
 
 ---
 

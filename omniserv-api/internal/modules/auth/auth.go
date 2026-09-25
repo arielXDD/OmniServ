@@ -200,7 +200,9 @@ func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	g.GET("/users", s.handleListUsers, tenantAuth, middleware.TenantBind(s.log))
 	g.POST("/users", s.handleCreateUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.PATCH("/users/:id", s.handlePatchUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
-	g.GET("/auth/devices", s.handleListDevices, tenantAuth, middleware.TenantBind(s.log))
+	g.GET("/auth/devices", s.handleListDevices, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	// M1.8: desvincular un dispositivo (borrado remoto en la app al siguiente contacto).
+	g.POST("/auth/devices/:id/revoke", s.handleRevokeDevice, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.POST("/auth/devices/pairing", s.handleCreatePairing, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"), pairingLimit)
 	g.POST("/auth/devices/enroll", s.handleEnrollDevice, tenantAuth, enrollLimit)
 	// PIN cajero: unlock local de terminal sin red (3.2)
@@ -542,27 +544,46 @@ func (s *Service) handleListUsers(c echo.Context) error {
 func (s *Service) handleListDevices(c echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	type row struct {
-		ID        string  `json:"id"`
-		Name      string  `json:"name"`
-		Type      string  `json:"type"`
-		Status    string  `json:"status"`
-		Pairing   *string `json:"pairing_code"`
-		ExpiresAt *time.Time `json:"pairing_expires_at"`
+		ID           string     `json:"id"`
+		Name         string     `json:"name"`
+		Type         string     `json:"type"`
+		Status       string     `json:"status"`
+		Pairing      *string    `json:"pairing_code"`
+		ExpiresAt    *time.Time `json:"pairing_expires_at"`
+		OSInfo       *string    `json:"os_info"`
+		AppVersion   *string    `json:"app_version"`
+		LastSeenAt   *time.Time `json:"last_seen_at"`
+		CreatedAt    time.Time  `json:"created_at"`
+		RevokedAt    *time.Time `json:"revoked_at"`
+		RevokeReason *string    `json:"revoke_reason"`
+		// Origen de la activación (M1): pista del código y plantilla, si se activó con código.
+		CodeHint      *string `json:"activation_code_hint"`
+		Template      *string `json:"activation_template"`
+		SessionActive bool    `json:"session_active"`
 	}
-	var list []row
+	list := []row{}
 	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(c.Request().Context(), `
-			SELECT id::text, name, type, status, pairing_code, pairing_expires_at
-			FROM devices WHERE tenant_id = $1 ORDER BY created_at DESC
+			SELECT d.id::text, d.name, d.type, d.status,
+			       CASE WHEN d.status = 'pending' THEN d.pairing_code END, d.pairing_expires_at,
+			       d.os_info, d.app_version, d.last_seen_at, d.created_at, d.revoked_at, d.revoke_reason,
+			       ac.code_hint, ac.template,
+			       COALESCE(ds.revoked_at IS NULL AND ds.expires_at > now(), false)
+			FROM devices d
+			LEFT JOIN device_sessions ds ON ds.device_id = d.id
+			LEFT JOIN activation_codes ac ON ac.id = ds.activation_code_id
+			WHERE d.tenant_id = $1
+			ORDER BY (d.status = 'revoked'), d.created_at DESC
 		`, tenantID)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		list = []row{}
 		for rows.Next() {
 			var r row
-			if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Status, &r.Pairing, &r.ExpiresAt); err != nil {
+			if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Status, &r.Pairing, &r.ExpiresAt,
+				&r.OSInfo, &r.AppVersion, &r.LastSeenAt, &r.CreatedAt, &r.RevokedAt, &r.RevokeReason,
+				&r.CodeHint, &r.Template, &r.SessionActive); err != nil {
 				return err
 			}
 			list = append(list, r)
@@ -570,9 +591,66 @@ func (s *Service) handleListDevices(c echo.Context) error {
 		return rows.Err()
 	})
 	if err != nil {
+		s.log.Error("listar dispositivos", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "error al listar dispositivos")
 	}
 	return c.JSON(http.StatusOK, list)
+}
+
+// handleRevokeDevice desvincula un dispositivo del negocio (M1.8):
+//   - el dispositivo queda "revoked" (sus tokens dejan de servir de inmediato: /device/*
+//     y el login con ese device_id verifican el estado en cada petición);
+//   - se revoca su sesión de dispositivo y las sesiones de usuario ligadas a él;
+//   - la app recibe {"wipe": true} en su siguiente contacto y borra sus datos locales.
+func (s *Service) handleRevokeDevice(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	actorID := middleware.GetUserID(c)
+	id := c.Param("id")
+	var payload struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.Bind(&payload)
+	reason := strings.TrimSpace(payload.Reason)
+	if len(reason) > 200 {
+		reason = reason[:200]
+	}
+	if reason == "" {
+		reason = "desvinculado desde el panel"
+	}
+	ctx := c.Request().Context()
+	var name string
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `
+			UPDATE devices
+			SET status = 'revoked', revoked_at = now(), revoke_reason = $3,
+			    pairing_code = NULL, pairing_expires_at = NULL, pin_hash = NULL
+			WHERE id::text = $1 AND tenant_id = $2 AND status <> 'revoked'
+			RETURNING name
+		`, id, tenantID, reason).Scan(&name); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE device_sessions SET revoked_at = now(), revoke_reason = 'device_revoked'
+			WHERE device_id::text = $1 AND tenant_id = $2 AND revoked_at IS NULL
+		`, id, tenantID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE refresh_token_families SET revoked_at = now(), revoke_reason = 'device_revoked'
+			WHERE device_id::text = $1 AND tenant_id = $2 AND revoked_at IS NULL
+		`, id, tenantID)
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return echo.NewHTTPError(http.StatusNotFound, "dispositivo no encontrado o ya desvinculado")
+		}
+		s.log.Error("desvincular dispositivo", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo desvincular el dispositivo")
+	}
+	s.auditAsync(context.Background(), tenantID, actorID, "user", id, "device.revoked", "device", id,
+		map[string]interface{}{"ip": c.RealIP(), "name": name, "reason": reason}, "critical")
+	return c.JSON(http.StatusOK, map[string]string{"id": id, "status": "revoked"})
 }
 
 func (s *Service) handleCreatePairing(c echo.Context) error {

@@ -4,13 +4,14 @@
   import QRCode from 'qrcode';
 
   let {
-    devices, lastCode, staff, tenant, onPair, onSaveTenant, onCreateUser, onPatchUser,
+    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser,
   }: {
     devices: Device[];
     lastCode: string | null;
     staff: Staff[];
     tenant: TenantSettings | null;
     onPair: (name: string, type: string) => void;
+    onRevokeDevice: (id: string, reason: string) => Promise<void>;
     onSaveTenant: (t: Partial<TenantSettings>) => void;
     onCreateUser: (p: { email: string; password: string; full_name: string; role: string }) => void;
     onPatchUser: (id: string, p: { role?: string; status?: string }) => void;
@@ -77,6 +78,26 @@
   $effect(() => {
     void loadCodes();
   });
+
+  // ─── Desvincular dispositivos (M1.8) ──────────────────────────────────────
+  let revoking = $state<Device | null>(null);
+  let revokeReason = $state('');
+
+  function askRevoke(d: Device) {
+    revoking = d;
+    revokeReason = '';
+  }
+
+  async function confirmRevoke(e: Event) {
+    e.preventDefault();
+    if (!revoking) return;
+    await onRevokeDevice(revoking.id, revokeReason.trim());
+    revoking = null;
+  }
+
+  function when(iso?: string | null) {
+    return iso ? new Date(iso).toLocaleString() : '—';
+  }
 
   let name = $state('POS Caja 1');
   let type = $state('pos');
@@ -287,16 +308,52 @@
     </select>
     <button class="btn-solid" type="submit">Generar pairing</button>
   </form>
+  {#if revoking}
+    <form class="revoke-box" onsubmit={confirmRevoke}>
+      <strong>¿Desvincular «{revoking.name}»?</strong>
+      <p>
+        El dispositivo deja de funcionar de inmediato y, en cuanto se conecte, borra los datos del negocio
+        que tenga guardados. Para volver a usarlo hará falta un código de activación nuevo.
+      </p>
+      <input bind:value={revokeReason} maxlength="200" placeholder="Motivo (opcional): extravío, cambio de equipo…" />
+      <div class="inline">
+        <button class="btn-solid danger" type="submit">Desvincular</button>
+        <button class="btn-outline" type="button" onclick={() => (revoking = null)}>Cancelar</button>
+      </div>
+    </form>
+  {/if}
   <table class="ui-table">
-    <thead><tr><th>Nombre</th><th>Tipo</th><th>Estado</th><th>Código</th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Tipo</th><th>Origen</th><th>Sistema / versión</th><th>Último uso</th><th>Estado</th><th></th></tr></thead>
     <tbody>
       {#each devices as d}
-        <tr>
+        <tr class:revoked={d.status === 'revoked'}>
           <td>{d.name}</td>
           <td>{d.type}</td>
-          <td><span class="status-pill {d.status === 'active' ? 'success' : d.status === 'pending' ? 'warning' : 'danger'}">{d.status}</span></td>
-          <td class="money">{d.pairing_code || '—'}</td>
+          <td class="money">
+            {#if d.activation_code_hint}
+              Código ····{d.activation_code_hint}{d.activation_template ? ` · ${d.activation_template}` : ''}
+            {:else if d.pairing_code}
+              Pairing {d.pairing_code}
+            {:else}
+              —
+            {/if}
+          </td>
+          <td>{[d.os_info, d.app_version].filter(Boolean).join(' · ') || '—'}</td>
+          <td>{when(d.last_seen_at)}</td>
+          <td>
+            <span class="status-pill {d.status === 'active' ? 'success' : d.status === 'pending' ? 'warning' : 'danger'}">
+              {d.status === 'active' ? 'Activo' : d.status === 'pending' ? 'Pendiente' : 'Desvinculado'}
+            </span>
+            {#if d.status === 'revoked' && d.revoke_reason}<div class="muted small-note">{d.revoke_reason}</div>{/if}
+          </td>
+          <td>
+            {#if d.status !== 'revoked'}
+              <button type="button" class="btn-outline" onclick={() => askRevoke(d)}>Desvincular</button>
+            {/if}
+          </td>
         </tr>
+      {:else}
+        <tr><td colspan="7" class="muted">Aún no hay dispositivos.</td></tr>
       {/each}
     </tbody>
   </table>
@@ -316,6 +373,11 @@
   .code-box strong { display: block; font-family: var(--font-mono); font-size: 32px; letter-spacing: 0.2em; margin: 6px 0; }
   .code-box .activation-code { font-size: clamp(18px, 5vw, 28px); letter-spacing: 0.08em; word-break: break-all; }
   .small { font-size: 13px; margin: 0 0 10px; }
+  .revoke-box { border: 2px solid var(--danger, #dc2626); padding: 14px 16px; margin-bottom: 12px; background: #fff; display: flex; flex-direction: column; gap: 8px; max-width: 640px; }
+  .revoke-box p { font-size: 13px; margin: 0; }
+  .btn-solid.danger { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); }
+  tr.revoked td { opacity: 0.6; }
+  .small-note { font-size: 11px; }
   .qr { width: 180px; height: 180px; margin: 8px 0; background: #fff; }
   .qr :global(svg) { width: 100%; height: 100%; }
   .error-text { color: var(--danger, #dc2626); font-size: 13px; margin: 0 0 10px; }

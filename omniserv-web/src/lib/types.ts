@@ -31,6 +31,16 @@ export interface Device {
   status: string;
   pairing_code?: string | null;
   pairing_expires_at?: string | null;
+  os_info?: string | null;
+  app_version?: string | null;
+  last_seen_at?: string | null;
+  created_at?: string;
+  revoked_at?: string | null;
+  revoke_reason?: string | null;
+  /** Si se activó con código de plantilla (M1): últimos 4 caracteres y plantilla. */
+  activation_code_hint?: string | null;
+  activation_template?: string | null;
+  session_active?: boolean;
 }
 
 export interface User {

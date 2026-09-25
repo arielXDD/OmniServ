@@ -493,6 +493,17 @@
     }
   }
 
+  // M1.8: desvincular un dispositivo. La app del teléfono borra sus datos al siguiente contacto.
+  async function revokeDevice(id: string, reason: string) {
+    try {
+      await api(`/auth/devices/${id}/revoke`, 'POST', { reason });
+      notify('Dispositivo desvinculado');
+      await loadAll();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo desvincular', 'error');
+    }
+  }
+
   const canCharge = $derived(user?.role === 'owner' || user?.role === 'admin' || user?.role === 'cajero');
   const showMgmt = $derived(user?.role === 'owner' || user?.role === 'admin');
   const navOps = $derived((() => {
@@ -698,7 +709,7 @@
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
-          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
         {:else if tab === 'tienda'}
           <TiendaCliente
             {catalog}
