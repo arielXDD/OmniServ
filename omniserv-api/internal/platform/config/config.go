@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -37,8 +38,13 @@ type DatabaseConfig struct {
 	Name     string
 	MaxConns int32
 	MinConns int32
-	// DSN completo construido desde los campos anteriores
+	// DSN de la API: rol de aplicación sin privilegios (DB_APP_USER / DB_APP_PASSWORD).
 	DSN string
+	// AdminDSN: usuario de migraciones y seed (DB_USER / DB_PASSWORD). La API no lo usa.
+	AdminDSN string
+	// AppUserFallback es true si no se configuró DB_APP_USER y la API usa DB_USER
+	// (solo se permite en desarrollo).
+	AppUserFallback bool
 }
 
 type RedisConfig struct {
@@ -106,19 +112,30 @@ func Load() (*Config, error) {
 	dbName := requireEnv("DB_NAME")
 	maxConns := parseInt32(getEnv("DB_MAX_CONNS", "25"))
 	minConns := parseInt32(getEnv("DB_MIN_CONNS", "5"))
+	// La API se conecta con el rol de aplicación (omniserv_app), nunca con el
+	// superusuario de migraciones: si no, la RLS no aplica (hallazgo C1).
+	appUser := getEnv("DB_APP_USER", "")
+	appPass := getEnv("DB_APP_PASSWORD", "")
+	fallback := false
+	if appUser == "" {
+		appUser, appPass, fallback = dbUser, dbPass, true
+	}
 
+	dsn := func(u, pw string) string {
+		return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
+			url.QueryEscape(u), url.QueryEscape(pw), dbHost, dbPort, dbName)
+	}
 	cfg.Database = DatabaseConfig{
-		User:     dbUser,
-		Password: dbPass,
-		Host:     dbHost,
-		Port:     dbPort,
-		Name:     dbName,
-		MaxConns: maxConns,
-		MinConns: minConns,
-		DSN: fmt.Sprintf(
-			"postgres://%s:%s@%s:%s/%s?sslmode=disable",
-			dbUser, dbPass, dbHost, dbPort, dbName,
-		),
+		User:            appUser,
+		Password:        appPass,
+		Host:            dbHost,
+		Port:            dbPort,
+		Name:            dbName,
+		MaxConns:        maxConns,
+		MinConns:        minConns,
+		DSN:             dsn(appUser, appPass),
+		AdminDSN:        dsn(dbUser, dbPass),
+		AppUserFallback: fallback,
 	}
 
 	redisHost := getEnv("REDIS_HOST", "localhost")
@@ -179,6 +196,9 @@ func Load() (*Config, error) {
 
 	// ─── Validación de seguridad en producción ──────────────────────────────────────────
 	if !cfg.App.IsDevelopment() {
+		if cfg.Database.AppUserFallback {
+			return nil, fmt.Errorf("inseguro: DB_APP_USER y DB_APP_PASSWORD son obligatorios en producción (la API no puede usar el usuario de migraciones)")
+		}
 		if cfg.Database.Password == "omniserv_dev_password" {
 			return nil, fmt.Errorf("inseguro: no se permite la contraseña de base de datos por defecto en producción")
 		}

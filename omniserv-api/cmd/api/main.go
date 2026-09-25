@@ -60,6 +60,22 @@ func main() {
 	}
 	defer pool.Close()
 
+	// La RLS solo protege si la API NO es superusuario ni tiene BYPASSRLS (hallazgo C1).
+	role, err := pool.CurrentRole(ctx)
+	if err != nil {
+		log.Fatal("no se pudo verificar el rol de base de datos", zap.Error(err))
+	}
+	if role.Superuser || role.BypassRLS {
+		if !cfg.App.IsDevelopment() {
+			log.Fatal("la API no puede conectarse con un rol superusuario o con BYPASSRLS: configure DB_APP_USER",
+				zap.String("rol", role.Name))
+		}
+		log.Warn("INSEGURO: la API está conectada con un rol que se salta la RLS; configure DB_APP_USER=omniserv_app",
+			zap.String("rol", role.Name))
+	} else {
+		log.Info("rol de base de datos sin privilegios de RLS", zap.String("rol", role.Name))
+	}
+
 	// ─── 5. Servidor HTTP ─────────────────────────────────────────────────────────
 	srv := server.New(cfg, log)
 	e := srv.Echo()

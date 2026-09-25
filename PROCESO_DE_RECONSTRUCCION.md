@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-24 (sesión 2).
+Última actualización: 2026-09-24 (sesión 3).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -23,7 +23,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | Fase | Objetivo | Estado | Avance |
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
-| **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | ❌ | 0 / 7 |
+| **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🔧 | 4 / 7 |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 11 |
 | **M1** | Activación de la app móvil por código de plantilla | ❌ | 0 / 8 |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
@@ -56,10 +56,10 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Hallazgo | Archivos | Estado |
 | -- | ----- | -------- | -------- | ------ |
-| F1.1 | La API se conecta como `omniserv_app` (sin superusuario) y el superusuario queda solo para migraciones | C1 | `.env.example`, `docker-compose*.yml`, `config.go` | ❌ |
-| F1.2 | Función `SECURITY DEFINER` (o rol `omniserv_auth`) para login, refresh, PIN y auditoría sin tenant | C1 | `migrations/014_*.sql`, `auth.go` | ❌ |
-| F1.3 | `customer.upsert` sin escritura entre tenants (`WHERE customers.tenant_id = EXCLUDED.tenant_id`) | C1 | `sync.go` | ❌ |
-| F1.4 | Tests de integración "tenant A no ve ni modifica datos de tenant B" en cada módulo | C1 | `omniserv-api/internal/**/..._test.go` | ❌ |
+| F1.1 | La API se conecta como `omniserv_app` (sin superusuario) y el superusuario queda solo para migraciones | C1 | `.env.example`, `docker-compose*.yml`, `config.go` | ✅ |
+| F1.2 | Función `SECURITY DEFINER` (o rol `omniserv_auth`) para login, refresh, PIN y auditoría sin tenant (+ vista `alert_events` con `security_invoker`) | C1 | `migrations/014_rls_efectiva_auth_definer.*.sql`, `auth.go` | ✅ |
+| F1.3 | `customer.upsert` sin escritura entre tenants (`WHERE customers.tenant_id = EXCLUDED.tenant_id`) | C1 | `sync.go` | ✅ |
+| F1.4 | Tests de integración "tenant A no ve ni modifica datos de tenant B" en cada módulo | C1 | `omniserv-api/internal/**/..._test.go` | ✅ |
 | F1.5 | TLS real: Caddy delante con Let's Encrypt, o `StartTLS()` en `main.go`; `IPExtractor` con proxy de confianza | C5, M1 | `cmd/api/main.go`, `server.go`, `docker-compose.prod.yml`, `Caddyfile` | ❌ |
 | F1.6 | Rate limit en Redis por cuenta, dispositivo e IP para login, MFA, PIN, pairing y activación | M1 | `server.go`, nuevo `internal/platform/ratelimit` | ❌ |
 | F1.7 | MFA: reautenticación para setup y disable, secreto cifrado, 5 intentos máximo y MFA obligatorio para superadmin y owners | H3 | `auth.go`, `totp.go` | ❌ |
@@ -158,7 +158,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 | Dice `estado-implementacion.md` | Realidad (2026-09-24) | Se corrige en |
 | ------------------------------- | --------------------- | ------------- |
-| Rol DB no superuser `omniserv_app` ✅ | El rol existe, pero la API se conecta como `omniserv` (superusuario), así que la RLS no aplica | F1.1 – F1.2 |
+| Rol DB no superuser `omniserv_app` ✅ | El rol existe, pero la API se conecta como `omniserv` (superusuario), así que la RLS no aplica | F1.1 – F1.2 ✅ |
 | TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 |
 | PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 ✅ (ya no emite tokens) |
 | MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 |
@@ -221,6 +221,23 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **Fase 1**, empezando por **F1.1** (API conectada como `omniserv_app`).
 
 **Commit:** `fix(api): cerrar agujeros críticos de la fase 0 (JWT, PIN, módulos, roles, ventas)`
+
+### 2026-09-24: Sesión 3 · Fase 1 (aislamiento real entre negocios)
+
+**Plan de la sesión**
+- F1.1 API conectada como `omniserv_app` (sin superusuario ni `BYPASSRLS`), con chequeo al arrancar.
+- F1.2 Migración 014: funciones `SECURITY DEFINER` para login, refresh, superadmin y listado de plataforma; quitar `WithSuperAdmin` de las rutas de negocio.
+- F1.3 `customer.upsert` sin escritura entre tenants.
+- F1.4 Tests de integración "tenant A no ve ni modifica datos de tenant B".
+- Si queda tiempo: F1.5 → F1.7.
+
+**Hecho (bloque 1: F1.1 – F1.4)**
+- ✅ **F1.1** La API usa `DB_APP_USER`/`DB_APP_PASSWORD` (rol `omniserv_app`); `DB_USER` queda para migraciones y seed (`AdminDSN`). Al arrancar consulta `pg_roles`: en producción se niega a iniciar si el rol es superusuario o tiene `BYPASSRLS`, en desarrollo lo avisa. `DB_APP_*` es obligatorio en producción (`config.go` y `docker-compose.prod.yml`). `.env.example` documentado; en el `.env` local se generó una contraseña aleatoria para `omniserv_app`.
+- ✅ **F1.2** Migración `014_rls_efectiva_auth_definer`: funciones `SECURITY DEFINER` con `search_path` fijo y `EXECUTE` solo para `omniserv_app` (`auth_lookup_user`, `auth_refresh_lookup`, `auth_lookup_superadmin`, `auth_get_superadmin`, `platform_list_tenants`); la política de `tenants` ya no deja ver todo sin tenant; `REVOKE` de `superadmins` y `schema_migrations`. `WithSuperAdmin` pasó a `WithNoTenant` (solo filas con `tenant_id` NULL y las funciones); refresh, logout, revocación y auditoría usan `WithTenant`. `WithTenant("")` ahora falla (`ErrNoTenant`). La rotación del refresh solo procede si la fila sigue sin revocar (evita doble rotación en paralelo, parte de M6).
+- 🆕 Hallazgo nuevo corregido en la misma migración: la vista `alert_events` era del superusuario y **se saltaba la RLS** (el rol de la API veía las alertas de todos los negocios). Ahora es `security_invoker = true`.
+- ✅ **F1.3** `customer.upsert`: `ON CONFLICT ... WHERE customers.tenant_id = EXCLUDED.tenant_id`, rechaza si no afectó filas, valida `id` UUID y nombre.
+- ✅ **F1.4** `internal/platform/db/isolation_integration_test.go` (`make test-integration`): siembra dos negocios con filas en las 28 tablas/vistas con `tenant_id` y verifica con `omniserv_app` que A no lee, modifica ni borra datos de B; escrituras cruzadas (insertar con tenant ajeno, mover filas, upsert de cliente ajeno) fallan; sin tenant no se ve nada; `superadmins`/`schema_migrations` inaccesibles; las funciones de auth funcionan. **31/31 en verde.**
+- Regresión: el script de ataques de la Fase 0 volvió a dar **46/46** con la API conectada como `omniserv_app`, sin errores de RLS en el log y con la auditoría escribiéndose.
 
 ---
 

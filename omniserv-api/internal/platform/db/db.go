@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,6 +12,26 @@ import (
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
 )
+
+// ErrNoTenant se devuelve si se intenta abrir una transacción de negocio sin tenant.
+var ErrNoTenant = errors.New("db: tenant_id vacío en WithTenant")
+
+// RoleInfo describe los privilegios del rol con el que está conectada la API.
+type RoleInfo struct {
+	Name      string
+	Superuser bool
+	BypassRLS bool
+}
+
+// CurrentRole consulta el rol de la conexión. La API debe correr con un rol sin
+// SUPERUSER ni BYPASSRLS; si no, la RLS no protege nada (hallazgo C1).
+func (p *Pool) CurrentRole(ctx context.Context) (RoleInfo, error) {
+	var ri RoleInfo
+	err := p.QueryRow(ctx, `
+		SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user
+	`).Scan(&ri.Name, &ri.Superuser, &ri.BypassRLS)
+	return ri, err
+}
 
 // Pool encapsula el pool de conexiones PostgreSQL.
 type Pool struct {
@@ -62,6 +83,10 @@ func New(ctx context.Context, cfg *config.DatabaseConfig, log *zap.Logger) (*Poo
 //
 //	db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error { ... })
 func (p *Pool) WithTenant(ctx context.Context, tenantID string, fn func(pgx.Tx) error) error {
+	// Sin tenant la RLS no dejaría ver nada; es un error de programación, no un caso válido.
+	if tenantID == "" {
+		return ErrNoTenant
+	}
 	conn, err := p.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("adquirir conexión: %w", err)
@@ -92,9 +117,12 @@ func (p *Pool) WithTenant(ctx context.Context, tenantID string, fn func(pgx.Tx) 
 	return tx.Commit(ctx)
 }
 
-// WithSuperAdmin ejecuta fn dentro de una transacción sin restricción de tenant.
-// SOLO para operaciones de plataforma (superadmin). tenant_id queda vacío → RLS ve NULL.
-func (p *Pool) WithSuperAdmin(ctx context.Context, fn func(pgx.Tx) error) error {
+// WithNoTenant ejecuta fn en una transacción SIN tenant (app.tenant_id vacío → NULL).
+// Con el rol omniserv_app la RLS solo deja ver/escribir filas con tenant_id NULL
+// (p. ej. auditoría de plataforma) y llamar a las funciones SECURITY DEFINER de la
+// migración 014 (login, refresh, superadmin). NO da acceso a datos de ningún negocio.
+// Con el superusuario (seed, migraciones) la RLS no aplica.
+func (p *Pool) WithNoTenant(ctx context.Context, fn func(pgx.Tx) error) error {
 	conn, err := p.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("adquirir conexión: %w", err)

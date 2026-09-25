@@ -27,7 +27,10 @@ func main() {
 	}
 
 	log, _ := logger.New(cfg.Log.Level, cfg.Log.Format)
-	pool, err := db.New(context.Background(), &cfg.Database, log)
+	// El seed escribe en varios negocios y en superadmins: usa el usuario de migraciones.
+	adminCfg := cfg.Database
+	adminCfg.DSN = adminCfg.AdminDSN
+	pool, err := db.New(context.Background(), &adminCfg, log)
 	if err != nil {
 		panic(err)
 	}
@@ -37,7 +40,7 @@ func main() {
 
 	// Seed Tenant Demo
 	var tenantID string
-	err = pool.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+	err = pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		// 1. Insert or get tenant
 		err := tx.QueryRow(ctx, `SELECT id FROM tenants WHERE slug = 'demo-salon' AND deleted_at IS NULL`).Scan(&tenantID)
 		if err != nil {

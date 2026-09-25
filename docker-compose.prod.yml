@@ -37,6 +37,9 @@ services:
       DB_PORT: "5432"
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      # La API se conecta con el rol sin privilegios (la RLS aplica); obligatorio en producción.
+      DB_APP_USER: ${DB_APP_USER:?DB_APP_USER es obligatorio}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD es obligatorio}
       DB_NAME: ${DB_NAME}
       REDIS_HOST: redis
       REDIS_PORT: "6379"

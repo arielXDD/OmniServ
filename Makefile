@@ -13,7 +13,7 @@ ifneq (,$(wildcard ./.env))
 endif
 
 .PHONY: help up down logs db-shell redis-shell migrate migrate-down \
-        migrate-create build run dev test lint keys clean
+        migrate-create build run dev test test-integration lint keys clean
 
 ## ─── Ayuda ──────────────────────────────────────────────────────────────────
 help: ## Muestra esta ayuda
@@ -70,6 +70,9 @@ dev: ## Ejecutar con recarga automática (requiere: go install github.com/air-ve
 
 test: ## Correr tests
 	cd $(APP_DIR) && go test ./... -v -race -count=1
+
+test-integration: ## Tests de aislamiento entre negocios (requiere Postgres local y DB_APP_USER)
+	cd $(APP_DIR) && OMNISERV_INTEGRATION=1 go test ./internal/platform/db/ -run Aislamiento -v -count=1
 
 lint: ## Lint (requiere: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest)
 	cd $(APP_DIR) && golangci-lint run ./...

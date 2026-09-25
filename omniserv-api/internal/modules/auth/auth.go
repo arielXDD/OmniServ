@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
@@ -172,18 +173,16 @@ func (s *Service) handleLogin(c echo.Context) error {
 	var userID, tenantID, name, role, passwordHash string
 	var modules []string
 	var mfaEnabled bool
-	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+	// Aún no hay tenant: la búsqueda pasa por la función SECURITY DEFINER (migración 014).
+	err := s.db.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT u.id::text, u.tenant_id::text, u.full_name, u.role, u.password_hash, COALESCE(t.modules, '{}'), u.mfa_enabled
-			FROM users u
-			JOIN tenants t ON t.id = u.tenant_id
-			WHERE u.email = $1
-			  AND u.deleted_at IS NULL
-			  AND u.status = 'active'
-			  AND t.status = 'active'
-			LIMIT 1
+			SELECT user_id::text, tenant_id::text, full_name, role, password_hash, modules, mfa_enabled
+			FROM auth_lookup_user($1)
 		`, req.Email).Scan(&userID, &tenantID, &name, &role, &passwordHash, &modules, &mfaEnabled)
 	})
+	if err != nil && err != pgx.ErrNoRows {
+		s.log.Error("login: buscar usuario", zap.Error(err))
+	}
 	if err != nil {
 		// Timing-safe: hacer el compare igual aunque el usuario no exista
 		// para no filtrar si el email está registrado.
@@ -370,9 +369,9 @@ func (s *Service) handlePlatformLogin(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
 	}
 	var id, name, hash string
-	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+	err := s.db.WithNoTenant(c.Request().Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(c.Request().Context(), `
-			SELECT id::text, full_name, password_hash FROM superadmins WHERE email = $1
+			SELECT id::text, full_name, password_hash FROM auth_lookup_superadmin($1)
 		`, payload.Email).Scan(&id, &name, &hash)
 	})
 	if err != nil {
@@ -412,10 +411,9 @@ func (s *Service) handlePlatformTenants(c echo.Context) error {
 		Modules []string `json:"modules"`
 	}
 	var list []row
-	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+	err := s.db.WithNoTenant(c.Request().Context(), func(tx pgx.Tx) error {
 		rows, err := tx.Query(c.Request().Context(), `
-			SELECT id::text, name, slug, status, plan, COALESCE(modules, '{}')
-			FROM tenants WHERE deleted_at IS NULL ORDER BY name
+			SELECT id::text, name, slug, status, plan, modules FROM platform_list_tenants()
 		`)
 		if err != nil {
 			return err
@@ -452,23 +450,28 @@ func (s *Service) handleRefresh(c echo.Context) error {
 	var familyID, userID, tenantID, deviceID, audience string
 	var generation int
 	var expiresAt time.Time
+	var revoked bool
 
-	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+	// Aún no hay tenant: se busca por hash con la función SECURITY DEFINER (migración 014).
+	err := s.db.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT id, user_id, tenant_id, COALESCE(device_id::text,''),
-			       audience, generation, expires_at
-			FROM refresh_token_families
-			WHERE token_hash = $1
-			  AND revoked_at IS NULL
-		`, tokenHash).Scan(&familyID, &userID, &tenantID, &deviceID, &audience, &generation, &expiresAt)
+			SELECT family_id::text, user_id::text, tenant_id::text, COALESCE(device_id::text,''),
+			       audience, generation, expires_at, revoked
+			FROM auth_refresh_lookup($1)
+		`, tokenHash).Scan(&familyID, &userID, &tenantID, &deviceID, &audience, &generation, &expiresAt, &revoked)
 	})
-
 	if err != nil {
-		// Puede ser reuse de un token ya rotado → buscar si existe revocado
-		s.detectAndRevokeFamily(ctx, tokenHash)
-		s.log.Warn("refresh token no encontrado o posible reuse",
-			zap.String("ip", c.RealIP()),
-		)
+		if err != pgx.ErrNoRows {
+			s.log.Error("refresh: buscar familia", zap.Error(err))
+			return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo renovar la sesión")
+		}
+		s.log.Warn("refresh token desconocido", zap.String("ip", c.RealIP()))
+		return echo.NewHTTPError(http.StatusUnauthorized, "refresh token inválido")
+	}
+	if revoked {
+		// Reuse de un token ya rotado o revocado → revocar todas las sesiones del usuario.
+		s.revokeOnReuse(ctx, tenantID, userID)
+		s.log.Warn("posible reuse de refresh token", zap.String("ip", c.RealIP()))
 		return echo.NewHTTPError(http.StatusUnauthorized, "refresh token inválido")
 	}
 
@@ -505,6 +508,9 @@ func (s *Service) handleRefresh(c echo.Context) error {
 	// Revocar el token actual (rotación: emitir uno nuevo)
 	newRefreshToken, err := s.rotateRefreshToken(ctx, familyID, userID, tenantID, deviceID, audience, generation)
 	if err != nil {
+		if errors.Is(err, errRefreshAlreadyRotated) {
+			return echo.NewHTTPError(http.StatusUnauthorized, "refresh token inválido")
+		}
 		return fmt.Errorf("rotar refresh token: %w", err)
 	}
 
@@ -527,14 +533,15 @@ func (s *Service) handleLogout(c echo.Context) error {
 	refreshToken := s.readRefreshToken(c)
 	ctx := c.Request().Context()
 
-	if refreshToken != "" {
+	// Solo se revoca un refresh del propio usuario y negocio (el superadmin no tiene refresh).
+	if tid := middleware.GetTenantID(c); refreshToken != "" && tid != "" {
 		tokenHash := hashToken(refreshToken)
-		_ = s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+		_ = s.db.WithTenant(ctx, tid, func(tx pgx.Tx) error {
 			_, err := tx.Exec(ctx, `
 				UPDATE refresh_token_families
 				SET revoked_at = now(), revoke_reason = 'logout'
-				WHERE token_hash = $1
-			`, tokenHash)
+				WHERE token_hash = $1 AND user_id = $2 AND tenant_id = $3 AND revoked_at IS NULL
+			`, tokenHash, middleware.GetUserID(c), tid)
 			return err
 		})
 	}
@@ -826,7 +833,7 @@ func (s *Service) handlePatchUser(c echo.Context) error {
 
 // revokeUserSessions revoca todas las familias de refresh token activas de un usuario.
 func (s *Service) revokeUserSessions(ctx context.Context, tenantID, userID, reason string) error {
-	return s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+	return s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE refresh_token_families
 			SET revoked_at = now(), revoke_reason = $3
@@ -849,9 +856,9 @@ func (s *Service) handleMe(c echo.Context) error {
 	userID := middleware.GetUserID(c)
 	if middleware.GetUserRole(c) == "superadmin" {
 		var info UserInfo
-		err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
+		err := s.db.WithNoTenant(c.Request().Context(), func(tx pgx.Tx) error {
 			return tx.QueryRow(c.Request().Context(), `
-				SELECT id::text, full_name FROM superadmins WHERE id = $1
+				SELECT id::text, full_name FROM auth_get_superadmin($1)
 			`, userID).Scan(&info.ID, &info.Name)
 		})
 		if err != nil {
@@ -971,7 +978,7 @@ func (s *Service) issueRefreshToken(ctx context.Context, userID, tenantID, devic
 		devIDPtr = &deviceID
 	}
 
-	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO refresh_token_families
 			    (user_id, tenant_id, device_id, token_hash, generation, audience, expires_at)
@@ -991,14 +998,18 @@ func (s *Service) rotateRefreshToken(ctx context.Context, familyID, userID, tena
 	newHash := hashToken(newToken)
 	expiresAt := time.Now().Add(s.cfg.RefreshExpiry)
 
-	err := s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
-		// Revocar token actual
-		if _, err := tx.Exec(ctx, `
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		// Revocar token actual; si otra petición ya lo rotó, no se emite otro.
+		tag, err := tx.Exec(ctx, `
 			UPDATE refresh_token_families
 			SET revoked_at = now(), revoke_reason = 'rotated'
-			WHERE id = $1
-		`, familyID); err != nil {
+			WHERE id = $1 AND tenant_id = $2 AND revoked_at IS NULL
+		`, familyID, tenantID)
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return errRefreshAlreadyRotated
 		}
 
 		var devIDPtr *string
@@ -1007,7 +1018,7 @@ func (s *Service) rotateRefreshToken(ctx context.Context, familyID, userID, tena
 		}
 
 		// Insertar nueva generación
-		_, err := tx.Exec(ctx, `
+		_, err = tx.Exec(ctx, `
 			INSERT INTO refresh_token_families
 			    (user_id, tenant_id, device_id, token_hash, generation, audience, expires_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -1021,34 +1032,18 @@ func (s *Service) rotateRefreshToken(ctx context.Context, familyID, userID, tena
 	return newToken, nil
 }
 
-// detectAndRevokeFamily detecta reuse de refresh token revocado → revoca toda la familia.
-func (s *Service) detectAndRevokeFamily(ctx context.Context, tokenHash string) {
-	_ = s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
-		var userID, tenantID string
-		err := tx.QueryRow(ctx, `
-			SELECT user_id, tenant_id FROM refresh_token_families
-			WHERE token_hash = $1 AND revoked_at IS NOT NULL
-		`, tokenHash).Scan(&userID, &tenantID)
-		if err != nil {
-			return nil // no encontrado, no hacer nada
-		}
+// errRefreshAlreadyRotated: el refresh se rotó en paralelo (dos pestañas); se trata como inválido.
+var errRefreshAlreadyRotated = errors.New("refresh token ya rotado")
 
-		// Revocar toda la familia del usuario en este tenant
-		_, err = tx.Exec(ctx, `
-			UPDATE refresh_token_families
-			SET revoked_at = now(), revoke_reason = 'reuse_detected'
-			WHERE user_id = $1 AND tenant_id = $2 AND revoked_at IS NULL
-		`, userID, tenantID)
-		if err != nil {
-			return err
-		}
-
-		// Audit crítico
-		s.auditAsync(ctx, tenantID, userID, "system", "",
-			"auth.refresh_reuse_detected", "user", userID,
-			map[string]interface{}{"action": "all_sessions_revoked"}, "critical")
-		return nil
-	})
+// revokeOnReuse se llama cuando se presenta un refresh ya revocado: revoca todas
+// las sesiones del usuario en su negocio y lo audita como crítico.
+func (s *Service) revokeOnReuse(ctx context.Context, tenantID, userID string) {
+	if err := s.revokeUserSessions(ctx, tenantID, userID, "reuse_detected"); err != nil {
+		s.log.Error("revocar sesiones por reuse de refresh", zap.Error(err))
+	}
+	s.auditAsync(ctx, tenantID, userID, "system", "",
+		"auth.refresh_reuse_detected", "user", userID,
+		map[string]interface{}{"action": "all_sessions_revoked"}, "critical")
 }
 
 func (s *Service) setRefreshCookie(c echo.Context, token string) {
@@ -1112,7 +1107,13 @@ func (s *Service) auditAsync(ctx context.Context, tenantID, actorID, actorType, 
 	}
 
 	go func() {
-		_ = s.db.WithSuperAdmin(context.Background(), func(tx pgx.Tx) error {
+		// Con tenant: la fila se escribe bajo la RLS de ese negocio.
+		// Sin tenant (superadmin/sistema): tenant_id NULL, permitido por la política de audit_logs.
+		run := s.db.WithNoTenant
+		if tenantID != "" {
+			run = func(ctx context.Context, fn func(pgx.Tx) error) error { return s.db.WithTenant(ctx, tenantID, fn) }
+		}
+		_ = run(context.Background(), func(tx pgx.Tx) error {
 			var tenIDPtr, actIDPtr, devIDPtr, resIDPtr *string
 			if tenantID != "" {
 				tenIDPtr = &tenantID

@@ -7,7 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v4"
@@ -438,8 +441,17 @@ func (s *Service) applyCustomerUpsert(ctx context.Context, tenantID, actorID str
 		return fmt.Errorf("payload de cliente inválido")
 	}
 
+	if _, err := uuid.Parse(p.ID); err != nil {
+		return fmt.Errorf("id de cliente inválido")
+	}
+	if strings.TrimSpace(p.FullName) == "" {
+		return fmt.Errorf("nombre de cliente requerido")
+	}
+
 	return s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
+		// El UPDATE solo aplica si el cliente existente es del mismo negocio (hallazgo C1):
+		// un id de otro tenant no se sobrescribe (además la RLS lo impediría).
+		tag, err := tx.Exec(ctx, `
 			INSERT INTO customers (id, tenant_id, full_name, phone, email, notes)
 			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (id) DO UPDATE SET
@@ -448,8 +460,15 @@ func (s *Service) applyCustomerUpsert(ctx context.Context, tenantID, actorID str
 			    email     = EXCLUDED.email,
 			    notes     = EXCLUDED.notes,
 			    updated_at = now()
+			WHERE customers.tenant_id = EXCLUDED.tenant_id
 		`, p.ID, tenantID, p.FullName, nilIfEmpty(p.Phone), nilIfEmpty(p.Email), p.Notes)
-		return err
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("id de cliente en uso")
+		}
+		return nil
 	})
 }
 

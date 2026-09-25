@@ -594,7 +594,13 @@ func (s *Service) auditAsync(tenantID, actorID, action, resourceType, resourceID
 	}
 
 	go func() {
-		_ = s.db.WithSuperAdmin(context.Background(), func(tx pgx.Tx) error {
+		// Con tenant: la fila se escribe bajo la RLS de ese negocio.
+		// Sin tenant (superadmin/sistema): tenant_id NULL, permitido por la política de audit_logs.
+		run := s.db.WithNoTenant
+		if tenantID != "" {
+			run = func(ctx context.Context, fn func(pgx.Tx) error) error { return s.db.WithTenant(ctx, tenantID, fn) }
+		}
+		_ = run(context.Background(), func(tx pgx.Tx) error {
 			var tenIDPtr, actIDPtr, resIDPtr *string
 			if tenantID != "" {
 				tenIDPtr = &tenantID
