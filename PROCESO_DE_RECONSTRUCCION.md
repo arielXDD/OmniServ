@@ -24,7 +24,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 2 / 12 (F2.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 3 / 12 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
@@ -73,7 +73,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ✅ |
 | F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | 🟡 |
 | F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false`; inyectar `LICENSE_PUBKEY_B64` en el build de release (sin ella ninguna licencia es válida) | H7 | ✅ |
-| F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
+| F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ✅ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
 | F2.6 | CSP en Tauri | M5 | ❌ |
 | F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh (el nil pointer y los errores de venta/sync ya se corrigieron en F0.1/F0.7; faltan el resto de módulos y el `FOR UPDATE`) | M6, M7, M8 | ❌ |
@@ -164,7 +164,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 | PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 ✅ (ya no emite tokens) |
 | MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 ✅ (obligatorio para owner y superadmin en producción) |
 | Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 🟡 (ya en `flutter_secure_storage`; falta probar en teléfono) |
-| Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 |
+| Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 ✅ (anclas de confianza en la misma conexión, siempre en release) |
 | PII cifrada con pgcrypto ✅ | Las funciones existen, pero ningún handler las usa | F2.5 |
 | Audit log append-only ✅ | Se inserta en una goroutine (puede perderse) y no hay restricción de `UPDATE`/`DELETE` | F2.10 |
 | Cuarentena: sync valida `device_id` ✅ | `device_id` viene del body y no se verifica | F0.7 ✅ (sale del token y se verifica) |
@@ -355,6 +355,23 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **F2.4** (pinning SPKI con pin de respaldo) o **M2.1** (base local cifrada).
 
 **Commit:** `fix(mobile): build de release sin tráfico en claro, URL fija y firma propia (F2.3)`
+
+### 2026-09-25: Sesión 9 · Pinning TLS correcto
+
+**Plan de la sesión**
+- F2.4 Reemplazar el pinning actual (socket aparte + hash del certificado completo) por uno dentro de la misma conexión, que sobreviva a las renovaciones de Let's Encrypt y tenga respaldo.
+
+**Hecho**
+- ✅ **F2.4** Nuevo `lib/services/tls_pinning.dart`: **pinning de anclas de confianza** en la misma conexión. El `SecurityContext` no carga las raíces del sistema, solo las de `lib/config/tls_anchors.dart`; BoringSSL valida cadena y nombre de host como siempre y `badCertificateCallback` rechaza todo. Se activa siempre en release (en debug con `--dart-define=TLS_PINNING=true`); las anclas se pueden reemplazar con `TLS_TRUST_ANCHORS_B64` (si el override está mal formado, se usan las por defecto). Se eliminó el pinning viejo (socket aparte = TOCTOU, hash del certificado completo que se rompía en cada renovación, opcional) y la dependencia `crypto`.
+  - **Por qué anclas y no SPKI del certificado:** en `dart:io`, `badCertificateCallback` solo se llama cuando la validación ya falló y solo ve la hoja; y Caddy genera una clave nueva en cada renovación, así que fijar la SPKI de la hoja rompería la app cada ~60 días. Fijar las raíces de Let's Encrypt cumple el objetivo (ninguna otra CA, pública o de usuario, sirve para interceptar) y sobrevive a renovaciones y a la rotación de intermedios.
+  - **Anclas (con respaldo):** ISRG Root X1 y X2 (verificadas contra letsencrypt.org, el almacén de Windows y el bundle de Mozilla) y la nueva generación **Root YR / Root YE**: se detectó que Let's Encrypt ya emite con YE2 → Root YE (con firma cruzada de X2); YE/YR se verificaron comprobando que sus versiones con firma cruzada tienen la misma clave y que esa firma valida con X2/X1. Así la app no deja de conectar cuando Let's Encrypt retire las firmas cruzadas.
+- Verificado: `flutter analyze` sin problemas, **49** tests en verde y **9/9** pruebas reales contra internet (`OMNISERV_NET_TEST=1`): con pinning un sitio de Let's Encrypt conecta; **google.com (certificado válido de otra CA) se rechaza**; sin pinning el mismo sitio conecta (control); con una CA ajena como única ancla se rechaza; con solo X2 o solo Root YE la cadena actual conecta. Documentado en `RELEASE.md` (cómo cambiar de CA sin dejar la app sin conexión).
+
+**Pendiente / notas**
+- Cambiar de CA en el servidor exige publicar antes una versión de la app con las nuevas anclas (ver `RELEASE.md`).
+- Siguiente: **F2.5** (cifrado real de PII) o **M2.1** (base local cifrada en la app).
+
+**Commit:** `fix(mobile): pinning TLS por anclas de Let's Encrypt en la misma conexión (F2.4)`
 
 ---
 

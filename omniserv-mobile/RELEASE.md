@@ -8,6 +8,7 @@ El build de release está endurecido (tarea F2.3 de `PROCESO_DE_RECONSTRUCCION.m
 | CAs instaladas por el usuario | **No se confía** en ellas | Sí (para inspeccionar tráfico) |
 | URL del servidor | **Fija** (`API_BASE_URL`, solo `https://`), no se puede cambiar en la app | Editable |
 | Clave pública de licencias | **Obligatoria** (`LICENSE_PUBKEY_B64`) | La de `omniserv-api/keys/public.pem` |
+| Pinning TLS | **Solo raíces de Let's Encrypt** (ISRG X1, X2, YR, YE) en la misma conexión (`lib/config/tls_anchors.dart`) | Sin pinning (API local por HTTP o CA interna de Caddy); se prueba con `--dart-define=TLS_PINNING=true` |
 | Respaldo de Android / transferencia a otro equipo | **Desactivado** (`allowBackup=false`, `data_extraction_rules.xml`) | Desactivado |
 | Firma | **Keystore propia** del negocio; sin ella el build falla | Clave de debug |
 
@@ -53,3 +54,13 @@ El script se niega a compilar sin `API_BASE_URL` https o si `LICENSE_PUBKEY_FILE
 `LICENSE_PUBKEY_FILE` es la clave **pública** del servidor de producción (la que firma las licencias).
 El comando compila con `--obfuscate` y guarda los símbolos en `build/symbols` (necesarios para leer
 reportes de errores; no se publican).
+
+## Pinning TLS (F2.4)
+
+La app en release solo confía en las raíces de Let's Encrypt, que emite el certificado de la API
+vía Caddy. **Si algún día el servidor usa otra CA**, primero publica una versión de la app que
+también confíe en ella (agrégala en `lib/config/tls_anchors.dart` o compila con
+`--dart-define=TLS_TRUST_ANCHORS_B64=$(base64 -w0 raices.pem)`), espera a que se actualicen los
+teléfonos y recién después cambia el certificado. Si se hace al revés, la app deja de conectar.
+
+Prueba contra internet: `OMNISERV_NET_TEST=1 flutter test test/tls_pinning_test.dart`.
