@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -63,6 +64,9 @@ type JWTConfig struct {
 	Issuer            string
 	Audiences         []string
 	SuperAdminAudience string
+	// MFARequiredRoles (MFA_REQUIRED_ROLES): roles que no pueden entrar sin MFA.
+	// Por defecto "owner,superadmin" en producción y vacío en desarrollo.
+	MFARequiredRoles []string
 }
 
 type RateLimitConfig struct {
@@ -91,6 +95,9 @@ type SuperAdminBootstrap struct {
 type TLSConfig struct {
 	CertPath string // TLS_CERT_PATH: ruta al certificado PEM (fullchain)
 	KeyPath  string // TLS_KEY_PATH: ruta a la clave privada PEM
+	// TrustedProxies (TRUSTED_PROXIES): IPs o CIDR del proxy TLS (Caddy) del que se
+	// acepta X-Forwarded-For. Vacío = se ignora X-Forwarded-For y se usa la IP directa.
+	TrustedProxies []string
 }
 
 // Load carga la configuración desde variables de entorno.
@@ -162,6 +169,14 @@ func Load() (*Config, error) {
 		Audiences:          audiences,
 		SuperAdminAudience: getEnv("JWT_SUPERADMIN_AUDIENCE", "omniserv-admin"),
 	}
+	mfaDefault := "owner,superadmin"
+	if cfg.App.IsDevelopment() {
+		mfaDefault = ""
+	}
+	if v, ok := os.LookupEnv("MFA_REQUIRED_ROLES"); ok {
+		mfaDefault = v
+	}
+	cfg.JWT.MFARequiredRoles = splitList(mfaDefault)
 
 	ratePS, _ := strconv.ParseFloat(getEnv("RATE_LIMIT_PER_SECOND", "20"), 64)
 	rateBurst, _ := strconv.Atoi(getEnv("RATE_LIMIT_BURST", "50"))
@@ -188,8 +203,14 @@ func Load() (*Config, error) {
 	}
 
 	cfg.TLS = TLSConfig{
-		CertPath: getEnv("TLS_CERT_PATH", ""),
-		KeyPath:  getEnv("TLS_KEY_PATH", ""),
+		CertPath:       getEnv("TLS_CERT_PATH", ""),
+		KeyPath:        getEnv("TLS_KEY_PATH", ""),
+		TrustedProxies: splitList(getEnv("TRUSTED_PROXIES", "")),
+	}
+	for _, p := range cfg.TLS.TrustedProxies {
+		if _, err := ParseIPOrCIDR(p); err != nil {
+			return nil, fmt.Errorf("TRUSTED_PROXIES: %q no es una IP ni un CIDR válido", p)
+		}
 	}
 
 	cfg.EncryptKey = getEnv("APP_ENCRYPT_KEY", "")
@@ -208,9 +229,11 @@ func Load() (*Config, error) {
 		if cfg.App.Domain == "localhost" || cfg.App.Domain == "" {
 			return nil, fmt.Errorf("inseguro: APP_DOMAIN debe estar configurado para TLS y CORS en producción")
 		}
-		// TLS obligatorio en producción
-		if cfg.TLS.CertPath == "" || cfg.TLS.KeyPath == "" {
-			return nil, fmt.Errorf("inseguro: TLS_CERT_PATH y TLS_KEY_PATH son obligatorios en producción")
+		// TLS obligatorio en producción: o la API termina TLS (TLS_CERT_PATH/KEY) o
+		// está detrás de un proxy TLS de confianza (TRUSTED_PROXIES, p. ej. Caddy).
+		directTLS := cfg.TLS.CertPath != "" && cfg.TLS.KeyPath != ""
+		if !directTLS && len(cfg.TLS.TrustedProxies) == 0 {
+			return nil, fmt.Errorf("inseguro: en producción configure TRUSTED_PROXIES (API detrás de Caddy) o TLS_CERT_PATH y TLS_KEY_PATH")
 		}
 		// Clave de cifrado PII obligatoria en producción
 		if len(cfg.EncryptKey) < 32 {
@@ -254,4 +277,32 @@ func parseInt32(s string) int32 {
 func parseInt(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
+}
+
+// splitList separa una lista por comas ignorando espacios y elementos vacíos.
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// ParseIPOrCIDR acepta "10.0.0.5" o "10.0.0.0/24" y devuelve la red correspondiente.
+func ParseIPOrCIDR(v string) (*net.IPNet, error) {
+	if strings.Contains(v, "/") {
+		_, n, err := net.ParseCIDR(v)
+		return n, err
+	}
+	ip := net.ParseIP(v)
+	if ip == nil {
+		return nil, fmt.Errorf("IP inválida: %s", v)
+	}
+	bits := 32
+	if ip.To4() == nil {
+		bits = 128
+	}
+	return &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)}, nil
 }

@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/logger"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
 	"github.com/ariel/omniserv-api/internal/platform/server"
 	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
@@ -76,6 +78,24 @@ func main() {
 		log.Info("rol de base de datos sin privilegios de RLS", zap.String("rol", role.Name))
 	}
 
+	// ─── 4b. Redis: límites de intentos compartidos entre instancias ─────────────
+	var limiter ratelimit.Limiter
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     cfg.Redis.Addr,
+		Password: cfg.Redis.Password,
+		DB:       cfg.Redis.DB,
+	})
+	defer rdb.Close()
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		if !cfg.App.IsDevelopment() {
+			log.Fatal("Redis es obligatorio en producción para limitar intentos", zap.Error(err))
+		}
+		log.Warn("Redis no disponible: límites de intentos en memoria (solo desarrollo)", zap.Error(err))
+		limiter = ratelimit.NewMemory()
+	} else {
+		limiter = ratelimit.NewRedis(rdb, log)
+	}
+
 	// ─── 5. Servidor HTTP ─────────────────────────────────────────────────────────
 	srv := server.New(cfg, log)
 	e := srv.Echo()
@@ -94,11 +114,11 @@ func main() {
 	api := e.Group("/api/v1")
 
 	// Módulo: Auth
-	authSvc, err := auth.NewService(pool, &cfg.JWT, log)
+	authSvc, err := auth.NewService(pool, &cfg.JWT, cfg.EncryptKey, log)
 	if err != nil {
 		log.Fatal("error inicializando módulo auth", zap.Error(err))
 	}
-	authSvc.RegisterRoutes(api)
+	authSvc.RegisterRoutes(api, limiter)
 
 	// Módulo: POS
 	posSvc := pos.NewService(pool, cfg, log)
@@ -134,7 +154,16 @@ func main() {
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.
 	go func() {
-		if err := srv.Start(); err != nil {
+		start := srv.Start
+		if srv.UseTLS() {
+			// TLS directo en la API (sin proxy delante).
+			start = srv.StartTLS
+		} else if !cfg.App.IsDevelopment() {
+			// Producción sin certificados: la validación de config exige TRUSTED_PROXIES,
+			// es decir, la API solo escucha en la red interna detrás de Caddy (TLS).
+			log.Info("TLS terminado por el proxy de confianza", zap.Strings("trusted_proxies", cfg.TLS.TrustedProxies))
+		}
+		if err := start(); err != nil {
 			// ErrServerClosed es el error normal al hacer Shutdown; no es fatal.
 			log.Info("servidor HTTP detenido", zap.Error(err))
 		}

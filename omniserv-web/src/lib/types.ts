@@ -46,6 +46,16 @@ export interface LoginResponse {
   token_type: string;
   expires_in_seconds: number;
   user: User;
+  /** El usuario tiene MFA: falta el código (paso 2 del login). */
+  mfa_required?: boolean;
+  /** El rol exige MFA y aún no está configurado: hay que darlo de alta. */
+  mfa_setup_required?: boolean;
+  mfa_token?: string;
+}
+
+export interface MFASetup {
+  secret: string;
+  otpauth_url: string;
 }
 
 export interface CatalogItem {

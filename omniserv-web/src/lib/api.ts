@@ -1,4 +1,4 @@
-import type { LoginResponse, User } from './types';
+import type { LoginResponse, MFASetup, User } from './types';
 
 const API = '/api/v1';
 
@@ -56,7 +56,7 @@ export async function api<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if (res.status === 401 && !retried && path !== '/auth/login' && path !== '/auth/refresh') {
+  if (res.status === 401 && !retried && !path.startsWith('/auth/login') && path !== '/auth/refresh') {
     const ok = await tryRefresh();
     if (ok) return api<T>(path, method, body, true);
   }
@@ -90,12 +90,35 @@ export async function tryRefresh(): Promise<boolean> {
   }
 }
 
+/**
+ * Paso 1 del login. Si la cuenta tiene MFA (o su rol lo exige y falta darlo de alta),
+ * no hay sesión todavía: se devuelve mfa_token para el paso 2.
+ */
 export async function login(email: string, password: string): Promise<LoginResponse> {
   const data = await api<LoginResponse>('/auth/login', 'POST', {
     email,
     password,
     audience: 'web',
   });
+  if (!data.mfa_required && !data.mfa_setup_required) setSession(data.access_token, data.user);
+  return data;
+}
+
+/** Paso 2: código TOTP de una cuenta con MFA activo. */
+export async function loginMFA(mfaToken: string, code: string): Promise<LoginResponse> {
+  const data = await api<LoginResponse>('/auth/login/mfa', 'POST', { mfa_token: mfaToken, code });
+  setSession(data.access_token, data.user);
+  return data;
+}
+
+/** Alta obligatoria de MFA durante el login: genera el secreto. */
+export async function loginMFASetup(mfaToken: string): Promise<MFASetup> {
+  return api<MFASetup>('/auth/login/mfa/setup', 'POST', { mfa_token: mfaToken });
+}
+
+/** Alta obligatoria de MFA: confirma el primer código y abre la sesión. */
+export async function loginMFAActivate(mfaToken: string, code: string): Promise<LoginResponse> {
+  const data = await api<LoginResponse>('/auth/login/mfa/activate', 'POST', { mfa_token: mfaToken, code });
   setSession(data.access_token, data.user);
   return data;
 }

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 	"time"
 
@@ -26,6 +27,7 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
+	e.IPExtractor = IPExtractor(cfg.TLS.TrustedProxies)
 
 	// ─── Middlewares globales ────────────────────────────────────────────────
 	e.Use(middleware.RequestID())
@@ -122,6 +124,27 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 	return &Server{echo: e, cfg: cfg, log: log}
 }
 
+// IPExtractor decide de dónde sale la IP del cliente (rate limit, logs, auditoría).
+// Solo se lee X-Forwarded-For si la conexión viene de un proxy de confianza
+// (TRUSTED_PROXIES); si no, se usa la IP de la conexión y el header se ignora,
+// así un cliente no puede falsear su IP (hallazgo M1).
+func IPExtractor(trusted []string) echo.IPExtractor {
+	if len(trusted) == 0 {
+		return echo.ExtractIPDirect()
+	}
+	opts := []echo.TrustOption{
+		echo.TrustLoopback(false),
+		echo.TrustLinkLocal(false),
+		echo.TrustPrivateNet(false),
+	}
+	for _, p := range trusted {
+		if n, err := config.ParseIPOrCIDR(p); err == nil {
+			opts = append(opts, echo.TrustIPRange(n))
+		}
+	}
+	return echo.ExtractIPFromXFFHeader(opts...)
+}
+
 // Echo devuelve la instancia de Echo para registrar rutas desde los módulos.
 func (s *Server) Echo() *echo.Echo {
 	return s.echo
@@ -144,6 +167,7 @@ func (s *Server) StartTLS() error {
 		zap.String("cert", s.cfg.TLS.CertPath),
 		zap.String("key", s.cfg.TLS.KeyPath),
 	)
+	s.echo.TLSServer.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	return s.echo.StartTLS(addr, s.cfg.TLS.CertPath, s.cfg.TLS.KeyPath)
 }
 

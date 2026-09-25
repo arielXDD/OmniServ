@@ -4,7 +4,8 @@
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
     LogOut, Sparkles, Store, Sliders,
   } from 'lucide-svelte';
-  import { api, login, logout, getUser, tryRefresh } from './lib/api';
+  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh } from './lib/api';
+  import type { LoginResponse, MFASetup } from './lib/types';
   import { NativePOS } from './lib/native';
   import { WebOutbox } from './lib/outbox';
   import type {
@@ -49,8 +50,14 @@
   let tenant = $state<TenantSettings | null>(null);
   let activeTicket = $state<TicketResponse | null>(null);
 
-  let email = $state('admin@demo.com');
-  let password = $state('OmniServ2026!');
+  // Credenciales demo precargadas solo en desarrollo (hallazgo H6).
+  let email = $state(import.meta.env.DEV ? 'admin@demo.com' : '');
+  let password = $state(import.meta.env.DEV ? 'OmniServ2026!' : '');
+  // Login en dos pasos (MFA): 'code' = pedir código; 'setup' = alta obligatoria.
+  let mfaStep = $state<'none' | 'code' | 'setup'>('none');
+  let mfaToken = $state('');
+  let mfaCode = $state('');
+  let mfaSetup = $state<MFASetup | null>(null);
   let shiftModal = $state(false);
   let closeModal = $state(false);
   let openingAmount = $state('2000.00');
@@ -116,18 +123,58 @@
     loading = false;
   });
 
+  async function enterSession(data: LoginResponse) {
+    mfaStep = 'none';
+    mfaToken = '';
+    mfaCode = '';
+    mfaSetup = null;
+    password = '';
+    user = data.user;
+    showPlan = false;
+    tab = data.user.role === 'cajero' ? 'pos' : 'inicio';
+    notify(`Bienvenido, ${data.user.full_name}`);
+    await loadAll();
+  }
+
   async function onLogin(e: Event) {
     e.preventDefault();
     try {
       const data = await login(email, password);
-      user = data.user;
-      showPlan = false;
-      tab = data.user.role === 'cajero' ? 'pos' : 'inicio';
-      notify(`Bienvenido, ${data.user.full_name}`);
-      await loadAll();
+      if (data.mfa_required && data.mfa_token) {
+        mfaToken = data.mfa_token;
+        mfaStep = 'code';
+        return;
+      }
+      if (data.mfa_setup_required && data.mfa_token) {
+        mfaToken = data.mfa_token;
+        mfaSetup = await loginMFASetup(mfaToken);
+        mfaStep = 'setup';
+        return;
+      }
+      await enterSession(data);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Credenciales inválidas', 'error');
     }
+  }
+
+  async function onMFASubmit(e: Event) {
+    e.preventDefault();
+    try {
+      const data = mfaStep === 'setup'
+        ? await loginMFAActivate(mfaToken, mfaCode.trim())
+        : await loginMFA(mfaToken, mfaCode.trim());
+      await enterSession(data);
+    } catch (err) {
+      mfaCode = '';
+      notify(err instanceof Error ? err.message : 'Código inválido', 'error');
+    }
+  }
+
+  function cancelMFA() {
+    mfaStep = 'none';
+    mfaToken = '';
+    mfaCode = '';
+    mfaSetup = null;
   }
 
   async function onLogout() {
@@ -493,13 +540,43 @@
           <p>Tu negocio, en todas partes</p>
         </div>
       </div>
-      <form onsubmit={onLogin}>
-        <label for="login-email">Correo</label>
-        <input id="login-email" type="email" bind:value={email} required />
-        <label for="login-password">Contraseña</label>
-        <input id="login-password" type="password" bind:value={password} required />
-        <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
-      </form>
+      {#if mfaStep === 'none'}
+        <form onsubmit={onLogin}>
+          <label for="login-email">Correo</label>
+          <input id="login-email" type="email" bind:value={email} required />
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" type="password" bind:value={password} required />
+          <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
+        </form>
+      {:else}
+        <form onsubmit={onMFASubmit}>
+          {#if mfaStep === 'setup' && mfaSetup}
+            <p class="mfa-help">
+              Tu rol requiere verificación en dos pasos. Agrega esta clave en tu app de
+              autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y escribe
+              el código de 6 dígitos que muestre.
+            </p>
+            <code class="mfa-secret">{mfaSetup.secret}</code>
+            <a class="mfa-link" href={mfaSetup.otpauth_url}>Abrir en la app de autenticación</a>
+          {:else}
+            <p class="mfa-help">Escribe el código de 6 dígitos de tu app de autenticación.</p>
+          {/if}
+          <label for="login-mfa">Código</label>
+          <input
+            id="login-mfa"
+            bind:value={mfaCode}
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            required
+          />
+          <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">
+            {mfaStep === 'setup' ? 'Activar y entrar' : 'Verificar'}
+          </button>
+          <button type="button" class="btn-outline" style="width:100%;margin-top:6px" onclick={cancelMFA}>Volver</button>
+        </form>
+      {/if}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showPlan = true)}>Arma tu plan</button>
         <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showGallery = true)}>Ver Plantillas 🎨</button>
@@ -702,6 +779,9 @@
   .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .login-card { width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--divider-subtle); border-radius: 4px; }
   .login-card form { display: flex; flex-direction: column; gap: 8px; }
+  .mfa-help { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0; }
+  .mfa-secret { display: block; padding: 10px; border: 1px solid var(--divider-subtle); border-radius: 4px; font-size: 14px; letter-spacing: 1px; word-break: break-all; text-align: center; user-select: all; }
+  .mfa-link { font-size: 12px; text-align: center; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
   .plan-link { width: 100%; margin-top: 14px; padding: 10px; }
   .brand, .brand-side { display: flex; align-items: center; gap: 10px; }

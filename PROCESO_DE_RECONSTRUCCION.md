@@ -23,8 +23,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | Fase | Objetivo | Estado | Avance |
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
-| **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🔧 | 4 / 7 |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 11 |
+| **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 12 |
 | **M1** | Activación de la app móvil por código de plantilla | ❌ | 0 / 8 |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
@@ -60,9 +60,9 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F1.2 | Función `SECURITY DEFINER` (o rol `omniserv_auth`) para login, refresh, PIN y auditoría sin tenant (+ vista `alert_events` con `security_invoker`) | C1 | `migrations/014_rls_efectiva_auth_definer.*.sql`, `auth.go` | ✅ |
 | F1.3 | `customer.upsert` sin escritura entre tenants (`WHERE customers.tenant_id = EXCLUDED.tenant_id`) | C1 | `sync.go` | ✅ |
 | F1.4 | Tests de integración "tenant A no ve ni modifica datos de tenant B" en cada módulo | C1 | `omniserv-api/internal/**/..._test.go` | ✅ |
-| F1.5 | TLS real: Caddy delante con Let's Encrypt, o `StartTLS()` en `main.go`; `IPExtractor` con proxy de confianza | C5, M1 | `cmd/api/main.go`, `server.go`, `docker-compose.prod.yml`, `Caddyfile` | ❌ |
-| F1.6 | Rate limit en Redis por cuenta, dispositivo e IP para login, MFA, PIN, pairing y activación | M1 | `server.go`, nuevo `internal/platform/ratelimit` | ❌ |
-| F1.7 | MFA: reautenticación para setup y disable, secreto cifrado, 5 intentos máximo y MFA obligatorio para superadmin y owners | H3 | `auth.go`, `totp.go` | ❌ |
+| F1.5 | TLS real: Caddy delante con Let's Encrypt, o `StartTLS()` en `main.go`; `IPExtractor` con proxy de confianza (falta probar Let's Encrypt con un dominio real → M6.1) | C5, M1 | `cmd/api/main.go`, `server.go`, `docker-compose.prod.yml`, `Caddyfile` | 🟡 |
+| F1.6 | Rate limit en Redis por cuenta, dispositivo e IP para login, MFA, PIN, pairing y activación | M1 | `server.go`, nuevo `internal/platform/ratelimit` | ✅ |
+| F1.7 | MFA: reautenticación para setup y disable, secreto cifrado, 5 intentos máximo y MFA obligatorio para superadmin y owners | H3 | `auth.go`, `totp.go` | ✅ |
 
 ---
 
@@ -80,6 +80,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.8 | `.dockerignore` + healthcheck que funcione en distroless; `sslmode` configurable | M2, M10 | ❌ |
 | F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit | M11 | ❌ |
 | F2.10 | Auditoría transaccional y *append-only*, backups cifrados y alertas de seguridad | Bajos | ❌ |
+| F2.12 | MFA: impedir reutilizar el mismo código TOTP dentro de su ventana (guardar el último contador usado) | H3 | ❌ |
 | F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado (hoy el outbox web no manda dispositivo y Tauri manda `"pos-desktop"`), porque `/sync/batch` ahora exige el claim `did` | H5 | ❌ |
 
 ---
@@ -159,9 +160,9 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 | Dice `estado-implementacion.md` | Realidad (2026-09-24) | Se corrige en |
 | ------------------------------- | --------------------- | ------------- |
 | Rol DB no superuser `omniserv_app` ✅ | El rol existe, pero la API se conecta como `omniserv` (superusuario), así que la RLS no aplica | F1.1 – F1.2 ✅ |
-| TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 |
+| TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 🟡 (Caddy + `StartTLS`; falta dominio real) |
 | PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 ✅ (ya no emite tokens) |
-| MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 |
+| MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 ✅ (obligatorio para owner y superadmin en producción) |
 | Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 |
 | Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 |
 | PII cifrada con pgcrypto ✅ | Las funciones existen, pero ningún handler las usa | F2.5 |
@@ -238,6 +239,21 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - ✅ **F1.3** `customer.upsert`: `ON CONFLICT ... WHERE customers.tenant_id = EXCLUDED.tenant_id`, rechaza si no afectó filas, valida `id` UUID y nombre.
 - ✅ **F1.4** `internal/platform/db/isolation_integration_test.go` (`make test-integration`): siembra dos negocios con filas en las 28 tablas/vistas con `tenant_id` y verifica con `omniserv_app` que A no lee, modifica ni borra datos de B; escrituras cruzadas (insertar con tenant ajeno, mover filas, upsert de cliente ajeno) fallan; sin tenant no se ve nada; `superadmins`/`schema_migrations` inaccesibles; las funciones de auth funcionan. **31/31 en verde.**
 - Regresión: el script de ataques de la Fase 0 volvió a dar **46/46** con la API conectada como `omniserv_app`, sin errores de RLS en el log y con la auditoría escribiéndose.
+
+**Hecho (bloque 2: F1.5 – F1.7)**
+- 🟡 **F1.5** `Caddyfile` + servicio `caddy` en `docker-compose.prod.yml` (Let's Encrypt automático, IP fija `172.28.0.10`); la API ya no publica puertos en producción. `e.IPExtractor`: sin `TRUSTED_PROXIES` usa la IP de la conexión e **ignora** `X-Forwarded-For`/`X-Real-IP`; con proxies, solo acepta el header si la conexión viene de ellos. `main.go` llama a `StartTLS()` (TLS ≥ 1.2) si hay certificados. En producción se exige `TRUSTED_PROXIES` o `TLS_CERT_PATH/KEY`. Verificado en local: Caddy con CA interna → TLS 1.3 y el `X-Forwarded-For: 6.6.6.6` falso no llega a la API; `StartTLS` con certificado autofirmado → TLS 1.3, TLS 1.1 rechazado, HTTP plano → 400. Tests `server_test.go` y `config_test.go`. **Falta:** probar Let's Encrypt con un dominio real (M6.1).
+- ✅ **F1.6** Paquete `internal/platform/ratelimit` (Redis, ventana fija con script Lua atómico; respaldo en memoria si Redis falla; claves con hash, sin emails en Redis). Límites: login 20/5 min por IP y 10/15 min por cuenta; MFA 20/5 min por IP y 5/10 min por `mfa_token`; login de plataforma 10 y 5/15 min; refresh 60/min por IP; PIN 30/5 min por IP y 10/15 min por dispositivo; pairing 10/h por usuario; enroll 10/15 min por IP y usuario. 429 con `Retry-After`. Redis es obligatorio en producción. Verificado: tests unitarios + contra Redis local, y en la API el 11.º intento a una cuenta (aunque cambie la IP en `X-Forwarded-For` y las mayúsculas del email) → 429; el 6.º código MFA con el mismo token → 429. `/activation/redeem` aún no existe: usará este paquete en M1.3.
+- ✅ **F1.7** Migración `015_mfa_reforzado` + `auth/mfa.go` + `internal/platform/secretbox` (AES-256-GCM con contexto por usuario). Secreto nuevo queda **pendiente** hasta confirmarlo (reconfigurar no apaga el MFA); `/auth/mfa/setup` pide contraseña (+ código si ya hay MFA); nuevo `/auth/mfa/disable` con contraseña + código (prohibido para roles obligatorios); 10 intentos por usuario cada 15 min además del límite por token; `MFA_REQUIRED_ROLES` (por defecto `owner,superadmin` en producción, vacío en desarrollo): el login devuelve `mfa_setup_required` y un token de 5 min que solo sirve en `/auth/login/mfa/setup` y `/activate`. Superadmin con MFA (funciones `SECURITY DEFINER`) y login de plataforma auditado. Secretos heredados en claro se vuelven a cifrar al usarse. Panel web: pasos de código y alta de MFA en el login; móvil: mensaje claro si falta dar de alta el MFA. De paso, el panel web ya no precarga credenciales demo fuera de `DEV`. Verificado: **34/34** casos de extremo a extremo (incluido el superadmin) + 3/3 a través del proxy de Vite. No se pudo probar haciendo clic en el navegador (extensión de Chrome no conectada).
+- Regresión final: `go test ./...` (con integración) en verde, `flutter analyze` y `pnpm check` sin errores, script de la Fase 0 **46/46**.
+
+**Pendiente / notas**
+- F1.5 queda 🟡 hasta probar con un dominio real (M6.1).
+- Nueva tarea **F2.12**: evitar reutilizar el mismo código TOTP dentro de su ventana.
+- Las cuentas demo (`admin@demo.com` y el superadmin) quedaron **sin MFA** en la base local; en desarrollo el MFA no es obligatorio salvo que se defina `MFA_REQUIRED_ROLES`.
+- En el `.env` local se agregaron `DB_APP_USER`/`DB_APP_PASSWORD`. Falta `APP_ENCRYPT_KEY` (en desarrollo se usa una clave fija con aviso).
+- Siguiente: **Fase 2 (F2.1)** en paralelo con **M1 (M1.1)**.
+
+**Commit:** `fix(api): TLS con Caddy, límites de intentos en Redis y MFA reforzado (F1.5–F1.7)`
 
 ---
 

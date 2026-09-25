@@ -351,6 +351,11 @@ class AppState extends ChangeNotifier {
       if (data['mfa_required'] == true) {
         return LoginResult.mfa(data['mfa_token'] as String?);
       }
+      // Tu rol exige MFA y aún no lo configuraste: el alta se hace desde el panel web.
+      if (data['mfa_setup_required'] == true) {
+        return LoginResult.failure(
+            'Tu cuenta requiere verificación en dos pasos. Actívala primero desde el panel web.');
+      }
 
       final token = data['access_token'] ?? data['token'];
       if (token != null) {

@@ -1,0 +1,25 @@
+# ─── Caddy: terminador TLS delante de la API (hallazgo C5, tarea F1.5) ────────
+# Obtiene y renueva el certificado de Let's Encrypt automáticamente para APP_DOMAIN.
+# La API solo escucha en la red interna de Docker; Caddy es lo único publicado.
+#
+# Caddy reemplaza X-Forwarded-For con la IP real del cliente (ignora lo que mande
+# el cliente) y la API solo confía en ese header si la conexión viene de Caddy
+# (TRUSTED_PROXIES), así que la IP del rate limit y de la auditoría no se puede falsear.
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode gzip
+
+	# Solo TLS 1.2+ (valor por defecto de Caddy); HSTS lo agrega también la API.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	reverse_proxy api:8080 {
+		health_uri /health
+		health_interval 30s
+	}
+}

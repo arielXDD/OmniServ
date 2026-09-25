@@ -22,6 +22,8 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
+	"github.com/ariel/omniserv-api/internal/platform/secretbox"
 )
 
 // Service implementa la lógica de autenticación del módulo auth.
@@ -31,10 +33,14 @@ type Service struct {
 	privateKey *rsa.PrivateKey
 	publicKey  *rsa.PublicKey
 	log        *zap.Logger
+	rl         ratelimit.Limiter
+	box        *secretbox.Box
+	mfaRoles   map[string]bool
 }
 
 // NewService crea el servicio de auth cargando las claves RSA desde disco.
-func NewService(pool *db.Pool, cfg *config.JWTConfig, log *zap.Logger) (*Service, error) {
+// encryptKey (APP_ENCRYPT_KEY) cifra los secretos TOTP; en desarrollo puede venir vacía.
+func NewService(pool *db.Pool, cfg *config.JWTConfig, encryptKey string, log *zap.Logger) (*Service, error) {
 	privKeyBytes, err := readFile(cfg.PrivateKeyPath)
 	if err != nil {
 		return nil, fmt.Errorf("leer clave privada JWT: %w", err)
@@ -53,12 +59,28 @@ func NewService(pool *db.Pool, cfg *config.JWTConfig, log *zap.Logger) (*Service
 		return nil, fmt.Errorf("parsear clave pública JWT: %w", err)
 	}
 
+	if encryptKey == "" {
+		// Solo desarrollo: config.Load exige APP_ENCRYPT_KEY (≥32) en producción.
+		log.Warn("APP_ENCRYPT_KEY vacía: los secretos MFA se cifran con una clave de desarrollo")
+		encryptKey = "omniserv-clave-de-desarrollo-no-usar-en-produccion"
+	}
+	box, err := secretbox.New(encryptKey)
+	if err != nil {
+		return nil, fmt.Errorf("inicializar cifrado de secretos: %w", err)
+	}
+	mfaRoles := map[string]bool{}
+	for _, r := range cfg.MFARequiredRoles {
+		mfaRoles[r] = true
+	}
+
 	return &Service{
 		db:         pool,
 		cfg:        cfg,
 		privateKey: privKey,
 		publicKey:  pubKey,
 		log:        log,
+		box:        box,
+		mfaRoles:   mfaRoles,
 	}, nil
 }
 
@@ -94,7 +116,9 @@ type LoginResponse struct {
 	ExpiresIn    int      `json:"expires_in_seconds,omitempty"`
 	User         UserInfo `json:"user,omitempty"`
 	MFARequired  bool     `json:"mfa_required,omitempty"`
-	MFAToken     string   `json:"mfa_token,omitempty"`
+	// MFASetupRequired: el rol exige MFA y el usuario aún no lo configuró.
+	MFASetupRequired bool   `json:"mfa_setup_required,omitempty"`
+	MFAToken         string `json:"mfa_token,omitempty"`
 }
 
 type UserInfo struct {
@@ -127,7 +151,8 @@ type EnrollDeviceRequest struct {
 // ─── Handlers HTTP ────────────────────────────────────────────────────────────
 
 // RegisterRoutes registra los endpoints del módulo auth en el grupo de API.
-func (s *Service) RegisterRoutes(g *echo.Group) {
+func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
+	s.rl = rl
 	// Rutas de negocio: solo audiencias web/pos/mobile (nunca local_unlock ni superadmin).
 	tenantAuth := middleware.AuthJWT(s.publicKeyPEM(), s.cfg.Issuer, s.cfg.Audiences, s.cfg.SuperAdminAudience, s.log)
 	// Rutas de plataforma: solo la audiencia exclusiva del superadmin.
@@ -135,25 +160,51 @@ func (s *Service) RegisterRoutes(g *echo.Group) {
 	// Rutas comunes (me, logout): cualquiera de las dos.
 	anyAuth := middleware.AuthJWT(s.publicKeyPEM(), s.cfg.Issuer, append(append([]string{}, s.cfg.Audiences...), s.cfg.SuperAdminAudience), s.cfg.SuperAdminAudience, s.log)
 
-	g.POST("/auth/login", s.handleLogin)
-	g.POST("/auth/login/mfa", s.handleLoginMFA)
-	g.POST("/auth/platform/login", s.handlePlatformLogin)
+	// Límites de intentos por IP, cuenta y dispositivo (hallazgo M1, F1.6).
+	lim := func(scope string, rules ...ratelimit.Rule) echo.MiddlewareFunc {
+		return ratelimit.Middleware(rl, s.log, scope, rules...)
+	}
+	byIP := func(n int, w time.Duration) ratelimit.Rule {
+		return ratelimit.Rule{Name: "ip", Limit: n, Window: w, Key: ratelimit.ByIP}
+	}
+	byUser := func(n int, w time.Duration) ratelimit.Rule {
+		return ratelimit.Rule{Name: "user", Limit: n, Window: w, Key: ratelimit.ByContext(string(middleware.CtxUserID))}
+	}
+	loginLimit := lim("login", byIP(20, 5*time.Minute),
+		ratelimit.Rule{Name: "cuenta", Limit: 10, Window: 15 * time.Minute, Key: ratelimit.ByJSONField("email")})
+	mfaLimit := lim("mfa", byIP(20, 5*time.Minute),
+		ratelimit.Rule{Name: "token", Limit: 5, Window: 10 * time.Minute, Key: ratelimit.ByJSONField("mfa_token")})
+	platformLimit := lim("platform_login", byIP(10, 15*time.Minute),
+		ratelimit.Rule{Name: "cuenta", Limit: 5, Window: 15 * time.Minute, Key: ratelimit.ByJSONField("email")})
+	refreshLimit := lim("refresh", byIP(60, time.Minute))
+	pinLimit := lim("pin", byIP(30, 5*time.Minute),
+		ratelimit.Rule{Name: "dispositivo", Limit: 10, Window: 15 * time.Minute, Key: ratelimit.ByContext(string(middleware.CtxDeviceID))})
+	pairingLimit := lim("pairing", byUser(10, time.Hour))
+	enrollLimit := lim("enroll", byIP(10, 15*time.Minute), byUser(10, 15*time.Minute))
+
+	g.POST("/auth/login", s.handleLogin, loginLimit)
+	g.POST("/auth/login/mfa", s.handleLoginMFA, mfaLimit)
+	// Alta obligatoria de MFA durante el login (roles de MFA_REQUIRED_ROLES).
+	g.POST("/auth/login/mfa/setup", s.handleLoginMFASetup, mfaLimit)
+	g.POST("/auth/login/mfa/activate", s.handleLoginMFAActivate, mfaLimit)
+	g.POST("/auth/platform/login", s.handlePlatformLogin, platformLimit)
 	g.GET("/platform/tenants", s.handlePlatformTenants, platformAuth, middleware.RBAC("superadmin"))
 	g.POST("/auth/mfa/setup", s.handleMFASetup, tenantAuth, middleware.TenantBind(s.log))
 	g.POST("/auth/mfa/enable", s.handleMFAEnable, tenantAuth, middleware.TenantBind(s.log))
-	g.POST("/auth/refresh", s.handleRefresh)
+	g.POST("/auth/mfa/disable", s.handleMFADisable, tenantAuth, middleware.TenantBind(s.log))
+	g.POST("/auth/refresh", s.handleRefresh, refreshLimit)
 	g.POST("/auth/logout", s.handleLogout, anyAuth)
 	g.GET("/auth/me", s.handleMe, anyAuth)
 	g.GET("/users", s.handleListUsers, tenantAuth, middleware.TenantBind(s.log))
 	g.POST("/users", s.handleCreateUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.PATCH("/users/:id", s.handlePatchUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.GET("/auth/devices", s.handleListDevices, tenantAuth, middleware.TenantBind(s.log))
-	g.POST("/auth/devices/pairing", s.handleCreatePairing, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
-	g.POST("/auth/devices/enroll", s.handleEnrollDevice, tenantAuth)
+	g.POST("/auth/devices/pairing", s.handleCreatePairing, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"), pairingLimit)
+	g.POST("/auth/devices/enroll", s.handleEnrollDevice, tenantAuth, enrollLimit)
 	// PIN cajero: unlock local de terminal sin red (3.2)
 	g.POST("/auth/pin/set", s.handlePINSet, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("cajero", "admin", "owner"))
 	// Verificar PIN: exige sesión ligada a un dispositivo y ya no emite tokens (hallazgo C2).
-	g.POST("/auth/pin/verify", s.handlePINVerify, tenantAuth, middleware.TenantBind(s.log))
+	g.POST("/auth/pin/verify", s.handlePINVerify, tenantAuth, middleware.TenantBind(s.log), pinLimit)
 }
 
 // handleLogin autentica al usuario con email + password y emite access + refresh token.
@@ -223,11 +274,21 @@ func (s *Service) handleLogin(c echo.Context) error {
 	}
 
 	if mfaEnabled {
-		pending, err := s.issueAccessToken(userID, tenantID, role, req.Audience, req.DeviceID, modules, true)
+		pending, err := s.issueMFAToken(userID, tenantID, role, req.Audience, req.DeviceID, modules, false)
 		if err != nil {
 			return fmt.Errorf("emitir mfa token: %w", err)
 		}
 		return c.JSON(http.StatusOK, LoginResponse{MFARequired: true, MFAToken: pending})
+	}
+	// Rol con MFA obligatorio y sin MFA configurado: solo puede darlo de alta.
+	if s.mfaRequired(role) {
+		setup, err := s.issueMFAToken(userID, tenantID, role, req.Audience, req.DeviceID, modules, true)
+		if err != nil {
+			return fmt.Errorf("emitir mfa token: %w", err)
+		}
+		s.auditAsync(context.Background(), tenantID, userID, "user", req.DeviceID, "auth.mfa_setup_required",
+			"user", userID, map[string]interface{}{"ip": c.RealIP()}, "info")
+		return c.JSON(http.StatusOK, LoginResponse{MFASetupRequired: true, MFAToken: setup})
 	}
 
 	s.auditAsync(context.Background(), tenantID, userID, "user", req.DeviceID,
@@ -268,136 +329,6 @@ func (s *Service) respondLogin(c echo.Context, ctx context.Context, userID, tena
 			Role:     role,
 			Modules:  modules,
 		},
-	})
-}
-
-func (s *Service) handleLoginMFA(c echo.Context) error {
-	type req struct {
-		MFAToken string `json:"mfa_token"`
-		Code     string `json:"code"`
-	}
-	var payload req
-	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" || payload.Code == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token y code requeridos")
-	}
-	// Misma validación estricta que AuthJWT: RS256, emisor, expiración y audiencia.
-	claims, err := middleware.ParseToken(payload.MFAToken, s.publicKey, s.cfg.Issuer, s.cfg.Audiences)
-	if err != nil || !claims.MFAPending {
-		return echo.NewHTTPError(http.StatusUnauthorized, "mfa token inválido")
-	}
-	var secret string
-	err = s.db.WithTenant(c.Request().Context(), claims.TenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(c.Request().Context(), `
-			SELECT COALESCE(mfa_secret,'') FROM users WHERE id = $1 AND mfa_enabled = true
-		`, claims.UserID).Scan(&secret)
-	})
-	if err != nil || !verifyTOTP(secret, payload.Code) {
-		s.auditAsync(context.Background(), claims.TenantID, claims.UserID, "user", "", "auth.mfa_failed", "user", claims.UserID, map[string]interface{}{}, "warning")
-		return echo.NewHTTPError(http.StatusUnauthorized, "código MFA inválido")
-	}
-	var name string
-	var modules []string
-	_ = s.db.WithTenant(c.Request().Context(), claims.TenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(c.Request().Context(), `
-			SELECT u.full_name, COALESCE(t.modules, '{}')
-			FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1
-		`, claims.UserID).Scan(&name, &modules)
-	})
-	aud := claims.Audience[0]
-	s.auditAsync(context.Background(), claims.TenantID, claims.UserID, "user", claims.DeviceID, "auth.login", "user", claims.UserID, map[string]interface{}{"mfa": true}, "info")
-	return s.respondLogin(c, c.Request().Context(), claims.UserID, claims.TenantID, name, claims.Role, aud, claims.DeviceID, modules)
-}
-
-func (s *Service) handleMFASetup(c echo.Context) error {
-	tenantID := middleware.GetTenantID(c)
-	userID := middleware.GetUserID(c)
-	secret, err := generateTOTPSecret()
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo generar secreto")
-	}
-	var email string
-	_ = s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(c.Request().Context(), `SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
-			return err
-		}
-		_, err := tx.Exec(c.Request().Context(), `UPDATE users SET mfa_secret = $1, mfa_enabled = false WHERE id = $2`, secret, userID)
-		return err
-	})
-	return c.JSON(http.StatusOK, map[string]string{
-		"secret":     secret,
-		"otpauth_url": otpauthURL(email, secret),
-	})
-}
-
-func (s *Service) handleMFAEnable(c echo.Context) error {
-	tenantID := middleware.GetTenantID(c)
-	userID := middleware.GetUserID(c)
-	type req struct {
-		Code string `json:"code"`
-	}
-	var payload req
-	if err := c.Bind(&payload); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "code requerido")
-	}
-	var secret string
-	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(c.Request().Context(), `SELECT COALESCE(mfa_secret,'') FROM users WHERE id = $1`, userID).Scan(&secret); err != nil {
-			return err
-		}
-		if !verifyTOTP(secret, payload.Code) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "código inválido")
-		}
-		_, err := tx.Exec(c.Request().Context(), `UPDATE users SET mfa_enabled = true WHERE id = $1`, userID)
-		return err
-	})
-	if err != nil {
-		if he, ok := err.(*echo.HTTPError); ok {
-			return he
-		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo activar MFA")
-	}
-	return c.JSON(http.StatusOK, map[string]bool{"mfa_enabled": true})
-}
-
-func (s *Service) handlePlatformLogin(c echo.Context) error {
-	type req struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
-	}
-	var payload req
-	if err := c.Bind(&payload); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
-	}
-	var id, name, hash string
-	err := s.db.WithNoTenant(c.Request().Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(c.Request().Context(), `
-			SELECT id::text, full_name, password_hash FROM auth_lookup_superadmin($1)
-		`, payload.Email).Scan(&id, &name, &hash)
-	})
-	if err != nil {
-		_ = bcrypt.CompareHashAndPassword(dummyBcryptHash, []byte(payload.Password))
-		s.log.Warn("intento de login de plataforma fallido",
-			zap.String("email_fp", emailFingerprint(payload.Email)),
-			zap.String("ip", c.RealIP()),
-		)
-		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
-	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(payload.Password)) != nil {
-		s.log.Warn("intento de login de plataforma fallido",
-			zap.String("email_fp", emailFingerprint(payload.Email)),
-			zap.String("ip", c.RealIP()),
-		)
-		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
-	}
-	token, err := s.issueAccessToken(id, "", "superadmin", s.cfg.SuperAdminAudience, "", nil, false)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "token")
-	}
-	return c.JSON(http.StatusOK, LoginResponse{
-		AccessToken: token,
-		TokenType:   "Bearer",
-		ExpiresIn:   int(s.cfg.AccessExpiry.Seconds()),
-		User:        UserInfo{ID: id, Name: name, Role: "superadmin", Modules: []string{}},
 	})
 }
 

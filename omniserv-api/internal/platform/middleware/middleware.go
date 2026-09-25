@@ -31,6 +31,8 @@ type OmniClaims struct {
 	DeviceID string   `json:"did,omitempty"`
 	Modules     []string `json:"mods,omitempty"`
 	MFAPending  bool     `json:"mfa_pending,omitempty"`
+	// MFASetup: token intermedio que solo sirve para dar de alta el MFA obligatorio.
+	MFASetup bool `json:"mfa_setup,omitempty"`
 	jwt.RegisteredClaims
 }
 
