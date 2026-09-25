@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-25 (sesión 7).
+Última actualización: 2026-09-25 (sesión 9).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -372,6 +372,32 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **F2.5** (cifrado real de PII) o **M2.1** (base local cifrada en la app).
 
 **Commit:** `fix(mobile): pinning TLS por anclas de Let's Encrypt en la misma conexión (F2.4)`
+
+### Resumen de la jornada 2026-09-24 / 2026-09-25 (sesiones 2 a 9)
+
+| Sesión | Tareas | Commit |
+| ------ | ------ | ------ |
+| 2 · Fase 0 | F0.1 – F0.9 ✅ (JWT estricto, PIN sin tokens, módulos *fail-closed*, escalada de roles, refresh con estado, ventas validadas, migración 013, anti-enumeración) | `8194ca8` |
+| 3 · Fase 1 | F1.1 – F1.4 ✅ (API como `omniserv_app`, funciones `SECURITY DEFINER`, vista `alert_events`, tests de aislamiento); F1.5 🟡 (Caddy/TLS), F1.6 ✅ (límites en Redis), F1.7 ✅ (MFA reforzado) | `a8aaca2`, `a3561e1` |
+| 4 · Fase 2 + M1 | F2.1 ✅ (aprovisionamiento seguro), M1.1 ✅ (códigos de activación), M1.2 🟡 (generación en servidor; ⏸️ pagos), M1.3 ✅ y M1.4 ✅ (canje, sesión de dispositivo, licencia firmada) | `eed6a2e`, `d8aa360`, `86552c8` |
+| 5 · App móvil | F2.2 🟡 (almacenamiento seguro) y M1.5 🟡 (pantalla de código/QR) | `1ed82d8` |
+| 6 · App móvil | M1.6 🟡 (descarga con progreso) y M1.7 🟡 (licencia verificada offline) | `dadb540` |
+| 7 · Panel | M1.8 ✅ (desvincular dispositivos con borrado remoto) | `1af7140` |
+| 8 · Release | F2.3 ✅ (sin tráfico en claro, URL fija, firma propia, sin respaldos) | `8bb292a` |
+| 9 · TLS | F2.4 ✅ (pinning por anclas de Let's Encrypt, incl. generación Y) | `d2d639b` |
+
+**Estado al cierre:** Fase 0 9/9 · Fase 1 6/7 (F1.5 🟡) · Fase 2 3/12 (+ F2.2 🟡) · M1 4/8 (+ M1.2, M1.5–M1.7 🟡). Migraciones aplicadas hasta la **018**; la siguiente libre es la **019**.
+
+**Hallazgos nuevos corregidos en el camino:** la vista `alert_events` se saltaba la RLS (sesión 3); la política de `tenants` dejaba ver todos los negocios sin tenant (sesión 3); el login aceptaba cualquier `audience` y cualquier `device_id` (sesión 2); Let's Encrypt ya emite con su nueva generación de raíces (sesión 9).
+
+**Pendientes que dependen del usuario:**
+1. **Probar en un teléfono físico** M1.5–M1.7 y F2.2 (activar con QR, descarga, modo avión, hora atrasada, desvincular).
+2. **Proveedor de pagos** para emitir códigos automáticamente al cobrar (M1.2).
+3. Crear la **keystore real de producción** y guardarla en un gestor de secretos (`omniserv-mobile/RELEASE.md`).
+4. Cambiar `SUPERADMIN_PASSWORD` del `.env` local (es el valor de ejemplo) y definir `APP_ENCRYPT_KEY` y `ACTIVATION_PEPPER`.
+5. Probar Caddy + Let's Encrypt con un dominio real para cerrar F1.5 (M6.1).
+
+**Siguiente tarea:** F2.5 (cifrado real de PII) o M2.1 (base local cifrada en la app).
 
 ---
 

@@ -13,7 +13,7 @@ Este repositorio está en proceso de reconstrucción de seguridad y de la nueva 
 1. Lee `PROCESO_DE_RECONSTRUCCION.md` y ubica la **siguiente tarea pendiente** (❌ o 🔧) según este orden:
    **Fase 0 → Fase 1 → Fase 2 (en paralelo con M1 y M2) → M5 → M3 → M4 → M6.**
    Dentro de cada fase, sigue el orden de los IDs (F0.1, F0.2, …).
-2. **Antes de tocar código**, agrega en la *Bitácora de sesiones* una entrada nueva con la fecha, un título y el *Plan de la sesión* (qué IDs vas a trabajar).
+2. **Antes de tocar código**, agrega en la _Bitácora de sesiones_ una entrada nueva con la fecha, un título y el _Plan de la sesión_ (qué IDs vas a trabajar).
 3. Dile al usuario en una línea qué tarea vas a hacer y empieza.
 
 ### Mientras trabajas
@@ -35,14 +35,14 @@ Este repositorio está en proceso de reconstrucción de seguridad y de la nueva 
 
 ## Estructura del repositorio
 
-| Carpeta | Qué es | Comandos útiles |
-| ------- | ------ | --------------- |
-| `omniserv-api/` | API Go 1.26 (Echo v4, pgx v5), monolito modular en `internal/modules/*` | `go build ./... && go vet ./...` · `go run ./cmd/api` |
-| `omniserv-api/migrations/` | Migraciones SQL numeradas (`NNN_nombre.up.sql` / `.down.sql`) | la siguiente libre es la **013** |
-| `omniserv-web/` | Panel web Svelte 5 + TS (pnpm) y POS Tauri 2 (`src-tauri/`) | `pnpm dev` · `pnpm check` |
-| `omniserv-servicios/` | Vistas públicas de servicios / plantillas (Svelte) | `npm run dev` |
-| `omniserv-mobile/` | App Flutter | `flutter analyze` · `flutter run -d <id>` |
-| raíz | `docker-compose.yml` (Postgres 16 + Redis), `.env` (no versionado) | `docker compose up -d` |
+| Carpeta                    | Qué es                                                                 | Comandos útiles                                       |
+| -------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| `omniserv-api/`            | API Go 1.26 (Echo v4, pgx v5), monolito modular en `internal/modules/*` | `go build ./... && go vet ./...` · `go run ./cmd/api` |
+| `omniserv-api/migrations/` | Migraciones SQL numeradas (`NNN_nombre.up.sql` / `.down.sql`)          | la siguiente libre es la **019**                       |
+| `omniserv-web/`            | Panel web Svelte 5 + TS (pnpm) y POS Tauri 2 (`src-tauri/`)            | `pnpm dev` · `pnpm check`                             |
+| `omniserv-servicios/`      | Vistas públicas de servicios / plantillas (Svelte)                     | `npm run dev`                                         |
+| `omniserv-mobile/`         | App Flutter                                                            | `flutter analyze` · `flutter run -d <id>`             |
+| raíz                       | `docker-compose.yml` (Postgres 16 + Redis), `.env` (no versionado)     | `docker compose up -d`                                |
 
 ## Convenciones
 
