@@ -1008,7 +1008,8 @@ func (s *Service) readRefreshToken(c echo.Context) string {
 }
 
 func (s *Service) isTenantAudience(aud string) bool {
-	if aud == "" || aud == middleware.AudienceLocalUnlock || aud == s.cfg.SuperAdminAudience {
+	if aud == "" || aud == middleware.AudienceLocalUnlock || aud == s.cfg.SuperAdminAudience ||
+		aud == middleware.AudienceDevice || aud == middleware.AudienceLicense {
 		return false
 	}
 	for _, a := range s.cfg.Audiences {

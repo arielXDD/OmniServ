@@ -393,42 +393,45 @@
   let unlockedModuleName = $state('');
   let showActivationModal = $state(false);
 
-  const DEMO_KEYS: Record<string, { name: string; type: string; summary: string }> = {
-    'OMNI-INV-2026': {
+  // Este componente es un SIMULADOR de la app móvil para la galería de plantillas.
+  // Ya no hay claves fijas que "desbloqueen" nada (antes OMNI-*-2026, iguales para
+  // todos: hallazgo C4). Los códigos reales los genera el servidor y se canjean en la
+  // app del teléfono (POST /activation/redeem); aquí solo se muestran demostraciones.
+  const DEMO_TEMPLATES: Record<string, { name: string; type: string; summary: string }> = {
+    inventario: {
       name: 'Gestor de Almacén & Inventario Físico',
       type: 'inventario',
       summary: 'Módulos de pesaje, kardex, auditoría, mermas y escaneo de códigos para abarrotes y carnes.'
     },
-    'OMNI-POS-2026': {
+    caja: {
       name: 'Punto de Venta & Caja Móvil',
       type: 'caja',
       summary: 'Módulos de turnos de efectivo, cobro con tarjeta, tickets y cortes de caja.'
     },
-    'OMNI-FULL-2026': {
+    full: {
       name: 'Paquete Completo Operación Pro',
       type: 'full',
       summary: 'Todos los servicios de mostrador, almacén, agenda de citas y auditoría sincronizados.'
     }
   };
 
-  async function activateWithKey(customKey?: string) {
-    const key = (customKey || templateKeyInput).trim().toUpperCase();
-    activationError = '';
-    if (!key) {
-      activationError = 'Por favor ingresa la clave de tu plantilla contratada.';
-      return;
-    }
+  // Un código real tiene el formato OMNI-XXXX-XXXX-XXXX; el simulador no lo canjea.
+  function activateWithKey() {
+    const key = templateKeyInput.trim();
+    activationError = key
+      ? 'Este es un simulador: los códigos de activación reales se ingresan en la app OmniServ del teléfono. Usa "Ver demostración" para recorrer la app.'
+      : 'Ingresa tu código o usa "Ver demostración".';
+  }
 
-    const templateInfo = DEMO_KEYS[key] || {
-      name: `Módulo Personalizado (${key})`,
-      type: 'custom',
-      summary: 'Servicios contratados en tu plan descargados en tiempo real.'
-    };
+  async function startDemo(templateId: string) {
+    activationError = '';
+    const templateInfo = DEMO_TEMPLATES[templateId];
+    if (!templateInfo) return;
 
     isDownloadingModule = true;
     downloadProgress = 0;
     unlockedModuleName = templateInfo.name;
-    downloadStatusText = 'Validando clave de licencia con el servidor OmniServ...';
+    downloadStatusText = 'Preparando demostración (sin conexión con el servidor)...';
 
     // Simulación de descarga por etapas de los módulos correspondientes
     await new Promise(r => setTimeout(r, 600));
@@ -594,7 +597,7 @@
                 id="key-input"
                 type="text"
                 bind:value={templateKeyInput}
-                placeholder="Ej. OMNI-INV-2026"
+                placeholder="OMNI-XXXX-XXXX-XXXX"
                 class="key-text-field"
                 disabled={isDownloadingModule}
                 onkeydown={(e) => { if (e.key === 'Enter') activateWithKey(); }}
@@ -639,16 +642,16 @@
 
           <!-- Claves rápidas de demostración -->
           <div class="demo-keys-section">
-            <span class="demo-keys-title">O prueba con una clave generada al pagar:</span>
+            <span class="demo-keys-title">O recorre la app con una demostración (sin código):</span>
             <div class="keys-chips-list">
               <button
                 type="button"
                 class="demo-key-chip primary"
-                onclick={() => { templateKeyInput = 'OMNI-INV-2026'; activateWithKey('OMNI-INV-2026'); }}
+                onclick={() => startDemo('inventario')}
               >
                 <Boxes size={13} />
                 <div class="chip-text">
-                  <strong>OMNI-INV-2026</strong>
+                  <strong>Ver demostración: Inventario</strong>
                   <small>Descargar Gestor de Inventario & Almacén (Carnes/Abarrotes)</small>
                 </div>
               </button>
@@ -656,11 +659,11 @@
               <button
                 type="button"
                 class="demo-key-chip secondary"
-                onclick={() => { templateKeyInput = 'OMNI-FULL-2026'; activateWithKey('OMNI-FULL-2026'); }}
+                onclick={() => startDemo('full')}
               >
                 <PackageCheck size={13} />
                 <div class="chip-text">
-                  <strong>OMNI-FULL-2026</strong>
+                  <strong>Ver demostración: Paquete completo</strong>
                   <small>Descargar Paquete Completo (Inventario + POS + Auditoría)</small>
                 </div>
               </button>

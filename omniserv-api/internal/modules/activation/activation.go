@@ -22,6 +22,7 @@ import (
 
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
 )
 
 // Dispositivos por código según el plan del negocio.
@@ -37,15 +38,29 @@ const (
 type Service struct {
 	db     *db.Pool
 	pepper []byte
+	signer Signer
 	log    *zap.Logger
 }
 
-func NewService(pool *db.Pool, pepper string, log *zap.Logger) *Service {
-	return &Service{db: pool, pepper: []byte(pepper), log: log.Named("activation")}
+func NewService(pool *db.Pool, pepper string, signer Signer, log *zap.Logger) *Service {
+	return &Service{db: pool, pepper: []byte(pepper), signer: signer, log: log.Named("activation")}
 }
 
-// RegisterRoutes: tenantAuth para owners/admins; platformAuth para el superadmin.
-func (s *Service) RegisterRoutes(g *echo.Group, tenantAuth, tenantMW, platformAuth echo.MiddlewareFunc) {
+// RegisterRoutes: tenantAuth para owners/admins; platformAuth para el superadmin;
+// deviceAuth para los teléfonos activados.
+func (s *Service) RegisterRoutes(g *echo.Group, tenantAuth, tenantMW, platformAuth, deviceAuth echo.MiddlewareFunc, rl ratelimit.Limiter) {
+	// Canje público: 5 intentos por IP cada 15 min (auditoría, sección 8.4).
+	redeemLimit := ratelimit.Middleware(rl, s.log, "activation_redeem",
+		ratelimit.Rule{Name: "ip", Limit: 5, Window: 15 * time.Minute, Key: ratelimit.ByIP})
+	refreshLimit := ratelimit.Middleware(rl, s.log, "device_refresh",
+		ratelimit.Rule{Name: "ip", Limit: 60, Window: time.Minute, Key: ratelimit.ByIP})
+	g.POST("/activation/redeem", s.handleRedeem, redeemLimit)
+	g.POST("/activation/refresh", s.handleDeviceRefresh, refreshLimit)
+
+	dev := g.Group("/device", deviceAuth, tenantMW, s.requireActiveDevice)
+	dev.GET("/me", s.handleDeviceMe)
+	dev.GET("/license", s.handleDeviceLicense)
+
 	grp := g.Group("/activation/codes", tenantAuth, tenantMW, middleware.RBAC("owner", "admin"))
 	grp.POST("", s.handleCreate)
 	grp.GET("", s.handleList)

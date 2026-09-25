@@ -124,6 +124,8 @@ func seed(t *testing.T, admin *db.Pool, label string) fixture {
 		{`INSERT INTO activation_codes (id, tenant_id, code_hash, code_hint, template, modules, max_devices, expires_at) VALUES ($1, $2, $3, 'ABCD', 'pos', '{pos}', 2, now() + interval '7 days')`,
 			[]interface{}{f.activation, f.tenant, "hash-" + f.activation}},
 		{`INSERT INTO activation_redemptions (tenant_id, activation_code_id, device_id) VALUES ($1, $2, $3)`, []interface{}{f.tenant, f.activation, f.device}},
+		{`INSERT INTO device_sessions (device_id, tenant_id, activation_code_id, modules, refresh_hash, expires_at) VALUES ($1, $2, $3, '{pos}', $4, now() + interval '1 day')`,
+			[]interface{}{f.device, f.tenant, f.activation, "rh-" + f.device}},
 	}
 	err := admin.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		for _, st := range stmts {
@@ -142,7 +144,7 @@ func seed(t *testing.T, admin *db.Pool, label string) fixture {
 
 // Orden de borrado respetando llaves foráneas.
 var cleanupOrder = []string{
-	"activation_redemptions", "activation_codes", "appointment_items", "appointments", "staff_schedules", "purchase_order_items", "purchase_orders",
+	"device_sessions", "activation_redemptions", "activation_codes", "appointment_items", "appointments", "staff_schedules", "purchase_order_items", "purchase_orders",
 	"suppliers", "sale_voids", "sale_payments", "sale_items", "sales", "sync_events", "sync_batches",
 	"cash_shifts", "inventory_movements", "inventory", "catalog_snapshots", "sensitive_data",
 	"customers", "permissions_override", "refresh_token_families", "audit_logs", "devices",

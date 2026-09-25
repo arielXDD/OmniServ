@@ -85,6 +85,7 @@ func TestAuthJWT_Audiencias(t *testing.T) {
 	k, pub := newKey(t)
 	tenantMW := AuthJWT(pub, testIssuer, testAudiences, testAdminAud, zap.NewNop())
 	platformMW := AuthJWT(pub, testIssuer, []string{testAdminAud}, testAdminAud, zap.NewNop())
+	deviceMW := AuthJWT(pub, testIssuer, []string{AudienceDevice}, testAdminAud, zap.NewNop())
 
 	cases := []struct {
 		name string
@@ -106,6 +107,11 @@ func TestAuthJWT_Audiencias(t *testing.T) {
 		{"owner en plataforma", platformMW, sign(t, k, jwt.SigningMethodRS256, claims("web", testIssuer, "owner", time.Minute)), 401},
 		{"rol superadmin con aud web", tenantMW, sign(t, k, jwt.SigningMethodRS256, claims("web", testIssuer, "superadmin", time.Minute)), 401},
 		{"rol owner con aud admin", platformMW, sign(t, k, jwt.SigningMethodRS256, claims(testAdminAud, testIssuer, "owner", time.Minute)), 401},
+		{"token de dispositivo en rutas de negocio", tenantMW, sign(t, k, jwt.SigningMethodRS256, claims(AudienceDevice, testIssuer, RoleDevice, time.Minute)), 401},
+		{"rol device con aud web", tenantMW, sign(t, k, jwt.SigningMethodRS256, claims("mobile", testIssuer, RoleDevice, time.Minute)), 401},
+		{"licencia usada como token", tenantMW, sign(t, k, jwt.SigningMethodRS256, claims(AudienceLicense, testIssuer, RoleDevice, time.Minute)), 401},
+		{"dispositivo en su ruta", deviceMW, sign(t, k, jwt.SigningMethodRS256, claims(AudienceDevice, testIssuer, RoleDevice, time.Minute)), 200},
+		{"owner con aud de dispositivo", deviceMW, sign(t, k, jwt.SigningMethodRS256, claims(AudienceDevice, testIssuer, "owner", time.Minute)), 401},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

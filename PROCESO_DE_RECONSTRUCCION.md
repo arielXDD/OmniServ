@@ -25,7 +25,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 |
-| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 1 / 8 (M1.2 🟡) |
+| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2 🟡) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -92,9 +92,9 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
 | M1.1 | Migración: tabla `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS | ✅ |
-| M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) — falta el disparo automático desde el cobro (⏸️ proveedor de pagos) y quitar las claves demo de `GestorInventarioMovil` (con M1.3) | 🟡 |
-| M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ❌ |
-| M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline | ❌ |
+| M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) — falta el disparo automático desde el cobro (⏸️ proveedor de pagos) | 🟡 |
+| M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ✅ |
+| M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline (servidor; la verificación en la app es M1.7) | ✅ |
 | M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | ❌ |
 | M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | ❌ |
 | M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | ❌ |
@@ -170,7 +170,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 | Cuarentena: sync valida `device_id` ✅ | `device_id` viene del body y no se verifica | F0.7 ✅ (sale del token y se verifica) |
 | Export/borrado GDPR en módulo auth ✅ | No existen rutas `/gdpr/*` en `auth.go`; el export está en `GET /customers/:id/export` | Revisar |
 | CI con `golangci-lint` ✅ | El CI solo corre `go vet` y `govulncheck` | F2.9 |
-| Enrolamiento / pairing móvil ✅ | El móvil llama a `/auth/devices/enroll` sin sesión, así que falla con 401 | M1.3 |
+| Enrolamiento / pairing móvil ✅ | El móvil llama a `/auth/devices/enroll` sin sesión, así que falla con 401 | M1.3 ✅ en la API (`/activation/redeem`); la app se adapta en M1.5 |
 
 ---
 
@@ -272,7 +272,20 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 **Hecho (bloque 2: M1.2)**
 - 🟡 **M1.2** Nuevo módulo `internal/modules/activation`: códigos `OMNI-XXXX-XXXX-XXXX` (alfabeto sin ambiguos, ≈59 bits, muestreo con rechazo para que sea uniforme) generados en el servidor; se guarda solo `HMAC-SHA256(ACTIVATION_PEPPER, código)` y los últimos 4 caracteres; el código en claro se devuelve una sola vez. Rutas: `POST/GET /activation/codes` y `POST /activation/codes/:id/revoke` (owner/admin, solo con módulos que el negocio ya tiene y con el cupo de dispositivos del plan: starter 1, pro 3, enterprise 10; vence en 1–30 días) y `POST /platform/tenants/:id/activation-codes` (superadmin, en el papel del sistema de cobro). Todo auditado. `ACTIVATION_PEPPER` obligatorio (≥32) en producción. Panel web: sección **Códigos de activación** en Configuración (generar, ver una vez, copiar, listar, revocar). `ArmaTuPlan.svelte` (web y servicios) ya no inventa claves: indica que el código se genera en el panel al confirmarse el pago. Verificado: tests unitarios (formato, uniformidad de 5000 códigos, normalización, pepper, módulos) y **23/23** casos de extremo a extremo (el hash guardado coincide con el HMAC y `activation_claim` acepta el código generado; revocado ya no se canjea; cajero 403; límites del plan; rutas de plataforma y de negocio no intercambiables).
-- **Falta en M1.2:** (1) emitir el código automáticamente al confirmarse un pago: el cobro hoy es una simulación en el navegador y falta decidir el proveedor (el texto de la página menciona Mercado Pago) → ⏸️ decisión del usuario; (2) `GestorInventarioMovil.svelte` sigue con claves demo del lado del cliente: se reemplazan por el canje real al hacer M1.3.
+- **Falta en M1.2:** emitir el código automáticamente al confirmarse un pago: el cobro hoy es una simulación en el navegador y falta decidir el proveedor (el texto de la página menciona Mercado Pago) → ⏸️ decisión del usuario.
+
+**Hecho (bloque 3: M1.3 y M1.4)**
+- ✅ **M1.3** `POST /activation/redeem` (público, 5 intentos por IP cada 15 min): en **una sola transacción** consume un lugar del código (`activation_claim`), cambia la transacción al negocio del código, crea el dispositivo `mobile` activo, registra el canje, crea la sesión y audita; si algo falla, el lugar no se pierde. Devuelve `device_id`, access token de dispositivo (10 min), refresh token opaco (90 días, rotativo, guardado como hash), licencia y manifiesto. Clave pública EC P-256 opcional del teléfono (validada) para prueba de posesión futura. **El dispositivo no es un usuario**: rol `device` + audiencia `omniserv-device`, emparejados en `AuthJWT` en ambos sentidos, así que sus tokens son rechazados en todas las rutas de negocio (default-deny) y solo sirven en `/device/*`. `POST /activation/refresh` rota el token y, si alguien presenta el anterior (token copiado), revoca la sesión y lo audita como crítico. `/device/*` verifica en cada petición que el dispositivo y su sesión sigan activos: desvincular tiene efecto inmediato y responde `{"wipe": true}` para el borrado remoto (M1.8). Migración **018** (`device_sessions` con RLS + `device_session_lookup` `SECURITY DEFINER`).
+- ✅ **M1.4** Licencia JWS RS256 (`typ: license+jwt`, audiencia `omniserv-license`, que ninguna ruta acepta como token) con negocio, dispositivo, plan y módulos = los del código **∩** los que el negocio tiene hoy; vale 14 días sin conexión (gracia offline) y se renueva en `GET /device/license` y en cada refresh. La verificación dentro de la app es M1.7.
+- `GestorInventarioMovil.svelte` (web y servicios) ya no tiene claves `OMNI-*-2026`: es un simulador con botones "Ver demostración" y explica que los códigos reales se canjean en la app.
+- Verificado: tests unitarios (clave pública P-256/P-384/RSA/basura, intersección de módulos, pares rol↔audiencia en el middleware), aislamiento entre negocios con la nueva tabla (31 tablas/vistas) y **29/29** casos de extremo a extremo: canje normalizando el código, licencia verificada offline con la clave pública y rechazada si se altera, token de dispositivo rechazado en `/users`, `/pos/sales` y `/activation/codes`, licencia rechazada como token, cupo del código, rotación y detección de reuso con revocación, licencia que pierde un módulo si el negocio deja de tenerlo, desvinculación inmediata con `wipe`, formato inválido y límite de intentos.
+
+**Pendiente / notas**
+- La app Flutter todavía usa el pairing viejo y muestra `OMNI-INV-2026` en su pantalla de vinculación: se reemplaza en **M1.5**.
+- El refresh de dispositivo aún no exige prueba de posesión con la clave del teléfono (queda preparado con `public_key`).
+- Siguiente: **F2.2** (tokens del móvil en `flutter_secure_storage`) y **M1.5** (pantalla de código en Flutter), que van juntos en la app.
+
+**Commit:** `feat(api): canje de códigos de activación, sesión de dispositivo y licencia firmada (M1.3, M1.4)`
 
 ---
 

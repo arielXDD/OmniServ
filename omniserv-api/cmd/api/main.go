@@ -7,16 +7,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
-	"github.com/ariel/omniserv-api/internal/platform/config"
-	"github.com/ariel/omniserv-api/internal/platform/db"
-	"github.com/ariel/omniserv-api/internal/platform/logger"
-	"github.com/ariel/omniserv-api/internal/platform/middleware"
-	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
-	"github.com/ariel/omniserv-api/internal/platform/server"
 	"github.com/ariel/omniserv-api/internal/modules/activation"
 	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
@@ -27,6 +22,12 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/reports"
 	"github.com/ariel/omniserv-api/internal/modules/sync"
 	"github.com/ariel/omniserv-api/internal/modules/tenant"
+	"github.com/ariel/omniserv-api/internal/platform/config"
+	"github.com/ariel/omniserv-api/internal/platform/db"
+	"github.com/ariel/omniserv-api/internal/platform/logger"
+	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
+	"github.com/ariel/omniserv-api/internal/platform/server"
 )
 
 func main() {
@@ -158,8 +159,19 @@ func main() {
 		pepper = "omniserv-pepper-de-desarrollo-no-usar-en-produccion"
 	}
 	platformMW := middleware.AuthJWT(pubKeyBytes, cfg.JWT.Issuer, []string{cfg.JWT.SuperAdminAudience}, cfg.JWT.SuperAdminAudience, log)
-	activationSvc := activation.NewService(pool, pepper, log)
-	activationSvc.RegisterRoutes(api, authMW, tenantMW, platformMW)
+	deviceMW := middleware.AuthJWT(pubKeyBytes, cfg.JWT.Issuer, []string{middleware.AudienceDevice}, cfg.JWT.SuperAdminAudience, log)
+	privKeyBytes, err := os.ReadFile(cfg.JWT.PrivateKeyPath)
+	if err != nil {
+		log.Fatal("no se pudo leer la clave privada JWT", zap.Error(err))
+	}
+	privKey, err := jwt.ParseRSAPrivateKeyFromPEM(privKeyBytes)
+	if err != nil {
+		log.Fatal("clave privada JWT inválida", zap.Error(err))
+	}
+	activationSvc := activation.NewService(pool, pepper, activation.Signer{
+		Key: privKey, Issuer: cfg.JWT.Issuer, AccessTTL: cfg.JWT.AccessExpiry,
+	}, log)
+	activationSvc.RegisterRoutes(api, authMW, tenantMW, platformMW, deviceMW, limiter)
 
 	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation")
 

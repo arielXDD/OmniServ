@@ -40,6 +40,12 @@ type OmniClaims struct {
 const (
 	AudienceLocalUnlock = "local_unlock"
 	RoleSuperAdmin      = "superadmin"
+	// Un teléfono activado con código de plantilla (M1.3) no es un usuario: tiene rol
+	// y audiencia propios, que solo aceptan las rutas /device/*.
+	RoleDevice     = "device"
+	AudienceDevice = "omniserv-device"
+	// Audiencia de la licencia firmada (M1.4): nunca es válida como token de acceso.
+	AudienceLicense = "omniserv-license"
 )
 
 // ParseToken valida firma (solo RS256), emisor, expiración y audiencia de un JWT.
@@ -91,8 +97,8 @@ func AuthJWT(publicKeyPEM []byte, issuer string, allowedAudiences []string, supe
 		panic("AuthJWT: issuer vacío")
 	}
 	for _, a := range allowedAudiences {
-		if a == AudienceLocalUnlock {
-			panic("AuthJWT: la audiencia local_unlock no puede aceptarse en la API")
+		if a == AudienceLocalUnlock || a == AudienceLicense {
+			panic("AuthJWT: las audiencias local_unlock y de licencia no pueden aceptarse en la API")
 		}
 	}
 
@@ -126,6 +132,11 @@ func AuthJWT(publicKeyPEM []byte, issuer string, allowedAudiences []string, supe
 					zap.String("role", claims.Role),
 					zap.String("ip", c.RealIP()),
 				)
+				return echo.NewHTTPError(http.StatusUnauthorized, "token inválido o expirado")
+			}
+			// Igual con el dispositivo: rol "device" ⇔ audiencia de dispositivo.
+			if (claims.Role == RoleDevice) != (claims.Audience[0] == AudienceDevice) {
+				log.Warn("token JWT de dispositivo incoherente", zap.String("ip", c.RealIP()))
 				return echo.NewHTTPError(http.StatusUnauthorized, "token inválido o expirado")
 			}
 			c.Set(string(CtxAudience), claims.Audience[0])
