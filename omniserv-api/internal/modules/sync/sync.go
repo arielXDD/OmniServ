@@ -50,12 +50,15 @@ func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.Middleware
 type SyncEvent struct {
 	// EventID: UUIDv7 generado en el dispositivo al momento del evento.
 	// Garantiza idempotencia: el mismo evento nunca se aplica dos veces.
-	EventID     string          `json:"event_id"     validate:"required"`
-	EventType   string          `json:"event_type"   validate:"required"`
-	Payload     json.RawMessage `json:"payload"      validate:"required"`
+	EventID   string          `json:"event_id"     validate:"required"`
+	EventType string          `json:"event_type"   validate:"required"`
+	Payload   json.RawMessage `json:"payload"      validate:"required"`
 	// Hash SHA-256 del payload JSON para verificar integridad
-	PayloadHash string          `json:"payload_hash" validate:"required"`
-	ClientTime  time.Time       `json:"client_time"  validate:"required"`
+	PayloadHash string    `json:"payload_hash" validate:"required"`
+	ClientTime  time.Time `json:"client_time"  validate:"required"`
+	// ActorID: solo en /device/sync/batch, el empleado que hizo la acción en el
+	// teléfono (identificado con su PIN). En /sync/batch se ignora: el actor es el token.
+	ActorID string `json:"actor_id,omitempty"`
 }
 
 type SyncBatchRequest struct {
@@ -149,19 +152,7 @@ func (s *Service) handleSyncBatch(c echo.Context) error {
 		}
 	}
 
-	// Actualizar estadísticas del batch
-	_ = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		status := "completed"
-		if rejected > 0 {
-			status = "partial"
-		}
-		_, err := tx.Exec(ctx, `
-			UPDATE sync_batches
-			SET applied_count = $1, rejected_count = $2, status = $3, completed_at = now()
-			WHERE id = $4
-		`, applied, rejected, status, batchID)
-		return err
-	})
+	s.finishBatch(ctx, tenantID, batchID, applied, rejected)
 
 	s.log.Info("sync batch procesado",
 		zap.String("batch_id", batchID),
@@ -177,6 +168,22 @@ func (s *Service) handleSyncBatch(c echo.Context) error {
 		Applied:       applied,
 		Rejected:      rejected,
 		RejectedItems: rejectedItems,
+	})
+}
+
+// finishBatch guarda el resultado del lote.
+func (s *Service) finishBatch(ctx context.Context, tenantID, batchID string, applied, rejected int) {
+	_ = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		status := "completed"
+		if rejected > 0 {
+			status = "partial"
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE sync_batches
+			SET applied_count = $1, rejected_count = $2, status = $3, completed_at = now()
+			WHERE id = $4
+		`, applied, rejected, status, batchID)
+		return err
 	})
 }
 
@@ -279,8 +286,8 @@ func (s *Service) applyEvent(ctx context.Context, tenantID, deviceID, actorID st
 func (s *Service) applySaleCreate(ctx context.Context, tenantID, actorID, deviceID, eventID string, payload json.RawMessage, clientTime time.Time) error {
 	// Deserializar payload de venta
 	type SalePayload struct {
-		ShiftID    string  `json:"shift_id"`
-		CustomerID string  `json:"customer_id"`
+		ShiftID    string `json:"shift_id"`
+		CustomerID string `json:"customer_id"`
 		Items      []struct {
 			ItemID      string  `json:"item_id"`
 			Quantity    float64 `json:"quantity"`
@@ -479,15 +486,15 @@ func (s *Service) handleCatalogSnapshot(c echo.Context) error {
 	ctx := c.Request().Context()
 
 	type CatalogItem struct {
-		ID          string  `json:"id"`
-		SKU         string  `json:"sku,omitempty"`
-		Barcode     string  `json:"barcode,omitempty"`
-		Name        string  `json:"name"`
-		Type        string  `json:"type"`
-		BasePrice   float64 `json:"base_price"`
-		TaxRatePct  float64 `json:"tax_rate_pct"`
-		IsActive    bool    `json:"is_active"`
-		CatalogVer  int64   `json:"catalog_version"`
+		ID         string  `json:"id"`
+		SKU        string  `json:"sku,omitempty"`
+		Barcode    string  `json:"barcode,omitempty"`
+		Name       string  `json:"name"`
+		Type       string  `json:"type"`
+		BasePrice  float64 `json:"base_price"`
+		TaxRatePct float64 `json:"tax_rate_pct"`
+		IsActive   bool    `json:"is_active"`
+		CatalogVer int64   `json:"catalog_version"`
 	}
 
 	var items []CatalogItem
@@ -518,9 +525,9 @@ func (s *Service) handleCatalogSnapshot(c echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
-		"tenant_id":  tenantID,
-		"items":      items,
-		"count":      len(items),
+		"tenant_id":    tenantID,
+		"items":        items,
+		"count":        len(items),
 		"generated_at": time.Now().UTC(),
 	})
 }
@@ -543,12 +550,12 @@ func (s *Service) handleBatchStatus(c echo.Context) error {
 			return err
 		}
 		result = map[string]interface{}{
-			"batch_id":      id,
-			"event_count":   eventCount,
-			"applied_count": applied,
+			"batch_id":       id,
+			"event_count":    eventCount,
+			"applied_count":  applied,
 			"rejected_count": rejected,
-			"status":        status,
-			"received_at":   receivedAt,
+			"status":         status,
+			"received_at":    receivedAt,
 		}
 		return nil
 	})

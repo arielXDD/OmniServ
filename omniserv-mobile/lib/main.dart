@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'screens/activation_screen.dart';
-import 'screens/device_home_screen.dart';
+import 'core/device_runtime.dart';
+import 'core/sync/background_sync.dart';
+import 'screens/device_shell.dart';
 import 'screens/download_screen.dart';
-import 'services/device_data.dart';
-import 'services/license_service.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
 import 'config/env.dart';
@@ -22,11 +22,13 @@ void main() async {
     return;
   }
   await api.init();
+  await DeviceRuntime.cleanupLegacy();
+  await BackgroundSync.init().catchError((_) {});
   // Si el servidor desvincula el teléfono, se borra su sesión y se vuelve a activar (M1.8).
   api.onDeviceRevoked = () {
-    // Borrado remoto: datos descargados y estado de la licencia (M1.8).
-    deviceData.wipe();
-    licenseService.clear();
+    // Borrado remoto: base local cifrada y su clave, licencia y sync programada (M1.8).
+    deviceRuntime.wipe();
+    BackgroundSync.cancel().catchError((_) {});
     _navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => const ActivationScreen(
@@ -107,10 +109,10 @@ class _SplashState extends State<_Splash> {
     final device = api.device;
     if (device != null) {
       // Si la descarga inicial no terminó (p. ej. se cortó la red), se retoma (M1.6).
-      final done = await deviceData.isDownloadDone(device.deviceId);
+      final done = await deviceRuntime.isDownloadDone(device.deviceId);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => done ? const DeviceHomeScreen() : const DownloadScreen()),
+        MaterialPageRoute(builder: (_) => done ? const DeviceShell() : const DownloadScreen()),
       );
       return;
     }

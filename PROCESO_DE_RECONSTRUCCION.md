@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-25 (sesión 9).
+Última actualización: 2026-09-25 (sesión 10).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -26,7 +26,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 3 / 12 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
-| **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
+| **M2** | Núcleo offline de la app (base local cifrada, sync) | 🔧 | 1 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico) |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
@@ -104,12 +104,13 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
-| M2.1 | Drift + SQLCipher; clave de la base de datos en secure storage | ❌ |
-| M2.2 | Outbox genérico (reemplaza la cola en `SharedPreferences`) → `POST /sync/batch` | ❌ |
-| M2.3 | `GET /sync/pull?since=` en la API (deltas por versión) | ❌ |
-| M2.4 | Empleados + PIN local (hash descargado, bloqueo por intentos, bloqueo por inactividad) | ❌ |
-| M2.5 | Sync en segundo plano (`workmanager`) | ❌ |
+| M2.1 | Drift + SQLCipher; clave de la base de datos en secure storage — falta prueba en teléfono físico | 🟡 |
+| M2.2 | Outbox genérico (reemplaza la cola en `SharedPreferences`) → `POST /device/sync/batch` (teléfono) y `/pos/sales` (modo dueño) — falta prueba en teléfono físico | 🟡 |
+| M2.3 | `GET /device/sync/pull?since=` en la API (deltas de catálogo, existencias y empleados) | ✅ |
+| M2.4 | Empleados + PIN local (hash descargado, bloqueo por intentos, bloqueo por inactividad) — falta prueba en teléfono físico | 🟡 |
+| M2.5 | Sync en segundo plano (`workmanager`) — solo Android; falta prueba en teléfono físico y configurar iOS (BGTaskScheduler) cuando haya firma de Apple | 🟡 |
 | M2.6 | Reorganizar `omniserv-mobile/lib` en carpetas por módulo | ❌ |
+| M2.7 | Modo dueño: las ventas sin red se envían con el token de quien tenga la sesión al sincronizar (si cambia el usuario, se atribuyen al nuevo). Ligar cada venta pendiente a su usuario o migrar el modo dueño al outbox por dispositivo | ❌ |
 
 ### M3: Inventario local
 
@@ -398,6 +399,32 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 5. Probar Caddy + Let's Encrypt con un dominio real para cerrar F1.5 (M6.1).
 
 **Siguiente tarea:** F2.5 (cifrado real de PII) o M2.1 (base local cifrada en la app).
+
+### 2026-09-25: Sesión 10 · Núcleo offline de la app (M2)
+
+**Plan de la sesión** (a pedido del usuario: se pausa la Fase 2 de seguridad y se avanza todo lo posible en la app móvil)
+- M2.1 Base local Drift + SQLCipher con la clave en el almacén seguro; el catálogo pasa del JSON temporal a la base.
+- M2.2 Outbox genérico en la base local → nuevo `POST /device/sync/batch` (sesión del dispositivo, el empleado que actuó va en cada evento).
+- M2.3 `GET /device/sync/pull?since=` en la API (deltas de catálogo, existencias y empleados).
+- M2.4 Empleados + PIN local (hash descargado, bloqueo por intentos y por inactividad).
+- M2.5 Sync en segundo plano con `workmanager`.
+- M2.6 Reorganizar `omniserv-mobile/lib` en carpetas por módulo.
+
+**Hecho**
+- 🟡 **M2.1** Base local con **Drift + SQLCipher** (`lib/core/db/`). `package:sqlite3` 3.x trae SQLCipher por *hooks* (`sqlcipher_flutter_libs` quedó descontinuado); `pubspec.yaml` lo elige con `hooks.user_defines.sqlite3.source: sqlcipher`. La clave son 32 bytes aleatorios que solo viven en el almacén seguro (Keystore/Keychain) y se aplica como clave cruda, con `secure_delete` y `busy_timeout`. **Falla cerrado**: si la librería cargada no es SQLCipher (`PRAGMA cipher_version` vacío), la base no se abre. Si la clave se perdió, el archivo ilegible se descarta y los datos se vuelven a descargar. El borrado remoto borra el archivo y la clave. Se eliminó el catálogo en JSON temporal de M1.6 (se borra al iniciar).
+- 🟡 **M2.2** Outbox genérico en la base cifrada: `event_id` UUIDv7; el payload se serializa una vez y esos bytes exactos se firman (SHA-256) y se envían; estado aplicado/rechazado/pendiente con intentos y último error; lo aplicado se purga a los 7 días. API: nuevo **`POST /device/sync/batch`** con la sesión del **dispositivo** (el `/sync/batch` de usuarios no sirve para un teléfono sin usuario). Cada evento lleva el `actor_id` del empleado que lo hizo; el servidor solo acepta empleados **activos, con PIN y con un rol permitido** para ese tipo de evento, y solo tipos de evento de módulos que la licencia del teléfono tiene **hoy** (`requireActiveDevice` ahora pone en el contexto los módulos efectivos leídos de la base, no los del token). El modo dueño (login con correo) dejó `SharedPreferences`: su caché (catálogo, **clientes con teléfono y correo**, turno) va a la base cifrada y sus ventas sin red al outbox (canal `user` → `/pos/sales`, idempotente). La cola vieja se **migra** una vez y se borran las claves en claro; un 4xx de validación marca la venta como rechazada en vez de bloquear la cola; al cerrar sesión se borra la caché.
+- ✅ **M2.3** **`GET /device/sync/pull?since=<cursor>`**: el cursor es la hora de la transacción del servidor; los cambios se leen con 5 min de margen (para no perder transacciones que confirmaron tarde) y la app hace *upsert*. Devuelve los empleados (solo activos con PIN; los suspendidos, borrados o sin PIN van en `deletes`) y, si la licencia tiene POS o inventario, el catálogo sin costos (existencias y mínimo solo con inventario; los desactivados o borrados van en `deletes`). Migración **019**: `users.pin_set_at`, trigger de `updated_at` en `inventory` (varias rutas cambiaban existencias sin tocarlo) e índices por `(tenant_id, updated_at)`.
+- 🟡 **M2.4** PIN por empleado: `PUT/DELETE /users/:id/pin` (owner/admin; un admin no puede tocar el PIN de un owner), 4 a 8 dígitos, rechaza PINs triviales (1234, 0000, 9876…), bcrypt costo 10 y auditado; `GET /users` indica `has_pin`. Panel web: columna **PIN de la app** en Configuración → Usuarios (asignar, cambiar, quitar). App: pantalla **"¿Quién usa el teléfono?"** con teclado; el PIN se verifica **sin red** contra el hash descargado (bcrypt en otro isolate). **5 fallos → 1 min** de bloqueo, que se duplica hasta 30 min, por empleado y guardado en la base (no se reinicia cerrando la app). **Bloqueo por inactividad**: 5 min sin tocar la pantalla, o al volver de segundo plano después de ese tiempo. Si tras un sync el empleado fue suspendido o perdió el PIN, sale. El inicio del teléfono muestra al empleado, los pendientes de enviar y la última sincronización, con botón para bloquear o cambiar de empleado.
+- 🟡 **M2.5** Sync en segundo plano con `workmanager` (Android): cada ~15 min con red y backoff exponencial. Renueva la licencia, sube el outbox y baja los cambios en otro isolate, con su propia conexión a la base; si el teléfono fue desvinculado, hace el borrado remoto también en segundo plano. La descarga inicial ahora es: configuración → licencia → **empleados y catálogo** (primer pull a la base cifrada).
+- Verificado: `go build`/`go vet` y `go test ./...` con integración en verde (tests nuevos de reglas de eventos y de PIN débil). **31/31** casos contra la API real: PIN trivial o con letras rechazado; PIN no guardado en claro; pull completo con hash bcrypt y sin costos; owner sin PIN no se descarga; token de usuario en `/device/sync/pull` → 401; token de dispositivo en `/sync/batch` → 401; cursor inválido → 400; evento de la cajera aplicado e idempotente con su `actor_id`; actor desconocido, sin PIN, tipo no permitido y hash alterado rechazados; lote vacío → 400; deltas de existencias; ítem desactivado y empleado sin PIN en `deletes`; eventos rechazados tras quitar el PIN; desvinculado → 401 con `wipe`. Migración 019 probada `up → down → up`. App: `flutter analyze` sin problemas y **76** tests (archivo cifrado sin texto legible ni cabecera SQLite; otra clave → base nueva; wipe; cuerpo del lote y hash; pull completo, incremental, bajas y pérdida de módulo; push aplicado, rechazado y sin red; desvinculación; sync concurrente única; PIN contra un **hash real generado por Go**; bloqueo y su crecimiento; inactividad; revalidación; pantalla de PIN; migración de la cola vieja; caché de clientes cifrada; segundo plano sin red y desvinculado). Prueba de contrato con la **API real**: canje → pull a la base cifrada → PIN offline → outbox → cliente creado en el servidor → desvinculación. El APK debug compila y empaqueta `libsqlcipher.so`. `pnpm check` sin errores.
+
+**Pendiente / notas**
+- **Falta la prueba en un teléfono físico** de todo M2 (sección 7): activar, asignar PIN en el panel, entrar con PIN, bloqueo por intentos y por inactividad, modo avión con acciones en el outbox, volver a tener red, sync en segundo plano con la app cerrada y desvincular.
+- Seguridad del PIN offline: un PIN de 4 a 8 dígitos no resiste fuerza bruta si alguien extrae el hash; la defensa es que solo existe dentro de SQLCipher (clave en Keystore) y el bloqueo en la app. Adelantar el reloj del teléfono acorta el bloqueo por intentos (anotado para M6.3).
+- `shift.open` desde el teléfono no devuelve el id del turno a la app: se resuelve en **M4.2** (turno de caja sobre la base local).
+- Nueva tarea **M2.7** (atribución de las ventas pendientes del modo dueño).
+
+**Commit:** `feat: núcleo offline de la app con base cifrada, outbox, pull por deltas y PIN por empleado (M2.1–M2.5)`
 
 ---
 

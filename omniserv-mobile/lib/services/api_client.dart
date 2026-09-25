@@ -167,19 +167,24 @@ class ApiClient {
   Future<dynamic> patch(String path, Map<String, dynamic> body) => _send('PATCH', path, body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  /// POST con el cuerpo JSON ya serializado (el outbox necesita enviar los bytes
+  /// exactos del payload que firmó con SHA-256).
+  Future<dynamic> postEncoded(String path, String json, {Duration timeout = const Duration(seconds: 30)}) =>
+      _send('POST', path, json, false, timeout);
+
   Future<dynamic> _send(String method, String path,
-      [Map<String, dynamic>? body, bool retried = false]) async {
+      [Object? body, bool retried = false, Duration timeout = const Duration(seconds: 8)]) async {
     final req = http.Request(method, Uri.parse('$_baseUrl$path'))..headers.addAll(_headersFor(path));
-    if (body != null) req.body = jsonEncode(body);
+    if (body != null) req.body = body is String ? body : jsonEncode(body);
     final res = await http.Response.fromStream(
-      await _client.send(req).timeout(const Duration(seconds: 8)),
+      await _client.send(req).timeout(timeout),
     );
     if (res.statusCode == 401) {
       if (_isDevicePath(path)) {
         await _checkWipe(res);
-        if (!retried && await _refreshDevice()) return _send(method, path, body, true);
+        if (!retried && await _refreshDevice()) return _send(method, path, body, true, timeout);
       } else if (!retried && !path.startsWith('/auth/login') && await _refreshUser()) {
-        return _send(method, path, body, true);
+        return _send(method, path, body, true, timeout);
       }
     }
     return _parse(res);

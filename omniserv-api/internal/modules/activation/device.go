@@ -427,30 +427,37 @@ func deviceRevokedResponse(c echo.Context) error {
 }
 
 // requireActiveDevice: en cada petición de /device/* se verifica que el dispositivo
-// y su sesión sigan activos (la desvinculación tiene efecto inmediato).
+// y su sesión sigan activos (la desvinculación tiene efecto inmediato). También deja
+// en el contexto los módulos EFECTIVOS de hoy (licencia ∩ negocio), no los del token.
 func (s *Service) requireActiveDevice(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()
 		tenantID, deviceID := middleware.GetTenantID(c), middleware.GetDeviceID(c)
-		var ok bool
+		var licensed, tenantMods []string
 		err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 			return tx.QueryRow(ctx, `
-				SELECT EXISTS(
-				    SELECT 1 FROM devices d JOIN device_sessions s ON s.device_id = d.id
-				    JOIN tenants t ON t.id = d.tenant_id
-				    WHERE d.id::text = $1 AND d.tenant_id = $2 AND d.status = 'active'
-				      AND s.revoked_at IS NULL AND s.expires_at > now() AND t.status = 'active'
-				)`, deviceID, tenantID).Scan(&ok)
+				SELECT s.modules, COALESCE(t.modules, '{}')
+				FROM devices d JOIN device_sessions s ON s.device_id = d.id
+				JOIN tenants t ON t.id = d.tenant_id
+				WHERE d.id::text = $1 AND d.tenant_id = $2 AND d.status = 'active'
+				  AND s.revoked_at IS NULL AND s.expires_at > now() AND t.status = 'active'
+				`, deviceID, tenantID).Scan(&licensed, &tenantMods)
 		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return deviceRevokedResponse(c)
+		}
 		if err != nil {
 			s.log.Error("verificar dispositivo", zap.Error(err))
 			return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
 		}
-		if !ok {
-			return deviceRevokedResponse(c)
-		}
+		c.Set(string(middleware.CtxModules), effectiveModules(licensed, tenantMods))
 		return next(c)
 	}
+}
+
+// RequireActiveDevice expone el middleware para otras rutas de dispositivo (sync, M2).
+func (s *Service) RequireActiveDevice(next echo.HandlerFunc) echo.HandlerFunc {
+	return s.requireActiveDevice(next)
 }
 
 // loadDevice lee lo necesario para /device/me y /device/license.

@@ -4,7 +4,7 @@
   import QRCode from 'qrcode';
 
   let {
-    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser,
+    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin,
   }: {
     devices: Device[];
     lastCode: string | null;
@@ -15,7 +15,37 @@
     onSaveTenant: (t: Partial<TenantSettings>) => void;
     onCreateUser: (p: { email: string; password: string; full_name: string; role: string }) => void;
     onPatchUser: (id: string, p: { role?: string; status?: string }) => void;
+    /** Devuelve el mensaje de error o null. pin = null quita el PIN. */
+    onSetPin: (id: string, pin: string | null) => Promise<string | null>;
   } = $props();
+
+  // ─── PIN de la app móvil por empleado (M2.4) ────────────────────────────
+  let pinFor = $state<string | null>(null);
+  let pinValue = $state('');
+  let pinError = $state('');
+
+  async function savePin(e: Event) {
+    e.preventDefault();
+    if (!pinFor) return;
+    if (!/^[0-9]{4,8}$/.test(pinValue)) {
+      pinError = 'El PIN debe tener entre 4 y 8 dígitos.';
+      return;
+    }
+    const err = await onSetPin(pinFor, pinValue);
+    if (err) {
+      pinError = err;
+      return;
+    }
+    pinFor = null;
+    pinValue = '';
+    pinError = '';
+  }
+
+  async function removePin(id: string, name: string) {
+    if (!confirm(`¿Quitar el PIN de ${name}? Ya no podrá entrar en los teléfonos después de su siguiente sincronización.`)) return;
+    const err = await onSetPin(id, null);
+    if (err) pinError = err;
+  }
 
   // ─── Códigos de activación de la app móvil (M1.2) ───────────────────────
   // El código en claro solo lo devuelve el servidor al crearlo; después solo se
@@ -215,7 +245,7 @@
     <button class="btn-solid" type="submit">Alta</button>
   </form>
   <table class="ui-table">
-    <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>PIN de la app</th></tr></thead>
     <tbody>
       {#each staff as u}
         <tr>
@@ -235,10 +265,43 @@
               {u.status === 'suspended' ? 'Activar' : 'Suspender'}
             </button>
           </td>
+          <td>
+            {#if pinFor === u.id}
+              <form class="inline" onsubmit={savePin}>
+                <input
+                  type="password"
+                  inputmode="numeric"
+                  autocomplete="new-password"
+                  maxlength="8"
+                  bind:value={pinValue}
+                  placeholder="4 a 8 dígitos"
+                  aria-label={`PIN de ${u.full_name}`}
+                />
+                <button class="btn-solid" type="submit">Guardar</button>
+                <button class="btn-outline" type="button" onclick={() => { pinFor = null; pinValue = ''; pinError = ''; }}>Cancelar</button>
+              </form>
+            {:else}
+              <span class="muted small">{u.has_pin ? 'Asignado' : 'Sin PIN'}</span>
+              {#if u.status !== 'suspended'}
+                <button class="btn-outline" onclick={() => { pinFor = u.id; pinValue = ''; pinError = ''; }}>
+                  {u.has_pin ? 'Cambiar' : 'Asignar'}
+                </button>
+              {/if}
+              {#if u.has_pin}
+                <button class="btn-outline" onclick={() => removePin(u.id, u.full_name)}>Quitar</button>
+              {/if}
+            {/if}
+          </td>
         </tr>
       {/each}
     </tbody>
   </table>
+
+  {#if pinError}<p class="error-text" role="alert">{pinError}</p>{/if}
+  <p class="muted small">
+    El PIN sirve para que cada empleado entre en los teléfonos activados con código, incluso sin internet.
+    Evita PINs fáciles (1234, 0000). Los cambios llegan a los teléfonos en su siguiente sincronización.
+  </p>
 
   <h3>Códigos de activación de la app móvil</h3>
   <p class="muted small">

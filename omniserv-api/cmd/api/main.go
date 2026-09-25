@@ -172,6 +172,8 @@ func main() {
 		Key: privKey, Issuer: cfg.JWT.Issuer, AccessTTL: cfg.JWT.AccessExpiry,
 	}, log)
 	activationSvc.RegisterRoutes(api, authMW, tenantMW, platformMW, deviceMW, limiter)
+	// Sync de los teléfonos activados (M2.2, M2.3): misma sesión y verificación que /device/*.
+	syncSvc.RegisterDeviceRoutes(api, deviceMW, tenantMW, activationSvc.RequireActiveDevice)
 
 	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation")
 

@@ -200,6 +200,9 @@ func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	g.GET("/users", s.handleListUsers, tenantAuth, middleware.TenantBind(s.log))
 	g.POST("/users", s.handleCreateUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.PATCH("/users/:id", s.handlePatchUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	// M2.4: PIN del empleado para los teléfonos activados (se verifica offline en la app).
+	g.PUT("/users/:id/pin", s.handleSetUserPIN, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.DELETE("/users/:id/pin", s.handleDeleteUserPIN, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	g.GET("/auth/devices", s.handleListDevices, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
 	// M1.8: desvincular un dispositivo (borrado remoto en la app al siguiente contacto).
 	g.POST("/auth/devices/:id/revoke", s.handleRevokeDevice, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
@@ -513,11 +516,12 @@ func (s *Service) handleListUsers(c echo.Context) error {
 		Email    string `json:"email"`
 		Role     string `json:"role"`
 		Status   string `json:"status"`
+		HasPIN   bool   `json:"has_pin"`
 	}
 	var list []row
 	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(c.Request().Context(), `
-			SELECT id::text, full_name, email, role, status FROM users
+			SELECT id::text, full_name, email, role, status, pin_hash IS NOT NULL FROM users
 			WHERE tenant_id = $1 AND deleted_at IS NULL
 			ORDER BY full_name
 		`, tenantID)
@@ -528,7 +532,7 @@ func (s *Service) handleListUsers(c echo.Context) error {
 		list = []row{}
 		for rows.Next() {
 			var r row
-			if err := rows.Scan(&r.ID, &r.FullName, &r.Email, &r.Role, &r.Status); err != nil {
+			if err := rows.Scan(&r.ID, &r.FullName, &r.Email, &r.Role, &r.Status, &r.HasPIN); err != nil {
 				return err
 			}
 			list = append(list, r)

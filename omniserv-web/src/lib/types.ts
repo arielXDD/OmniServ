@@ -8,6 +8,8 @@ export interface Staff {
   role: Role;
   email?: string;
   status?: string;
+  /** Tiene PIN para entrar en los teléfonos activados (M2.4). */
+  has_pin?: boolean;
 }
 
 export interface TenantSettings {

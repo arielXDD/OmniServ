@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../core/device_runtime.dart';
 import '../services/api_client.dart';
-import '../services/device_data.dart';
-import '../services/license.dart';
 import '../services/license_service.dart';
 import '../theme/omni_theme.dart';
 import 'activation_screen.dart';
-import 'device_home_screen.dart';
+import 'device_shell.dart';
 
 enum StepState { pending, running, done, failed, skipped }
 
@@ -25,8 +24,8 @@ class DownloadStep {
 }
 
 /// Pantalla de descarga inicial tras activar el teléfono (M1.6):
-/// 1. Configuración del negocio · 2. Licencia (verificada, M1.7) · 3. Catálogo.
-/// Los empleados y su PIN se agregan en M2.4.
+/// 1. Configuración del negocio · 2. Licencia (verificada, M1.7) · 3. Empleados y
+/// catálogo a la base local cifrada (M2.1, primer `/device/sync/pull`, M2.3).
 class DownloadScreen extends StatefulWidget {
   const DownloadScreen({super.key, this.stepsOverride, this.onFinished});
 
@@ -42,7 +41,6 @@ class DownloadScreen extends StatefulWidget {
 
 class _DownloadScreenState extends State<DownloadScreen> {
   late final List<DownloadStep> _steps = widget.stepsOverride ?? _defaultSteps();
-  VerifiedLicense? _license;
   bool _running = false;
 
   List<DownloadStep> _defaultSteps() => [
@@ -52,15 +50,12 @@ class _DownloadScreenState extends State<DownloadScreen> {
         }),
         DownloadStep('license', 'Licencia y módulos', () async {
           final v = await licenseService.renew(api);
-          _license = v;
           if (!v.isValid) throw Exception(v.reason ?? 'Licencia inválida');
           return true;
         }),
-        DownloadStep('catalog', 'Catálogo de productos y servicios', () async {
-          final mods = _license?.modules ?? api.device?.modules ?? const [];
-          if (!mods.contains('inventory') && !mods.contains('pos')) return false;
-          final data = await api.get('/device/catalog') as Map<String, dynamic>;
-          await deviceData.saveCatalog(data);
+        DownloadStep('data', 'Empleados y catálogo', () async {
+          // Descarga completa a la base cifrada (sin cursor: primera vez).
+          await (await deviceRuntime.sync).pull();
           return true;
         }),
       ];
@@ -107,12 +102,12 @@ class _DownloadScreenState extends State<DownloadScreen> {
     if (!mounted) return;
     setState(() => _running = false);
     final s = api.device;
-    if (widget.stepsOverride == null && s != null) await deviceData.markDownloadDone(s.deviceId);
+    if (widget.stepsOverride == null && s != null) await deviceRuntime.markDownloadDone(s.deviceId);
     if (!mounted) return;
     if (widget.onFinished != null) {
       widget.onFinished!();
     } else {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DeviceHomeScreen()));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DeviceShell()));
     }
   }
 

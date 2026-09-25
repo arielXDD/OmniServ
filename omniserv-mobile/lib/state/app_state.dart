@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../models/device_session.dart';
 import '../services/api_client.dart';
-import '../services/device_data.dart';
-import '../services/license_service.dart';
+import '../core/device_runtime.dart';
 import '../services/offline_service.dart';
 import '../services/ticket_service.dart';
 import '../utils/format.dart';
@@ -423,13 +422,13 @@ class AppState extends ChangeNotifier {
   /// Borra la sesión del dispositivo (desvinculación o borrado remoto).
   Future<void> forgetDevice() async {
     await api.clearDeviceSession();
-    await deviceData.wipe();
-    await licenseService.clear();
+    await deviceRuntime.wipe();
     _set(() {});
   }
 
   Future<void> logout() async {
     await api.clearToken();
+    await offline.clearCaches().catchError((_) {});
     _set(() {
       user = null;
       shift = null;

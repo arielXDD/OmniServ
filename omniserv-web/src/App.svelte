@@ -471,6 +471,19 @@
     }
   }
 
+  // M2.4: PIN del empleado para los teléfonos activados (se verifica sin red en la app).
+  async function setUserPin(id: string, pin: string | null): Promise<string | null> {
+    try {
+      if (pin === null) await api(`/users/${id}/pin`, 'DELETE');
+      else await api(`/users/${id}/pin`, 'PUT', { pin });
+      notify(pin === null ? 'PIN quitado' : 'PIN guardado: llega a los teléfonos en su siguiente sincronización');
+      await loadAll();
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : 'No se pudo guardar el PIN';
+    }
+  }
+
   function hasMod(flag: string): boolean {
     const mods = tenant?.modules ?? user?.modules ?? [];
     if (!mods.length) return true;
@@ -709,7 +722,7 @@
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
-          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} />
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} />
         {:else if tab === 'tienda'}
           <TiendaCliente
             {catalog}
