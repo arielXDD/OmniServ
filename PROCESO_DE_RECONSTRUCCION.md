@@ -25,7 +25,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 (F2.2 🟡) |
-| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2 y M1.5 🟡) |
+| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 3 / 8 (M1.2, M1.5, M1.6 y M1.7 🟡) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -72,13 +72,13 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | -- | ----- | -------- | ------ |
 | F2.1 | Seed lee contraseñas del entorno y se niega a correr en producción; contraseñas de roles fuera de las migraciones 007 y 011 | H6 | ✅ |
 | F2.2 | Móvil: `flutter_secure_storage` para tokens; refresh token en el body para `mobile`/`pos` | H7 | 🟡 |
-| F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false` | H7 | ❌ |
+| F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false`; inyectar `LICENSE_PUBKEY_B64` en el build de release (sin ella ninguna licencia es válida) | H7 | ❌ |
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
 | F2.6 | CSP en Tauri | M5 | ❌ |
 | F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh (el nil pointer y los errores de venta/sync ya se corrigieron en F0.1/F0.7; faltan el resto de módulos y el `FOR UPDATE`) | M6, M7, M8 | ❌ |
 | F2.8 | `.dockerignore` + healthcheck que funcione en distroless; `sslmode` configurable | M2, M10 | ❌ |
-| F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit | M11 | ❌ |
+| F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit (gitleaks debe ignorar `omniserv-mobile/test/fixtures/*.pem`, claves solo de tests) | M11 | ❌ |
 | F2.10 | Auditoría transaccional y *append-only*, backups cifrados y alertas de seguridad | Bajos | ❌ |
 | F2.12 | MFA: impedir reutilizar el mismo código TOTP dentro de su ventana (guardar el último contador usado) | H3 | ❌ |
 | F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado (hoy el outbox web no manda dispositivo y Tauri manda `"pos-desktop"`), porque `/sync/batch` ahora exige el claim `did` | H5 | ❌ |
@@ -96,8 +96,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ✅ |
 | M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline (servidor; la verificación en la app es M1.7) | ✅ |
 | M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | 🟡 |
-| M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | ❌ |
-| M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | ❌ |
+| M1.6 | Flutter: pantalla de descarga con progreso (config → datos → empleados) | 🟡 |
+| M1.7 | Flutter: módulos visibles solo según la licencia verificada con clave pública embebida | 🟡 |
 | M1.8 | Panel web: listar y desvincular dispositivos (borrado remoto) | ❌ |
 
 ### M2: Núcleo offline
@@ -305,6 +305,24 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguiente: **M1.6** (descarga con progreso) y **M1.7** (licencia verificada con la clave pública embebida), o **F2.3** (release sin cleartext, URL por *flavor*, keystore propio).
 
 **Commit:** `feat(mobile): activación por código con sesión en almacenamiento seguro (F2.2, M1.5)`
+
+### 2026-09-24: Sesión 6 · Licencia verificada en la app y descarga inicial
+
+**Plan de la sesión**
+- M1.7 La app solo muestra los módulos de una licencia **verificada** con la clave pública embebida (firma, emisor, audiencia, dispositivo, vencimiento, gracia offline y reloj atrasado).
+- M1.6 Pantalla de descarga con progreso (configuración → licencia → catálogo) con reintento, y el endpoint de datos para el dispositivo.
+
+**Hecho**
+- 🟡 **M1.7** `lib/services/license.dart`: la app verifica la licencia **offline** con la clave pública embebida (`lib/config/license_keys.dart`, por `kid`). Exige `alg` RS256 y `typ: license+jwt` **antes** de verificar (evita confusión de algoritmo `HS256`/`none`), emisor, audiencia `omniserv-license`, que `did`/`sub` sean este teléfono y `tid` su negocio. Estados: **activa**, **solo lectura** (venció la gracia offline de 14 días, o el reloj del teléfono se atrasó respecto de la emisión o de la última hora vista, guardada en el almacén seguro y que nunca retrocede) o **inválida** (ningún módulo). Los módulos visibles salen **solo** de la licencia verificada (ni de `/device/me` ni de la sesión). Aviso "sincroniza pronto" a 3 días del vencimiento. En release, sin `--dart-define=LICENSE_PUBKEY_B64` no hay clave → falla cerrado (se configura en F2.3).
+- 🟡 **M1.6** `DownloadScreen` tras activar: 1) configuración del negocio, 2) licencia (renovada y verificada), 3) catálogo (solo si la licencia incluye inventario o POS); cada paso con estado, barra de progreso, "No incluido en tu licencia" y **Reintentar** desde el paso que falló; si se corta, la app la retoma al abrirse. Nuevo `GET /device/catalog` en la API (licencia con inventario o POS; sin costos; existencias solo con inventario) y el manifiesto apunta ahí. El catálogo se guarda **temporalmente** como JSON en la carpeta privada de la app (`device_data.dart`), hasta la base cifrada de M2.1. El borrado remoto también borra el catálogo y el estado de la licencia. Los empleados y su PIN se agregan en M2.4.
+- Verificado: `flutter analyze` sin problemas; **38** tests (19 de licencia con claves de prueba: payload alterado, otra clave, HS256 con la clave pública como secreto, `alg: none`, token de acceso como licencia, audiencia/emisor ajenos, otro dispositivo/negocio, vencida → solo lectura, reloj atrasado → solo lectura, tolerancia de 5 min, aviso de vencimiento, `kid` desconocido; la última hora vista avanza y no retrocede; widget tests de descarga con fallo y reintento sin repetir pasos, y del inicio con licencia activa/solo lectura/inválida); prueba de contrato con la **API real**: la licencia emitida por el servidor se verifica con la clave embebida y no sirve para otro dispositivo, y `/device/catalog` entrega el catálogo sin costos; 3/3 casos en la API (licencia solo de agenda/CRM → catálogo 403); `go test ./...` con integración en verde.
+
+**Pendiente / notas**
+- **Falta la prueba en un teléfono físico** de M1.5–M1.7 (activar → descarga → inicio; modo avión; cambiar la hora del teléfono → solo lectura).
+- Claves RSA de prueba en `omniserv-mobile/test/fixtures/` (solo tests); F2.9 debe excluirlas de gitleaks.
+- Siguiente: **M1.8** (listar y desvincular dispositivos desde el panel web) para cerrar M1, o **F2.3**.
+
+**Commit:** `feat(mobile): licencia verificada offline y descarga inicial con progreso (M1.6, M1.7)`
 
 ---
 

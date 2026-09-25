@@ -163,7 +163,7 @@ func manifest(mods []string) map[string]interface{} {
 	for _, mod := range mods {
 		switch mod {
 		case "inventory", "pos":
-			m[mod] = map[string]interface{}{"version": 1, "data": "/api/v1/sync/catalog"}
+			m[mod] = map[string]interface{}{"version": 1, "data": "/api/v1/device/catalog"}
 		default:
 			m[mod] = map[string]interface{}{"version": 1}
 		}

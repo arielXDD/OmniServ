@@ -11,7 +11,7 @@ import '../services/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/omni_theme.dart';
 import '../widgets/server_config_dialog.dart';
-import 'device_home_screen.dart';
+import 'download_screen.dart';
 import 'login_screen.dart';
 import 'qr_scan_screen.dart';
 
@@ -81,7 +81,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       return;
     }
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const DeviceHomeScreen()),
+      MaterialPageRoute(builder: (_) => const DownloadScreen()),
     );
   }
 

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:omniserv_mobile/models/device_session.dart';
 import 'package:omniserv_mobile/services/api_client.dart';
+import 'package:omniserv_mobile/services/license.dart';
 import 'package:omniserv_mobile/services/secure_store.dart';
 
 void main() {
@@ -43,6 +44,29 @@ void main() {
 
     final me = await phone.get('/device/me') as Map<String, dynamic>;
     expect(me['device_id'], session.deviceId);
+
+    // M1.7: la licencia que firma la API real se verifica con la clave embebida en la app.
+    final lic = verifyLicense(
+      session.license,
+      expectedDeviceId: session.deviceId,
+      expectedTenantId: session.tenantId,
+      now: DateTime.now().toUtc(),
+    );
+    expect(lic.status, LicenseStatus.active, reason: lic.reason);
+    expect(lic.modules..sort(), [...session.modules]..sort());
+    // La misma licencia no sirve para otro dispositivo.
+    expect(
+      verifyLicense(session.license,
+              expectedDeviceId: 'otro', expectedTenantId: session.tenantId, now: DateTime.now().toUtc())
+          .status,
+      LicenseStatus.invalid,
+    );
+
+    // M1.6: catálogo para operar sin conexión.
+    final cat = await phone.get('/device/catalog') as Map<String, dynamic>;
+    expect(cat['count'], greaterThan(0));
+    expect((cat['items'] as List).first, contains('base_price'));
+    expect((cat['items'] as List).first.containsKey('cost_price'), isFalse, reason: 'sin costos');
 
     // El token del teléfono no sirve en rutas de negocio.
     await phone.saveToken(session.accessToken);

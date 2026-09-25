@@ -60,6 +60,7 @@ func (s *Service) RegisterRoutes(g *echo.Group, tenantAuth, tenantMW, platformAu
 	dev := g.Group("/device", deviceAuth, tenantMW, s.requireActiveDevice)
 	dev.GET("/me", s.handleDeviceMe)
 	dev.GET("/license", s.handleDeviceLicense)
+	dev.GET("/catalog", s.handleDeviceCatalog)
 
 	grp := g.Group("/activation/codes", tenantAuth, tenantMW, middleware.RBAC("owner", "admin"))
 	grp.POST("", s.handleCreate)

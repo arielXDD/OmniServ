@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'screens/activation_screen.dart';
 import 'screens/device_home_screen.dart';
+import 'screens/download_screen.dart';
+import 'services/device_data.dart';
+import 'services/license_service.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
 import 'services/api_client.dart';
@@ -13,14 +16,19 @@ void main() async {
   await initializeDateFormatting('es_MX', null);
   await api.init();
   // Si el servidor desvincula el teléfono, se borra su sesión y se vuelve a activar (M1.8).
-  api.onDeviceRevoked = () => _navigatorKey.currentState?.pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => const ActivationScreen(
-            initialError: 'Este teléfono fue desvinculado del negocio. Actívalo de nuevo con un código.',
-          ),
+  api.onDeviceRevoked = () {
+    // Borrado remoto: datos descargados y estado de la licencia (M1.8).
+    deviceData.wipe();
+    licenseService.clear();
+    _navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const ActivationScreen(
+          initialError: 'Este teléfono fue desvinculado del negocio. Actívalo de nuevo con un código.',
         ),
-        (_) => false,
-      );
+      ),
+      (_) => false,
+    );
+  };
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppState(),
@@ -66,9 +74,13 @@ class _SplashState extends State<_Splash> {
     if (!mounted) return;
 
     // 1) Teléfono activado con código: su propia sesión (M1.5).
-    if (api.isActivatedDevice) {
+    final device = api.device;
+    if (device != null) {
+      // Si la descarga inicial no terminó (p. ej. se cortó la red), se retoma (M1.6).
+      final done = await deviceData.isDownloadDone(device.deviceId);
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const DeviceHomeScreen()),
+        MaterialPageRoute(builder: (_) => done ? const DeviceHomeScreen() : const DownloadScreen()),
       );
       return;
     }
