@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/salecalc"
 )
 
 // Service gestiona la sincronización de eventos offline del POS y app móvil.
@@ -54,7 +56,9 @@ type SyncEvent struct {
 }
 
 type SyncBatchRequest struct {
-	DeviceID string      `json:"device_id" validate:"required"`
+	// DeviceID es opcional y solo se acepta si coincide con el claim "did" del token:
+	// el dispositivo real siempre sale de la sesión (hallazgo H5).
+	DeviceID string      `json:"device_id"`
 	Events   []SyncEvent `json:"events"    validate:"required,min=1"`
 }
 
@@ -90,19 +94,34 @@ func (s *Service) handleSyncBatch(c echo.Context) error {
 
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
+	deviceID := middleware.GetDeviceID(c)
 	ctx := c.Request().Context()
 
-	// Crear registro de batch
+	if deviceID == "" {
+		return echo.NewHTTPError(http.StatusForbidden, "la sesión no está ligada a un dispositivo enrolado")
+	}
+	if req.DeviceID != "" && req.DeviceID != deviceID {
+		return echo.NewHTTPError(http.StatusForbidden, "device_id no coincide con la sesión")
+	}
+
+	// Crear registro de batch (solo si el dispositivo sigue activo en el tenant)
 	var batchID string
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		if err := salecalc.VerifyDevice(ctx, tx, tenantID, deviceID); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, `
 			INSERT INTO sync_batches (tenant_id, device_id, event_count)
 			VALUES ($1, $2, $3)
 			RETURNING id::text
-		`, tenantID, req.DeviceID, len(req.Events)).Scan(&batchID)
+		`, tenantID, deviceID, len(req.Events)).Scan(&batchID)
 	})
 	if err != nil {
-		return fmt.Errorf("crear sync batch: %w", err)
+		if salecalc.IsValidation(err) {
+			return echo.NewHTTPError(http.StatusForbidden, err.Error())
+		}
+		s.log.Error("crear sync batch", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo registrar el lote")
 	}
 
 	applied := 0
@@ -111,7 +130,7 @@ func (s *Service) handleSyncBatch(c echo.Context) error {
 
 	// Procesar cada evento individualmente
 	for _, evt := range req.Events {
-		result, reason := s.processEvent(ctx, tenantID, req.DeviceID, actorID, evt)
+		result, reason := s.processEvent(ctx, tenantID, deviceID, actorID, evt)
 		switch result {
 		case "applied":
 			applied++
@@ -144,7 +163,7 @@ func (s *Service) handleSyncBatch(c echo.Context) error {
 	s.log.Info("sync batch procesado",
 		zap.String("batch_id", batchID),
 		zap.String("tenant_id", tenantID),
-		zap.String("device_id", req.DeviceID),
+		zap.String("device_id", deviceID),
 		zap.Int("applied", applied),
 		zap.Int("rejected", rejected),
 	)
@@ -195,8 +214,9 @@ func (s *Service) processEvent(ctx context.Context, tenantID, deviceID, actorID 
 			evt.Payload, payloadHash, evt.ClientTime, driftSecs,
 		).Scan(&syncEventID)
 	})
-	if err != nil {
-		return "rejected", fmt.Sprintf("error registrando evento: %v", err)
+	if err != nil && err != pgx.ErrNoRows {
+		s.log.Error("registrar sync_event", zap.Error(err), zap.String("event_id", evt.EventID))
+		return "rejected", "error interno registrando el evento"
 	}
 	if syncEventID == "" {
 		// ON CONFLICT: ya procesado
@@ -273,11 +293,20 @@ func (s *Service) applySaleCreate(ctx context.Context, tenantID, actorID, device
 
 	var sp SalePayload
 	if err := json.Unmarshal(payload, &sp); err != nil {
-		return fmt.Errorf("payload de venta inválido: %w", err)
+		return fmt.Errorf("payload de venta inválido")
 	}
 
-	if len(sp.Items) == 0 {
-		return fmt.Errorf("la venta debe tener al menos un ítem")
+	// Mismas reglas que la venta online (salecalc): cantidades, descuentos, pagos.
+	itemsIn := make([]salecalc.ItemInput, len(sp.Items))
+	for i, it := range sp.Items {
+		itemsIn[i] = salecalc.ItemInput{ItemID: it.ItemID, Quantity: it.Quantity, DiscountPct: it.DiscountPct}
+	}
+	paymentsIn := make([]salecalc.PaymentInput, len(sp.Payments))
+	for i, p := range sp.Payments {
+		paymentsIn[i] = salecalc.PaymentInput{Method: p.Method, Amount: p.Amount, Reference: p.Reference}
+	}
+	if err := salecalc.ValidateInput(itemsIn, paymentsIn); err != nil {
+		return err
 	}
 
 	return s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
@@ -293,44 +322,28 @@ func (s *Service) applySaleCreate(ctx context.Context, tenantID, actorID, device
 			return nil // ya aplicado
 		}
 
-		// Recalcular en servidor (igual que el endpoint online)
-		var subtotal, taxTotal float64
-		type lineItem struct {
-			itemID, itemName    string
-			unitPrice, quantity float64
-			discountPct         float64
-			taxRatePct          float64
-			lineTotal           float64
+		// El turno debe ser del tenant y del cajero (puede estar ya cerrado: venta offline).
+		if err := salecalc.VerifyShift(ctx, tx, tenantID, sp.ShiftID, actorID, false); err != nil {
+			return err
 		}
-		items := make([]lineItem, 0, len(sp.Items))
 
-		for _, ri := range sp.Items {
-			var li lineItem
-			li.itemID = ri.ItemID
-			li.quantity = ri.Quantity
-			li.discountPct = ri.DiscountPct
-
-			if err := tx.QueryRow(ctx, `
-				SELECT name, base_price, tax_rate_pct
-				FROM items WHERE id = $1 AND tenant_id = $2 AND is_active = true AND deleted_at IS NULL
-			`, ri.ItemID, tenantID).Scan(&li.itemName, &li.unitPrice, &li.taxRatePct); err != nil {
+		// Recalcular en servidor (igual que el endpoint online, con tope de descuento)
+		calc, err := salecalc.Compute(ctx, tx, tenantID, itemsIn)
+		if err != nil {
+			var nf *salecalc.ItemNotFoundError
+			if errors.As(err, &nf) {
 				// Ítem inactivo o eliminado: poner venta en quarantine, no rechazar
 				// (el POS lo vendió con catálogo anterior válido)
 				s.log.Warn("ítem de sync no encontrado, poniendo venta en quarantine",
-					zap.String("item_id", ri.ItemID),
+					zap.String("item_id", nf.ItemID),
 				)
-				return s.quarantineSale(ctx, tx, tenantID, actorID, deviceID, eventID, sp.ShiftID, fmt.Sprintf("ítem %s no encontrado", ri.ItemID), clientTime)
+				return s.quarantineSale(ctx, tx, tenantID, actorID, deviceID, eventID, sp.ShiftID, nf.Error(), clientTime)
 			}
-
-			discountedPrice := li.unitPrice * (1 - li.discountPct/100)
-			lineBeforeTax := discountedPrice * li.quantity
-			lineTax := lineBeforeTax * (li.taxRatePct / 100)
-			li.lineTotal = lineBeforeTax + lineTax
-			subtotal += lineBeforeTax
-			taxTotal += lineTax
-			items = append(items, li)
+			return err
 		}
-		total := subtotal + taxTotal
+		if err := salecalc.CheckPayments(calc.Total, paymentsIn); err != nil {
+			return err
+		}
 
 		var saleID string
 		if err := tx.QueryRow(ctx, `
@@ -340,16 +353,16 @@ func (s *Service) applySaleCreate(ctx context.Context, tenantID, actorID, device
 			) VALUES ($1, $2, $3, $4, $5, nextval('ticket_number_seq'), $6, $7, $8, $9, 'offline', $10, $11)
 			RETURNING id::text
 		`, tenantID, sp.ShiftID, deviceID, actorID, nilIfEmpty(sp.CustomerID),
-			subtotal, taxTotal, total, eventID, clientTime, sp.Notes,
+			calc.Subtotal, calc.TaxTotal, calc.Total, eventID, clientTime, sp.Notes,
 		).Scan(&saleID); err != nil {
 			return err
 		}
 
-		for _, li := range items {
+		for _, li := range calc.Lines {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO sale_items (sale_id, tenant_id, item_id, item_name, unit_price, quantity, discount_pct, tax_rate_pct, line_total)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			`, saleID, tenantID, li.itemID, li.itemName, li.unitPrice, li.quantity, li.discountPct, li.taxRatePct, li.lineTotal); err != nil {
+			`, saleID, tenantID, li.ItemID, li.ItemName, li.UnitPrice, li.Quantity, li.DiscountPct, li.TaxRatePct, li.LineTotal); err != nil {
 				return err
 			}
 		}

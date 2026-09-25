@@ -61,6 +61,23 @@ func NewService(pool *db.Pool, cfg *config.JWTConfig, log *zap.Logger) (*Service
 	}, nil
 }
 
+// dummyBcryptHash es un hash bcrypt real (costo 12) que se compara cuando el usuario
+// no existe, para que "usuario inexistente" tarde lo mismo que "contraseña incorrecta"
+// y no se puedan enumerar cuentas por tiempo de respuesta (hallazgo H8).
+var dummyBcryptHash = func() []byte {
+	h, err := bcrypt.GenerateFromPassword([]byte("omniserv-dummy-timing-password"), 12)
+	if err != nil {
+		panic("no se pudo generar el hash dummy de bcrypt: " + err.Error())
+	}
+	return h
+}()
+
+// emailFingerprint devuelve un identificador no reversible del email para los logs.
+func emailFingerprint(email string) string {
+	h := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
+	return fmt.Sprintf("%x", h[:8])
+}
+
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
 
 type LoginRequest struct {
@@ -110,24 +127,32 @@ type EnrollDeviceRequest struct {
 
 // RegisterRoutes registra los endpoints del módulo auth en el grupo de API.
 func (s *Service) RegisterRoutes(g *echo.Group) {
+	// Rutas de negocio: solo audiencias web/pos/mobile (nunca local_unlock ni superadmin).
+	tenantAuth := middleware.AuthJWT(s.publicKeyPEM(), s.cfg.Issuer, s.cfg.Audiences, s.cfg.SuperAdminAudience, s.log)
+	// Rutas de plataforma: solo la audiencia exclusiva del superadmin.
+	platformAuth := middleware.AuthJWT(s.publicKeyPEM(), s.cfg.Issuer, []string{s.cfg.SuperAdminAudience}, s.cfg.SuperAdminAudience, s.log)
+	// Rutas comunes (me, logout): cualquiera de las dos.
+	anyAuth := middleware.AuthJWT(s.publicKeyPEM(), s.cfg.Issuer, append(append([]string{}, s.cfg.Audiences...), s.cfg.SuperAdminAudience), s.cfg.SuperAdminAudience, s.log)
+
 	g.POST("/auth/login", s.handleLogin)
 	g.POST("/auth/login/mfa", s.handleLoginMFA)
 	g.POST("/auth/platform/login", s.handlePlatformLogin)
-	g.GET("/platform/tenants", s.handlePlatformTenants, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.RBAC("superadmin"))
-	g.POST("/auth/mfa/setup", s.handleMFASetup, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
-	g.POST("/auth/mfa/enable", s.handleMFAEnable, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
+	g.GET("/platform/tenants", s.handlePlatformTenants, platformAuth, middleware.RBAC("superadmin"))
+	g.POST("/auth/mfa/setup", s.handleMFASetup, tenantAuth, middleware.TenantBind(s.log))
+	g.POST("/auth/mfa/enable", s.handleMFAEnable, tenantAuth, middleware.TenantBind(s.log))
 	g.POST("/auth/refresh", s.handleRefresh)
-	g.POST("/auth/logout", s.handleLogout, middleware.AuthJWT(s.publicKeyPEM(), s.log))
-	g.GET("/auth/me", s.handleMe, middleware.AuthJWT(s.publicKeyPEM(), s.log))
-	g.GET("/users", s.handleListUsers, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
-	g.POST("/users", s.handleCreateUser, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
-	g.PATCH("/users/:id", s.handlePatchUser, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
-	g.GET("/auth/devices", s.handleListDevices, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log))
-	g.POST("/auth/devices/pairing", s.handleCreatePairing, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
-	g.POST("/auth/devices/enroll", s.handleEnrollDevice, middleware.AuthJWT(s.publicKeyPEM(), s.log))
+	g.POST("/auth/logout", s.handleLogout, anyAuth)
+	g.GET("/auth/me", s.handleMe, anyAuth)
+	g.GET("/users", s.handleListUsers, tenantAuth, middleware.TenantBind(s.log))
+	g.POST("/users", s.handleCreateUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.PATCH("/users/:id", s.handlePatchUser, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.GET("/auth/devices", s.handleListDevices, tenantAuth, middleware.TenantBind(s.log))
+	g.POST("/auth/devices/pairing", s.handleCreatePairing, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("owner", "admin"))
+	g.POST("/auth/devices/enroll", s.handleEnrollDevice, tenantAuth)
 	// PIN cajero: unlock local de terminal sin red (3.2)
-	g.POST("/auth/pin/set", s.handlePINSet, middleware.AuthJWT(s.publicKeyPEM(), s.log), middleware.TenantBind(s.log), middleware.RBAC("cajero", "admin", "owner"))
-	g.POST("/auth/pin/verify", s.handlePINVerify) // sin JWT: es el unlock offline
+	g.POST("/auth/pin/set", s.handlePINSet, tenantAuth, middleware.TenantBind(s.log), middleware.RBAC("cajero", "admin", "owner"))
+	// Verificar PIN: exige sesión ligada a un dispositivo y ya no emite tokens (hallazgo C2).
+	g.POST("/auth/pin/verify", s.handlePINVerify, tenantAuth, middleware.TenantBind(s.log))
 }
 
 // handleLogin autentica al usuario con email + password y emite access + refresh token.
@@ -136,7 +161,10 @@ func (s *Service) handleLogin(c echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
 	}
-	// TODO: validar con validator
+	// Solo audiencias de negocio: nunca local_unlock ni la del superadmin.
+	if !s.isTenantAudience(req.Audience) {
+		return echo.NewHTTPError(http.StatusBadRequest, "audience inválida")
+	}
 
 	ctx := c.Request().Context()
 
@@ -159,9 +187,9 @@ func (s *Service) handleLogin(c echo.Context) error {
 	if err != nil {
 		// Timing-safe: hacer el compare igual aunque el usuario no exista
 		// para no filtrar si el email está registrado.
-		_ = bcrypt.CompareHashAndPassword([]byte("$2a$12$dummyhashfortiminng......"), []byte(req.Password))
+		_ = bcrypt.CompareHashAndPassword(dummyBcryptHash, []byte(req.Password))
 		s.log.Warn("intento de login fallido - usuario no encontrado",
-			zap.String("email", req.Email),
+			zap.String("email_fp", emailFingerprint(req.Email)),
 			zap.String("ip", c.RealIP()),
 		)
 		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
@@ -177,6 +205,22 @@ func (s *Service) handleLogin(c echo.Context) error {
 		s.auditAsync(context.Background(), tenantID, userID, "user", "", "auth.login_failed",
 			"user", userID, map[string]interface{}{"ip": c.RealIP()}, "warning")
 		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
+	}
+
+	// Si el cliente declara un dispositivo, debe estar enrolado y activo en su tenant:
+	// el claim "did" es la identidad del dispositivo para sync y PIN.
+	if req.DeviceID != "" {
+		var ok bool
+		err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `
+				SELECT EXISTS(SELECT 1 FROM devices WHERE id::text = $1 AND tenant_id = $2 AND status = 'active')
+			`, req.DeviceID, tenantID).Scan(&ok)
+		})
+		if err != nil || !ok {
+			s.auditAsync(context.Background(), tenantID, userID, "user", "", "auth.login_bad_device",
+				"user", userID, map[string]interface{}{"ip": c.RealIP()}, "warning")
+			return echo.NewHTTPError(http.StatusForbidden, "dispositivo no enrolado o revocado")
+		}
 	}
 
 	if mfaEnabled {
@@ -237,11 +281,9 @@ func (s *Service) handleLoginMFA(c echo.Context) error {
 	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" || payload.Code == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token y code requeridos")
 	}
-	claims := &middleware.OmniClaims{}
-	token, err := jwt.ParseWithClaims(payload.MFAToken, claims, func(t *jwt.Token) (interface{}, error) {
-		return s.publicKey, nil
-	})
-	if err != nil || !token.Valid || !claims.MFAPending {
+	// Misma validación estricta que AuthJWT: RS256, emisor, expiración y audiencia.
+	claims, err := middleware.ParseToken(payload.MFAToken, s.publicKey, s.cfg.Issuer, s.cfg.Audiences)
+	if err != nil || !claims.MFAPending {
 		return echo.NewHTTPError(http.StatusUnauthorized, "mfa token inválido")
 	}
 	var secret string
@@ -262,10 +304,7 @@ func (s *Service) handleLoginMFA(c echo.Context) error {
 			FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1
 		`, claims.UserID).Scan(&name, &modules)
 	})
-	aud := "web"
-	if len(claims.Audience) > 0 {
-		aud = claims.Audience[0]
-	}
+	aud := claims.Audience[0]
 	s.auditAsync(context.Background(), claims.TenantID, claims.UserID, "user", claims.DeviceID, "auth.login", "user", claims.UserID, map[string]interface{}{"mfa": true}, "info")
 	return s.respondLogin(c, c.Request().Context(), claims.UserID, claims.TenantID, name, claims.Role, aud, claims.DeviceID, modules)
 }
@@ -336,10 +375,22 @@ func (s *Service) handlePlatformLogin(c echo.Context) error {
 			SELECT id::text, full_name, password_hash FROM superadmins WHERE email = $1
 		`, payload.Email).Scan(&id, &name, &hash)
 	})
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(payload.Password)) != nil {
+	if err != nil {
+		_ = bcrypt.CompareHashAndPassword(dummyBcryptHash, []byte(payload.Password))
+		s.log.Warn("intento de login de plataforma fallido",
+			zap.String("email_fp", emailFingerprint(payload.Email)),
+			zap.String("ip", c.RealIP()),
+		)
 		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
 	}
-	token, err := s.issueAccessToken(id, "", "superadmin", "admin", "", nil, false)
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(payload.Password)) != nil {
+		s.log.Warn("intento de login de plataforma fallido",
+			zap.String("email_fp", emailFingerprint(payload.Email)),
+			zap.String("ip", c.RealIP()),
+		)
+		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
+	}
+	token, err := s.issueAccessToken(id, "", "superadmin", s.cfg.SuperAdminAudience, "", nil, false)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "token")
 	}
@@ -425,22 +476,37 @@ func (s *Service) handleRefresh(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "refresh token expirado")
 	}
 
+	// Estado actual del usuario y del negocio: un usuario suspendido o borrado,
+	// o un tenant no activo, no puede renovar la sesión (hallazgo H2).
+	var role string
+	var modules []string
+	err = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			SELECT u.role, COALESCE(t.modules, '{}')
+			FROM users u JOIN tenants t ON t.id = u.tenant_id
+			WHERE u.id = $1 AND u.tenant_id = $2
+			  AND u.deleted_at IS NULL AND u.status = 'active'
+			  AND t.deleted_at IS NULL AND t.status = 'active'
+		`, userID, tenantID).Scan(&role, &modules)
+	})
+	if err != nil {
+		if err != pgx.ErrNoRows {
+			s.log.Error("refresh: leer estado del usuario", zap.Error(err))
+			return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo renovar la sesión")
+		}
+		if rerr := s.revokeUserSessions(ctx, tenantID, userID, "user_inactive"); rerr != nil {
+			s.log.Error("refresh: revocar sesiones de usuario inactivo", zap.Error(rerr))
+		}
+		s.auditAsync(context.Background(), tenantID, userID, "system", deviceID,
+			"auth.refresh_denied", "user", userID, map[string]interface{}{"reason": "user_or_tenant_inactive"}, "warning")
+		return echo.NewHTTPError(http.StatusUnauthorized, "sesión no válida")
+	}
+
 	// Revocar el token actual (rotación: emitir uno nuevo)
 	newRefreshToken, err := s.rotateRefreshToken(ctx, familyID, userID, tenantID, deviceID, audience, generation)
 	if err != nil {
 		return fmt.Errorf("rotar refresh token: %w", err)
 	}
-
-	// Obtener rol actualizado del usuario
-	var role string
-	var modules []string
-	_ = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `
-			SELECT u.role, COALESCE(t.modules, '{}')
-			FROM users u JOIN tenants t ON t.id = u.tenant_id
-			WHERE u.id = $1 AND u.deleted_at IS NULL
-		`, userID).Scan(&role, &modules)
-	})
 
 	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules, false)
 	if err != nil {
@@ -669,27 +735,52 @@ func (s *Service) handlePatchUser(c echo.Context) error {
 	if payload.Status != nil && *payload.Status != "active" && *payload.Status != "suspended" {
 		return echo.NewHTTPError(http.StatusBadRequest, "status inválido")
 	}
-	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
-		if payload.Role != nil && *payload.Role != "owner" {
+	if payload.Role == nil && payload.Status == nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "nada que actualizar")
+	}
+	actorRole := middleware.GetUserRole(c)
+	// Solo un owner asigna el rol owner (misma regla que en handleCreateUser).
+	if payload.Role != nil && *payload.Role == "owner" && actorRole != "owner" {
+		return echo.NewHTTPError(http.StatusForbidden, "solo un owner puede asignar el rol owner")
+	}
+	ctx := c.Request().Context()
+	var oldRole, oldStatus string
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `
+			SELECT role, status FROM users
+			WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+			FOR UPDATE
+		`, id, tenantID).Scan(&oldRole, &oldStatus); err != nil {
+			if err == pgx.ErrNoRows {
+				return echo.NewHTTPError(http.StatusNotFound, "usuario no encontrado")
+			}
+			return err
+		}
+		// Un admin no puede modificar (ni degradar ni suspender) a un owner.
+		if oldRole == "owner" && actorRole != "owner" {
+			return echo.NewHTTPError(http.StatusForbidden, "solo un owner puede modificar a otro owner")
+		}
+		losesOwner := oldRole == "owner" &&
+			((payload.Role != nil && *payload.Role != "owner") || (payload.Status != nil && *payload.Status != "active"))
+		if losesOwner {
 			var owners int
-			if err := tx.QueryRow(c.Request().Context(), `
-				SELECT COUNT(*) FROM users WHERE tenant_id = $1 AND role = 'owner' AND deleted_at IS NULL AND id <> $2
+			if err := tx.QueryRow(ctx, `
+				SELECT COUNT(*) FROM users
+				WHERE tenant_id = $1 AND role = 'owner' AND status = 'active' AND deleted_at IS NULL AND id <> $2
 			`, tenantID, id).Scan(&owners); err != nil {
 				return err
 			}
-			var current string
-			_ = tx.QueryRow(c.Request().Context(), `SELECT role FROM users WHERE id = $1`, id).Scan(&current)
-			if current == "owner" && owners == 0 {
-				return echo.NewHTTPError(http.StatusConflict, "no se puede quitar el último owner")
+			if owners == 0 {
+				return echo.NewHTTPError(http.StatusConflict, "no se puede quitar ni suspender el último owner")
 			}
 		}
 		if payload.Role != nil {
-			if _, err := tx.Exec(c.Request().Context(), `UPDATE users SET role = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Role, id, tenantID); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE users SET role = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Role, id, tenantID); err != nil {
 				return err
 			}
 		}
 		if payload.Status != nil {
-			if _, err := tx.Exec(c.Request().Context(), `UPDATE users SET status = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Status, id, tenantID); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE users SET status = $1 WHERE id = $2 AND tenant_id = $3`, *payload.Status, id, tenantID); err != nil {
 				return err
 			}
 		}
@@ -699,10 +790,50 @@ func (s *Service) handlePatchUser(c echo.Context) error {
 		if he, ok := err.(*echo.HTTPError); ok {
 			return he
 		}
+		s.log.Error("actualizar usuario", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo actualizar")
 	}
-	s.auditAsync(context.Background(), tenantID, actorID, "user", "", "user.role_changed", "user", id, map[string]interface{}{}, "warning")
+
+	roleChanged := payload.Role != nil && *payload.Role != oldRole
+	suspended := payload.Status != nil && *payload.Status != "active" && oldStatus == "active"
+	// Cambiar el rol o suspender invalida todas las sesiones del usuario (hallazgo H2):
+	// el access token vigente caduca solo (≤ AccessExpiry) y ya no se podrá refrescar.
+	if roleChanged || suspended {
+		reason := "role_changed"
+		if suspended {
+			reason = "user_suspended"
+		}
+		if err := s.revokeUserSessions(ctx, tenantID, id, reason); err != nil {
+			s.log.Error("revocar sesiones del usuario", zap.Error(err), zap.String("user_id", id))
+			return echo.NewHTTPError(http.StatusInternalServerError, "usuario actualizado, pero no se pudieron revocar sus sesiones")
+		}
+	}
+
+	severity := "warning"
+	if oldRole == "owner" || (payload.Role != nil && *payload.Role == "owner") {
+		severity = "critical"
+	}
+	meta := map[string]interface{}{"old_role": oldRole, "old_status": oldStatus}
+	if payload.Role != nil {
+		meta["new_role"] = *payload.Role
+	}
+	if payload.Status != nil {
+		meta["new_status"] = *payload.Status
+	}
+	s.auditAsync(context.Background(), tenantID, actorID, "user", "", "user.updated", "user", id, meta, severity)
 	return c.JSON(http.StatusOK, map[string]string{"id": id})
+}
+
+// revokeUserSessions revoca todas las familias de refresh token activas de un usuario.
+func (s *Service) revokeUserSessions(ctx context.Context, tenantID, userID, reason string) error {
+	return s.db.WithSuperAdmin(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE refresh_token_families
+			SET revoked_at = now(), revoke_reason = $3
+			WHERE user_id = $1 AND tenant_id = $2 AND revoked_at IS NULL
+		`, userID, tenantID, reason)
+		return err
+	})
 }
 
 func validRole(r string) bool {
@@ -950,6 +1081,18 @@ func (s *Service) readRefreshToken(c echo.Context) string {
 	return body.RefreshToken
 }
 
+func (s *Service) isTenantAudience(aud string) bool {
+	if aud == "" || aud == middleware.AudienceLocalUnlock || aud == s.cfg.SuperAdminAudience {
+		return false
+	}
+	for _, a := range s.cfg.Audiences {
+		if strings.TrimSpace(a) == aud {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) publicKeyPEM() []byte {
 	b, _ := readFile(s.cfg.PublicKeyPath)
 	return b
@@ -1043,7 +1186,8 @@ func (s *Service) handlePINSet(c echo.Context) error {
 	}
 	err = s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(c.Request().Context(), `
-			UPDATE devices SET pin_hash = $1, pin_set_at = now()
+			UPDATE devices SET pin_hash = $1, pin_set_at = now(),
+			       pin_failed_attempts = 0, pin_locked_until = NULL
 			WHERE id = $2 AND tenant_id = $3
 		`, string(pinHash), deviceID, tenantID)
 		return err
@@ -1057,60 +1201,119 @@ func (s *Service) handlePINSet(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]bool{"pin_set": true})
 }
 
-// handlePINVerify verifica el PIN local de un cajero para desbloquear la terminal.
-// No emite tokens de red; devuelve un short-lived local_unlock_token válido 5 minutos
-// que el cliente POS usa internamente para autorizar operaciones locales hasta que
-// se restaure la sesión JWT completa.
+// Parámetros del bloqueo de PIN por dispositivo.
+const (
+	pinMaxAttempts  = 5
+	pinBaseLockout  = time.Minute
+	pinMaxLockout   = 24 * time.Hour
+)
+
+// pinLockoutFor devuelve el bloqueo tras `failed` intentos fallidos:
+// a partir del 5.º, 1 min, 2 min, 4 min… hasta 24 h (backoff exponencial).
+func pinLockoutFor(failed int) time.Duration {
+	if failed < pinMaxAttempts {
+		return 0
+	}
+	d := pinBaseLockout
+	for i := pinMaxAttempts; i < failed && d < pinMaxLockout; i++ {
+		d *= 2
+	}
+	if d > pinMaxLockout {
+		d = pinMaxLockout
+	}
+	return d
+}
+
+// handlePINVerify verifica el PIN del dispositivo para desbloquear la terminal tras inactividad.
+// Exige una sesión válida cuyo token esté ligado al dispositivo (claim "did") y NO emite
+// ningún token: solo responde si el PIN es correcto. Tras 5 fallos seguidos el dispositivo
+// queda bloqueado con backoff exponencial y se audita con severidad crítica.
 func (s *Service) handlePINVerify(c echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	userID := middleware.GetUserID(c)
+	deviceID := middleware.GetDeviceID(c)
+	if deviceID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "la sesión no está ligada a un dispositivo")
+	}
 	type req struct {
-		DeviceID string `json:"device_id"`
-		PIN      string `json:"pin"`
+		PIN string `json:"pin"`
 	}
 	var payload req
-	if err := c.Bind(&payload); err != nil || payload.DeviceID == "" || payload.PIN == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "device_id y pin requeridos")
+	if err := c.Bind(&payload); err != nil || payload.PIN == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "pin requerido")
 	}
-	var pinHash, tenantID, userID string
-	var pinSetAt *time.Time
-	err := s.db.WithSuperAdmin(c.Request().Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(c.Request().Context(), `
-			SELECT COALESCE(pin_hash,''), tenant_id::text,
-			       COALESCE(enrolled_by::text,''), pin_set_at
+	ctx := c.Request().Context()
+
+	// Todo en una transacción con la fila bloqueada (FOR UPDATE): los intentos
+	// concurrentes sobre el mismo dispositivo se serializan y el contador no se salta.
+	var failed int
+	var lock time.Duration
+	var retryAfter time.Duration
+	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		var pinHash string
+		var pinSetAt, lockedUntil *time.Time
+		if err := tx.QueryRow(ctx, `
+			SELECT COALESCE(pin_hash,''), pin_set_at, pin_failed_attempts, pin_locked_until
 			FROM devices
-			WHERE id = $1 AND status = 'active'
-		`, payload.DeviceID).Scan(&pinHash, &tenantID, &userID, &pinSetAt)
+			WHERE id = $1 AND tenant_id = $2 AND status = 'active'
+			FOR UPDATE
+		`, deviceID, tenantID).Scan(&pinHash, &pinSetAt, &failed, &lockedUntil); err != nil {
+			_ = bcrypt.CompareHashAndPassword(dummyBcryptHash, []byte(payload.PIN))
+			return echo.NewHTTPError(http.StatusUnauthorized, "dispositivo o PIN inválido")
+		}
+		if lockedUntil != nil && time.Now().Before(*lockedUntil) {
+			retryAfter = time.Until(*lockedUntil)
+			return echo.NewHTTPError(http.StatusTooManyRequests, "PIN bloqueado por demasiados intentos; espere o inicie sesión de nuevo")
+		}
+		if pinHash == "" {
+			return echo.NewHTTPError(http.StatusUnauthorized, "PIN no configurado en este dispositivo")
+		}
+		// PIN expira a los 90 días para forzar rotación
+		if pinSetAt != nil && time.Since(*pinSetAt) > 90*24*time.Hour {
+			return echo.NewHTTPError(http.StatusUnauthorized, "PIN expirado; solicite al administrador que lo renueve")
+		}
+		if bcrypt.CompareHashAndPassword([]byte(pinHash), []byte(payload.PIN)) != nil {
+			failed++
+			lock = pinLockoutFor(failed)
+			_, err := tx.Exec(ctx, `
+				UPDATE devices
+				SET pin_failed_attempts = $3,
+				    pin_locked_until = CASE WHEN $4::bigint > 0 THEN now() + make_interval(secs => $4::bigint) ELSE NULL END
+				WHERE id = $1 AND tenant_id = $2
+			`, deviceID, tenantID, failed, int64(lock.Seconds()))
+			return err // commit del contador; el 401 se decide fuera
+		}
+		failed = 0
+		_, err := tx.Exec(ctx, `
+			UPDATE devices SET pin_failed_attempts = 0, pin_locked_until = NULL, last_seen_at = now()
+			WHERE id = $1 AND tenant_id = $2
+		`, deviceID, tenantID)
+		return err
 	})
 	if err != nil {
-		_ = bcrypt.CompareHashAndPassword([]byte("$2a$12$dummy.hash.to.avoid.timing......"), []byte(payload.PIN))
-		return echo.NewHTTPError(http.StatusUnauthorized, "dispositivo o PIN inválido")
+		if he, ok := err.(*echo.HTTPError); ok {
+			if retryAfter > 0 {
+				c.Response().Header().Set("Retry-After", fmt.Sprintf("%d", int(retryAfter.Seconds())+1))
+			}
+			return he
+		}
+		s.log.Error("verificar PIN", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo verificar el PIN")
 	}
-	if pinHash == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "PIN no configurado en este dispositivo")
-	}
-	// PIN expira a los 90 días para forzar rotación
-	if pinSetAt != nil && time.Since(*pinSetAt) > 90*24*time.Hour {
-		return echo.NewHTTPError(http.StatusUnauthorized, "PIN expirado; solicite al administrador que lo renueve")
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(pinHash), []byte(payload.PIN)); err != nil {
-		s.auditAsync(c.Request().Context(), tenantID, userID, "user", payload.DeviceID,
-			"auth.pin_failed", "device", payload.DeviceID,
-			map[string]interface{}{"ip": c.RealIP()}, "warning")
+	if failed > 0 {
+		severity := "warning"
+		if lock > 0 {
+			severity = "critical"
+		}
+		s.auditAsync(ctx, tenantID, userID, "user", deviceID,
+			"auth.pin_failed", "device", deviceID,
+			map[string]interface{}{"ip": c.RealIP(), "failed_attempts": failed, "locked_seconds": int(lock.Seconds())}, severity)
 		return echo.NewHTTPError(http.StatusUnauthorized, "PIN incorrecto")
 	}
-	// Local unlock token: JWT muy corto (5 min) con audience='local_unlock'.
-	// El cliente POS lo valida localmente con la clave pública embebida.
-	unlockToken, err := s.issueAccessToken(userID, tenantID, "cajero", "local_unlock", payload.DeviceID, nil, false)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo emitir unlock token")
-	}
-	s.auditAsync(c.Request().Context(), tenantID, userID, "user", payload.DeviceID,
-		"auth.pin_unlock", "device", payload.DeviceID,
+	s.auditAsync(ctx, tenantID, userID, "user", deviceID,
+		"auth.pin_unlock", "device", deviceID,
 		map[string]interface{}{"ip": c.RealIP()}, "info")
-	return c.JSON(http.StatusOK, map[string]interface{}{
-		"local_unlock_token": unlockToken,
-		"expires_in_seconds": 300,
-		"audience":           "local_unlock",
-	})
+	return c.JSON(http.StatusOK, map[string]bool{"valid": true})
 }
 
 func readFile(path string) ([]byte, error) {

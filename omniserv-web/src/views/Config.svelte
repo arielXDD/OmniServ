@@ -51,11 +51,6 @@
 
   function saveTenant(e: Event) {
     e.preventDefault();
-    const modules: string[] = [];
-    if (modPos) modules.push('pos');
-    if (modAgenda) modules.push('agenda');
-    if (modCrm) modules.push('crm');
-    if (modInv) modules.push('inventory');
     onSaveTenant({
       name: tName,
       brand_name: brand,
@@ -64,7 +59,6 @@
       timezone: tz,
       currency_code: currency,
       max_discount_pct: Number(discount),
-      modules,
     });
   }
 
@@ -111,12 +105,12 @@
     </div>
     <label for="t-disc">Tope de descuento (%)</label>
     <input id="t-disc" bind:value={discount} inputmode="decimal" />
-    <p class="mod-lab">Módulos habilitados</p>
+    <p class="mod-lab">Módulos habilitados <span class="muted">(se cambian desde tu plan)</span></p>
     <div class="mods">
-      <label><input type="checkbox" bind:checked={modPos} /> POS</label>
-      <label><input type="checkbox" bind:checked={modAgenda} /> Agenda</label>
-      <label><input type="checkbox" bind:checked={modCrm} /> CRM</label>
-      <label><input type="checkbox" bind:checked={modInv} /> Inventario</label>
+      <label><input type="checkbox" checked={modPos} disabled /> POS</label>
+      <label><input type="checkbox" checked={modAgenda} disabled /> Agenda</label>
+      <label><input type="checkbox" checked={modCrm} disabled /> CRM</label>
+      <label><input type="checkbox" checked={modInv} disabled /> Inventario</label>
     </div>
     <button class="btn-solid" type="submit">Guardar ajustes</button>
   </form>

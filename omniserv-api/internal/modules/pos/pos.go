@@ -15,6 +15,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
+	"github.com/ariel/omniserv-api/internal/platform/salecalc"
 )
 
 // Service implementa la lógica de caja (POS) del sistema.
@@ -89,6 +90,19 @@ type CreateSaleRequest struct {
 	// El cliente puede enviar sus totales calculados para detección de drift
 	ClientSubtotal float64 `json:"client_subtotal"`
 	ClientTotal    float64 `json:"client_total"`
+}
+
+// toCalcInputs convierte los DTOs de la petición al formato de salecalc.
+func toCalcInputs(items []SaleItemRequest, payments []PaymentRequest) ([]salecalc.ItemInput, []salecalc.PaymentInput) {
+	ii := make([]salecalc.ItemInput, len(items))
+	for i, it := range items {
+		ii[i] = salecalc.ItemInput{ItemID: it.ItemID, Quantity: it.Quantity, DiscountPct: it.DiscountPct}
+	}
+	pp := make([]salecalc.PaymentInput, len(payments))
+	for i, p := range payments {
+		pp[i] = salecalc.PaymentInput{Method: p.Method, Amount: p.Amount, Reference: p.Reference}
+	}
+	return ii, pp
 }
 
 type VoidSaleRequest struct {
@@ -249,7 +263,17 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 
 	tenantID := middleware.GetTenantID(c)
 	cashierID := middleware.GetUserID(c)
+	// El dispositivo sale del token (claim "did"), nunca del body.
+	deviceID := middleware.GetDeviceID(c)
 	ctx := c.Request().Context()
+
+	itemsIn, paymentsIn := toCalcInputs(req.Items, req.Payments)
+	if req.EventID == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "event_id requerido")
+	}
+	if err := salecalc.ValidateInput(itemsIn, paymentsIn); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
 
 	var saleID string
 	var ticketNum int64
@@ -270,73 +294,22 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 			).Scan(&saleID)
 		}
 
-		// 2. Verificar turno abierto
-		var shiftExists bool
-		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS(
-			    SELECT 1 FROM cash_shifts
-			    WHERE id = $1 AND tenant_id = $2 AND cashier_id = $3 AND status = 'open'
-			)
-		`, req.ShiftID, tenantID, cashierID).Scan(&shiftExists); err != nil {
+		// 2. Verificar turno abierto del cajero y, si la sesión es de un dispositivo, que siga activo
+		if err := salecalc.VerifyShift(ctx, tx, tenantID, req.ShiftID, cashierID, true); err != nil {
 			return err
 		}
-		if !shiftExists {
-			return fmt.Errorf("turno de caja inválido o no pertenece al cajero")
-		}
-
-		// 3. Recalcular precios en el servidor (NUNCA del cliente)
-		type lineItem struct {
-			itemID      string
-			itemName    string
-			unitPrice   float64
-			quantity    float64
-			discountPct float64
-			taxRatePct  float64
-			lineTotal   float64
-		}
-
-		items := make([]lineItem, 0, len(req.Items))
-		var subtotal, taxTotal float64
-
-		for _, ri := range req.Items {
-			var li lineItem
-			li.itemID = ri.ItemID
-			li.quantity = ri.Quantity
-
-			// Obtener precio vigente del servidor (catálogo, no del cliente)
-			if err := tx.QueryRow(ctx, `
-				SELECT name, base_price, tax_rate_pct
-				FROM items
-				WHERE id = $1 AND tenant_id = $2 AND is_active = true AND deleted_at IS NULL
-			`, ri.ItemID, tenantID).Scan(&li.itemName, &li.unitPrice, &li.taxRatePct); err != nil {
-				return fmt.Errorf("ítem %s no encontrado o inactivo", ri.ItemID)
-			}
-
-			// Validar límite de descuento por rol/tenant
-			var maxDiscount float64
-			if err := tx.QueryRow(ctx,
-				"SELECT max_discount_pct FROM tenants WHERE id = $1", tenantID,
-			).Scan(&maxDiscount); err != nil {
+		if deviceID != "" {
+			if err := salecalc.VerifyDevice(ctx, tx, tenantID, deviceID); err != nil {
 				return err
 			}
-			li.discountPct = ri.DiscountPct
-			if li.discountPct > maxDiscount {
-				return fmt.Errorf("descuento %.2f%% supera el máximo permitido %.2f%%",
-					li.discountPct, maxDiscount)
-			}
-
-			// Calcular total de línea
-			discountedPrice := li.unitPrice * (1 - li.discountPct/100)
-			lineBeforeTax := discountedPrice * li.quantity
-			lineTax := lineBeforeTax * (li.taxRatePct / 100)
-			li.lineTotal = lineBeforeTax + lineTax
-
-			subtotal += lineBeforeTax
-			taxTotal += lineTax
-			items = append(items, li)
 		}
 
-		total := subtotal + taxTotal
+		// 3. Recalcular precios en el servidor (NUNCA del cliente) con el tope de descuento
+		calc, err := salecalc.Compute(ctx, tx, tenantID, itemsIn)
+		if err != nil {
+			return err
+		}
+		subtotal, taxTotal, total := calc.Subtotal, calc.TaxTotal, calc.Total
 
 		// 4. Verificar totales contra lo que mandó el cliente (detección de drift)
 		if req.ClientTotal > 0 {
@@ -354,13 +327,8 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		}
 
 		// 5. Verificar que los pagos cubren el total
-		var paymentTotal float64
-		for _, p := range req.Payments {
-			paymentTotal += p.Amount
-		}
-		if paymentTotal < total-0.01 {
-			return fmt.Errorf("el total de pagos (%.2f) no cubre el total de la venta (%.2f)",
-				paymentTotal, total)
+		if err := salecalc.CheckPayments(total, paymentsIn); err != nil {
+			return err
 		}
 
 		// 6. Detectar reloj: calcular drift
@@ -371,7 +339,7 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 			if driftSecs > maxDriftSecs {
 				s.log.Warn("drift de reloj excesivo en venta",
 					zap.Int("drift_seconds", driftSecs),
-					zap.String("device_id", req.DeviceID),
+					zap.String("device_id", deviceID),
 				)
 			}
 			clockDrift = &driftSecs
@@ -385,8 +353,8 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		}
 
 		var devIDPtr, custIDPtr *string
-		if req.DeviceID != "" {
-			devIDPtr = &req.DeviceID
+		if deviceID != "" {
+			devIDPtr = &deviceID
 		}
 		if req.CustomerID != "" {
 			custIDPtr = &req.CustomerID
@@ -405,12 +373,12 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		}
 
 		// 8. Insertar ítems de la venta (snapshot de precios)
-		for _, li := range items {
+		for _, li := range calc.Lines {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO sale_items (sale_id, tenant_id, item_id, item_name, unit_price, quantity, discount_pct, tax_rate_pct, line_total)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			`, saleID, tenantID, li.itemID, li.itemName, li.unitPrice, li.quantity,
-				li.discountPct, li.taxRatePct, li.lineTotal,
+			`, saleID, tenantID, li.ItemID, li.ItemName, li.UnitPrice, li.Quantity,
+				li.DiscountPct, li.TaxRatePct, li.LineTotal,
 			); err != nil {
 				return fmt.Errorf("insertar ítem de venta: %w", err)
 			}
@@ -429,15 +397,15 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		// 10. Descontar inventario de forma asíncrona (no bloquea la venta)
 		// En producción: publicar evento a worker de inventario
 		// Por ahora, actualizamos dentro de la misma tx para consistencia
-		for _, li := range items {
+		for _, li := range calc.Lines {
 			if _, err := tx.Exec(ctx, `
 				UPDATE inventory
 				SET quantity = quantity - $1
 				WHERE tenant_id = $2 AND item_id = $3 AND quantity >= $1
-			`, li.quantity, tenantID, li.itemID); err != nil {
+			`, li.Quantity, tenantID, li.ItemID); err != nil {
 				// No fallar la venta por esto; registrar discrepancia
 				s.log.Error("error descontando inventario",
-					zap.String("item_id", li.itemID),
+					zap.String("item_id", li.ItemID),
 					zap.Error(err),
 				)
 			}
@@ -446,7 +414,11 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+		if salecalc.IsValidation(err) {
+			return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+		}
+		s.log.Error("crear venta", zap.Error(err), zap.String("tenant_id", tenantID))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo registrar la venta")
 	}
 
 	s.auditAsync(tenantID, cashierID, "sale.create", "sale", saleID,

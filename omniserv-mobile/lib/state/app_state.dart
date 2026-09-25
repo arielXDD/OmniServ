@@ -652,13 +652,15 @@ class AppState extends ChangeNotifier {
   }
 
   // ─── PIN Unlock / Auth ───────────────────────────────────────────────
+  /// Verifica el PIN del dispositivo contra el servidor.
+  /// Fail-closed: cualquier error (red, PIN incorrecto, bloqueo) cuenta como PIN inválido.
+  /// Nunca hay desbloqueo "de respaldo" sin verificación (hallazgo H4).
   Future<bool> verifyPin(String pin) async {
     try {
       final res = await api.post('/auth/pin/verify', {'pin': pin});
       return res['valid'] == true;
-    } catch (e) {
-      // Si el endpoint no está disponible o da error de validación local
-      return pin.length == 4;
+    } catch (_) {
+      return false;
     }
   }
 }

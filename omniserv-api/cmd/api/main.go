@@ -71,7 +71,7 @@ func main() {
 	}
 
 	// Middlewares reutilizables para las rutas protegidas
-	authMW := middleware.AuthJWT(pubKeyBytes, log)
+	authMW := middleware.AuthJWT(pubKeyBytes, cfg.JWT.Issuer, cfg.JWT.Audiences, cfg.JWT.SuperAdminAudience, log)
 	tenantMW := middleware.TenantBind(log)
 
 	// ─── 7. Registrar módulos ─────────────────────────────────────────────────────

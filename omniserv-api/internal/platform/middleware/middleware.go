@@ -34,12 +34,64 @@ type OmniClaims struct {
 	jwt.RegisteredClaims
 }
 
+// Audiencias que nunca se aceptan en las rutas normales de la API.
+const (
+	AudienceLocalUnlock = "local_unlock"
+	RoleSuperAdmin      = "superadmin"
+)
+
+// ParseToken valida firma (solo RS256), emisor, expiración y audiencia de un JWT.
+// allowedAudiences es la lista blanca: el token debe traer exactamente una de ellas.
+func ParseToken(tokenStr string, pubKey interface{}, issuer string, allowedAudiences []string) (*OmniClaims, error) {
+	claims := &OmniClaims{}
+	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+		return pubKey, nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
+		jwt.WithIssuer(issuer),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if !token.Valid {
+		return nil, jwt.ErrTokenInvalidClaims
+	}
+	if len(claims.Audience) != 1 || !contains(allowedAudiences, claims.Audience[0]) {
+		return nil, jwt.ErrTokenInvalidAudience
+	}
+	return claims, nil
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if strings.TrimSpace(x) == v && v != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // AuthJWT valida el Bearer token y establece los claims en el contexto de Echo.
-// No usa el contexto de RLS aquí (eso lo hace TenantBind); solo verifica la firma.
-func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
+// No usa el contexto de RLS aquí (eso lo hace TenantBind); solo verifica el token.
+//
+// allowedAudiences define qué tokens acepta el grupo de rutas (p. ej. web, pos, mobile).
+// Los tokens "local_unlock" se rechazan siempre. Un token de superadmin solo pasa si
+// su audiencia está en la lista, y un token con rol superadmin que no traiga esa
+// audiencia exclusiva se rechaza (y viceversa).
+func AuthJWT(publicKeyPEM []byte, issuer string, allowedAudiences []string, superAdminAudience string, log *zap.Logger) echo.MiddlewareFunc {
 	pubKey, err := jwt.ParseRSAPublicKeyFromPEM(publicKeyPEM)
 	if err != nil {
 		panic("no se pudo parsear la clave pública JWT: " + err.Error())
+	}
+	if issuer == "" {
+		panic("AuthJWT: issuer vacío")
+	}
+	for _, a := range allowedAudiences {
+		if a == AudienceLocalUnlock {
+			panic("AuthJWT: la audiencia local_unlock no puede aceptarse en la API")
+		}
 	}
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -54,17 +106,8 @@ func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
 				return echo.NewHTTPError(http.StatusUnauthorized, "formato de token inválido")
 			}
 
-			tokenStr := parts[1]
-			claims := &OmniClaims{}
-
-			token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
-				if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
-					return nil, echo.NewHTTPError(http.StatusUnauthorized, "algoritmo de firma inválido")
-				}
-				return pubKey, nil
-			})
-
-			if err != nil || !token.Valid {
+			claims, err := ParseToken(parts[1], pubKey, issuer, allowedAudiences)
+			if err != nil {
 				log.Warn("token JWT inválido",
 					zap.String("error", err.Error()),
 					zap.String("ip", c.RealIP()),
@@ -74,6 +117,16 @@ func AuthJWT(publicKeyPEM []byte, log *zap.Logger) echo.MiddlewareFunc {
 			if claims.MFAPending {
 				return echo.NewHTTPError(http.StatusUnauthorized, "falta completar MFA")
 			}
+			// El rol superadmin y su audiencia exclusiva van siempre juntos.
+			isAdminAud := superAdminAudience != "" && claims.Audience[0] == superAdminAudience
+			if (claims.Role == RoleSuperAdmin) != isAdminAud {
+				log.Warn("token JWT con rol y audiencia incoherentes",
+					zap.String("role", claims.Role),
+					zap.String("ip", c.RealIP()),
+				)
+				return echo.NewHTTPError(http.StatusUnauthorized, "token inválido o expirado")
+			}
+			c.Set(string(CtxAudience), claims.Audience[0])
 
 			// Almacenar claims en el contexto de Echo
 			c.Set(string(CtxTenantID), claims.TenantID)
@@ -166,6 +219,12 @@ func GetUserRole(c echo.Context) string {
 	return v
 }
 
+// GetAudience extrae la audiencia validada del token.
+func GetAudience(c echo.Context) string {
+	v, _ := c.Get(string(CtxAudience)).(string)
+	return v
+}
+
 // GetDeviceID extrae el device_id del contexto Echo de forma segura.
 func GetDeviceID(c echo.Context) string {
 	v, _ := c.Get(string(CtxDeviceID)).(string)
@@ -198,13 +257,11 @@ func HasModule(mods []string, want string) bool {
 }
 
 // RequireModule bloquea el endpoint si el tenant no tiene el flag.
+// Es fail-closed: sin módulos en el token no se permite nada.
 func RequireModule(names ...string) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			raw, _ := c.Get(string(CtxModules)).([]string)
-			if len(raw) == 0 {
-				return next(c)
-			}
 			for _, n := range names {
 				if HasModule(raw, n) {
 					return next(c)

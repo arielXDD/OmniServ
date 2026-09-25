@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -14,8 +15,9 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController(text: 'admin@demo.com');
-  final _password = TextEditingController(text: 'OmniServ2026!');
+  // Credenciales demo precargadas solo en builds de depuración (hallazgo H6).
+  final _email = TextEditingController(text: kDebugMode ? 'admin@demo.com' : '');
+  final _password = TextEditingController(text: kDebugMode ? 'OmniServ2026!' : '');
   final _mfaCode = TextEditingController();
   final _pairingCode = TextEditingController();
   final _deviceName = TextEditingController(text: 'Terminal Móvil');

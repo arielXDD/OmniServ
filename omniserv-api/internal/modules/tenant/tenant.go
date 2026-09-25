@@ -40,9 +40,10 @@ type TenantInfo struct {
 	BrandName        string   `json:"brand_name"`
 }
 
+// patchReq no incluye "modules": los módulos solo los cambia la facturación o el
+// superadmin (hallazgo C4). Si el cliente los envía, se ignoran.
 type patchReq struct {
 	Name             *string  `json:"name"`
-	Modules          []string `json:"modules"`
 	Timezone         *string  `json:"timezone"`
 	CurrencyCode     *string  `json:"currency_code"`
 	MaxDiscountPct   *float64 `json:"max_discount_pct"`
@@ -74,7 +75,7 @@ func (s *Service) patch(c echo.Context) error {
 			return err
 		}
 		name, tz, cur := info.Name, info.Timezone, info.CurrencyCode
-		disc, reqShift, mods := info.MaxDiscountPct, info.RequireShiftOpen, info.Modules
+		disc, reqShift := info.MaxDiscountPct, info.RequireShiftOpen
 		if req.Name != nil && *req.Name != "" {
 			name = *req.Name
 		}
@@ -93,15 +94,12 @@ func (s *Service) patch(c echo.Context) error {
 		if req.RequireShiftOpen != nil {
 			reqShift = *req.RequireShiftOpen
 		}
-		if req.Modules != nil {
-			mods = normalizeMods(req.Modules)
-		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE tenants
 			SET name = $1, timezone = $2, currency_code = $3, max_discount_pct = $4,
-			    require_shift_open = $5, modules = $6
-			WHERE id = $7
-		`, name, tz, cur, disc, reqShift, mods, tenantID); err != nil {
+			    require_shift_open = $5
+			WHERE id = $6
+		`, name, tz, cur, disc, reqShift, tenantID); err != nil {
 			return err
 		}
 		rfc, legal, brand := info.FiscalRFC, info.FiscalName, info.BrandName
@@ -165,24 +163,4 @@ func scanTenant(ctx context.Context, tx pgx.Tx, tenantID string) (*TenantInfo, e
 	}
 	info.FiscalRFC, info.FiscalName, info.BrandName = rfc, legal, brand
 	return info, nil
-}
-
-func normalizeMods(in []string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, m := range in {
-		n := middleware.NormalizeModule(m)
-		if n == "" || seen[n] {
-			continue
-		}
-		if n != "pos" && n != "agenda" && n != "crm" && n != "inventory" {
-			continue
-		}
-		seen[n] = true
-		out = append(out, n)
-	}
-	if len(out) == 0 {
-		out = []string{"pos"}
-	}
-	return out
 }

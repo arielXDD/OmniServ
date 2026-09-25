@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-24.
+Última actualización: 2026-09-24 (sesión 2).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -22,9 +22,9 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | Fase | Objetivo | Estado | Avance |
 | ---- | -------- | ------ | ------ |
-| **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ❌ | 0 / 9 |
+| **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | ❌ | 0 / 7 |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 10 |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | ❌ | 0 / 11 |
 | **M1** | Activación de la app móvil por código de plantilla | ❌ | 0 / 8 |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
@@ -40,15 +40,15 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Hallazgo | Archivos | Estado |
 | -- | ----- | -------- | -------- | ------ |
-| F0.1 | Validar `aud`, `iss` y `alg` en `AuthJWT`; rechazar tokens `local_unlock` y `admin` en rutas normales; validar algoritmo también en `handleLoginMFA` | C3 | `internal/platform/middleware/middleware.go`, `internal/modules/auth/auth.go` | ❌ |
-| F0.2 | `/auth/pin/verify` deja de emitir tokens de red (o exige credencial de dispositivo) + bloqueo tras 5 intentos | C2 | `auth.go` | ❌ |
-| F0.3 | Quitar `modules` de `PATCH /tenant`; `RequireModule` pasa a *fail-closed* | C4 | `internal/modules/tenant/tenant.go`, `middleware.go` | ❌ |
-| F0.4 | `PATCH /users/:id`: solo un owner asigna o modifica owners; un admin no puede tocar a un owner | H1 | `auth.go` | ❌ |
-| F0.5 | Refresh: revisar `status` del usuario y del tenant; revocar sesiones al suspender o cambiar rol; no ignorar errores | H2 | `auth.go` | ❌ |
-| F0.6 | Móvil: eliminar el fallback `pin.length == 4` y las credenciales demo precargadas en release | H4, H6 | `omniserv-mobile/lib/state/app_state.dart`, `lib/screens/login_screen.dart` | ❌ |
-| F0.7 | Validar `quantity > 0`, `0 ≤ discount ≤ max_discount_pct`, pagos y `shift_id` en POS y sync (una función compartida) | H5 | `internal/modules/pos/pos.go`, `internal/modules/sync/sync.go` | ❌ |
-| F0.8 | Migración 013: `CHECK` de cantidad y descuento en `sale_items` | H5 | `migrations/013_*.sql` | ❌ |
-| F0.9 | Hash bcrypt dummy válido (anti-enumeración) y no registrar emails en logs | H8 | `auth.go` | ❌ |
+| F0.1 | Validar `aud`, `iss` y `alg` en `AuthJWT`; rechazar tokens `local_unlock` y `admin` en rutas normales; validar algoritmo también en `handleLoginMFA` | C3 | `internal/platform/middleware/middleware.go`, `internal/modules/auth/auth.go` | ✅ |
+| F0.2 | `/auth/pin/verify` deja de emitir tokens de red (o exige credencial de dispositivo) + bloqueo tras 5 intentos | C2 | `auth.go` | ✅ |
+| F0.3 | Quitar `modules` de `PATCH /tenant`; `RequireModule` pasa a *fail-closed* | C4 | `internal/modules/tenant/tenant.go`, `middleware.go` | ✅ |
+| F0.4 | `PATCH /users/:id`: solo un owner asigna o modifica owners; un admin no puede tocar a un owner | H1 | `auth.go` | ✅ |
+| F0.5 | Refresh: revisar `status` del usuario y del tenant; revocar sesiones al suspender o cambiar rol; no ignorar errores | H2 | `auth.go` | ✅ |
+| F0.6 | Móvil: eliminar el fallback `pin.length == 4` y las credenciales demo precargadas en release | H4, H6 | `omniserv-mobile/lib/state/app_state.dart`, `lib/screens/login_screen.dart` | ✅ |
+| F0.7 | Validar `quantity > 0`, `0 ≤ discount ≤ max_discount_pct`, pagos y `shift_id` en POS y sync (una función compartida) | H5 | `internal/modules/pos/pos.go`, `internal/modules/sync/sync.go` | ✅ |
+| F0.8 | Migración 013: `CHECK` de cantidad y descuento en `sale_items` (+ pagos > 0 y columnas de bloqueo de PIN para F0.2) | H5 | `migrations/013_fase0_checks_y_bloqueo_pin.*.sql` | ✅ |
+| F0.9 | Hash bcrypt dummy válido (anti-enumeración) y no registrar emails en logs | H8 | `auth.go` | ✅ |
 
 ---
 
@@ -76,10 +76,11 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ❌ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
 | F2.6 | CSP en Tauri | M5 | ❌ |
-| F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh | M6, M7, M8 | ❌ |
+| F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh (el nil pointer y los errores de venta/sync ya se corrigieron en F0.1/F0.7; faltan el resto de módulos y el `FOR UPDATE`) | M6, M7, M8 | ❌ |
 | F2.8 | `.dockerignore` + healthcheck que funcione en distroless; `sslmode` configurable | M2, M10 | ❌ |
 | F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit | M11 | ❌ |
 | F2.10 | Auditoría transaccional y *append-only*, backups cifrados y alertas de seguridad | Bajos | ❌ |
+| F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado (hoy el outbox web no manda dispositivo y Tauri manda `"pos-desktop"`), porque `/sync/batch` ahora exige el claim `did` | H5 | ❌ |
 
 ---
 
@@ -159,13 +160,13 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 | ------------------------------- | --------------------- | ------------- |
 | Rol DB no superuser `omniserv_app` ✅ | El rol existe, pero la API se conecta como `omniserv` (superusuario), así que la RLS no aplica | F1.1 – F1.2 |
 | TLS / HSTS de verdad ✅ | `main.go` siempre llama a `Start()` (HTTP); `StartTLS()` no se usa | F1.5 |
-| PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 |
+| PIN cajero → token de 5 min ✅ | El token dura 10 min, el endpoint es público y el token lo acepta toda la API | F0.2 ✅ (ya no emite tokens) |
 | MFA obligatorio owner/admin ✅ | Es opcional; se puede resetear sin reautenticación; el secreto está en claro | F1.7 |
 | Tokens en keystore del OS ✅ | El móvil guarda el token en `SharedPreferences` en texto plano | F2.2 |
 | Certificate pinning ✅ | Implementado con un socket aparte y el hash del certificado completo; solo se activa con `--dart-define` | F2.4 |
 | PII cifrada con pgcrypto ✅ | Las funciones existen, pero ningún handler las usa | F2.5 |
 | Audit log append-only ✅ | Se inserta en una goroutine (puede perderse) y no hay restricción de `UPDATE`/`DELETE` | F2.10 |
-| Cuarentena: sync valida `device_id` ✅ | `device_id` viene del body y no se verifica | F0.7 |
+| Cuarentena: sync valida `device_id` ✅ | `device_id` viene del body y no se verifica | F0.7 ✅ (sale del token y se verifica) |
 | Export/borrado GDPR en módulo auth ✅ | No existen rutas `/gdpr/*` en `auth.go`; el export está en `GET /customers/:id/export` | Revisar |
 | CI con `golangci-lint` ✅ | El CI solo corre `go vet` y `govulncheck` | F2.9 |
 | Enrolamiento / pairing móvil ✅ | El móvil llama a `/auth/devices/enroll` sin sesión, así que falla con 401 | M1.3 |
@@ -194,6 +195,32 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - No se modificó código en esta sesión; solo documentación.
 
 **Commit:** `docs: agregar auditoría de seguridad y proceso de reconstrucción`
+
+### 2026-09-24: Sesión 2 · Fase 0 (agujeros críticos)
+
+**Plan de la sesión**
+- F0.1 → F0.9 en orden: validación estricta de JWT, PIN sin tokens de red, módulos *fail-closed*, escalada admin→owner, refresh con estado, fallback de PIN en el móvil, validación de ventas (POS + sync), migración 013 y anti-enumeración.
+
+**Hecho**
+- ✅ **F0.1** `middleware.ParseToken` + `AuthJWT(pub, issuer, audiences, superAdminAud, log)`: solo RS256, emisor y `exp` obligatorios, audiencia en lista blanca, `local_unlock` siempre rechazado, rol `superadmin` ⇔ audiencia `omniserv-admin` (antes `"admin"`). Tres grupos en `auth.go` (negocio / plataforma / comunes). `handleLoginMFA` usa la misma validación. El login rechaza audiencias que no sean `web|pos|mobile`. De paso se quitó el *nil pointer* del log (M8).
+- ✅ **F0.2** `/auth/pin/verify` exige sesión con claim `did`, no emite tokens (responde `{"valid":true}`) y bloquea tras 5 fallos con backoff 1 min → 24 h, en una transacción con `FOR UPDATE`; auditoría `critical` al bloquear. `/auth/pin/set` reinicia el contador.
+- ✅ **F0.3** `PATCH /tenant` ignora `modules`; `RequireModule` es *fail-closed*. En el panel web los módulos se muestran de solo lectura.
+- ✅ **F0.4** `PATCH /users/:id`: solo un owner asigna el rol owner o modifica a un owner; no se puede quitar/suspender al último owner activo; auditoría `critical` con rol anterior y nuevo.
+- ✅ **F0.5** Refresh: exige usuario y tenant activos (si no, revoca todas sus sesiones y responde 401); ya no ignora errores. Suspender o cambiar el rol revoca todas las familias de refresh del usuario.
+- ✅ **F0.6** Móvil: `verifyPin` es *fail-closed*; credenciales demo solo con `kDebugMode`.
+- ✅ **F0.7** Nuevo paquete `internal/platform/salecalc` (validación de cantidades, descuentos, pagos, tope del tenant, turno y dispositivo) usado por `POST /pos/sales` y por `sale.create` en `/sync/batch`. `device_id` sale del token y se verifica activo (también al hacer login con `device_id`). Los errores internos ya no se devuelven al cliente en esas rutas. Se corrigió el caso `ON CONFLICT DO NOTHING` que marcaba duplicados como rechazados.
+- ✅ **F0.8** Migración `013_fase0_checks_y_bloqueo_pin`: `CHECK` en `sale_items` (cantidad > 0, descuento 0–100, precio e impuesto ≥ 0), `sale_payments.amount > 0` y columnas `pin_failed_attempts` / `pin_locked_until`. Probada `up` → `down` → `up`.
+- ✅ **F0.9** Hash bcrypt dummy real (costo 12) en login, login de plataforma y PIN; los logs usan una huella SHA-256 del email (`email_fp`).
+- **Verificación:** `go build ./... && go vet ./...` limpio; `go test ./...` con tests nuevos (`middleware_test.go`, `salecalc_test.go`, `auth_test.go`); `flutter analyze` sin problemas; `pnpm check` 0 errores. Script de ataques contra la API local: **46/46** casos (token `local_unlock` → 401, `PATCH /tenant` con `modules` → sin efecto, venta con cantidad negativa → 400, admin → owner → 403, refresh de suspendido → 401, 6.º PIN → 429, login inexistente 272 ms vs contraseña incorrecta 260 ms…) y **4/4** casos de ventas offline por `/sync/batch`.
+
+**Pendiente / notas**
+- La app móvil no hace login con `device_id`, así que su pantalla de PIN hoy siempre falla (de forma segura). Se resuelve con M1.3 / M2.4 (PIN local).
+- Nueva tarea **F2.11**: el POS web/Tauri debe iniciar sesión con un dispositivo enrolado para poder sincronizar (antes también fallaba, por la FK de `sync_batches.device_id`).
+- En la base local quedaron datos de prueba: usuarios `adm-*@demo.com` suspendidos, dispositivos "Terminal prueba F0" y algunas ventas/turnos de prueba.
+- `CLAUDE.md`: la siguiente migración libre ahora es la **014**.
+- Siguiente: **Fase 1**, empezando por **F1.1** (API conectada como `omniserv_app`).
+
+**Commit:** `fix(api): cerrar agujeros críticos de la fase 0 (JWT, PIN, módulos, roles, ventas)`
 
 ---
 
