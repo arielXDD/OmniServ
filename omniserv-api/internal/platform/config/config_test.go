@@ -19,6 +19,7 @@ func prodEnv(t *testing.T) {
 		"JWT_PRIVATE_KEY_PATH": "priv.pem",
 		"JWT_PUBLIC_KEY_PATH":  "pub.pem",
 		"APP_ENCRYPT_KEY":      strings.Repeat("k", 32),
+		"ACTIVATION_PEPPER":    strings.Repeat("p", 32),
 		"TRUSTED_PROXIES":      "172.28.0.10",
 		"TLS_CERT_PATH":        "",
 		"TLS_KEY_PATH":         "",
@@ -39,6 +40,7 @@ func TestLoad_Produccion(t *testing.T) {
 		{"sin TLS ni proxy", map[string]string{"TRUSTED_PROXIES": ""}, "TRUSTED_PROXIES"},
 		{"proxy inválido", map[string]string{"TRUSTED_PROXIES": "no-es-ip"}, "TRUSTED_PROXIES"},
 		{"sin rol de aplicación", map[string]string{"DB_APP_USER": ""}, "DB_APP_USER"},
+		{"sin pepper de activación", map[string]string{"ACTIVATION_PEPPER": "corto"}, "ACTIVATION_PEPPER"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

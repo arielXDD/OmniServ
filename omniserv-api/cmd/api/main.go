@@ -17,6 +17,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
 	"github.com/ariel/omniserv-api/internal/platform/server"
+	"github.com/ariel/omniserv-api/internal/modules/activation"
 	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
 	"github.com/ariel/omniserv-api/internal/modules/catalog"
@@ -149,7 +150,18 @@ func main() {
 	tenantSvc := tenant.NewService(pool, log)
 	tenantSvc.RegisterRoutes(api, authMW, tenantMW)
 
-	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant")
+	// Módulo: Activación de la app móvil por código de plantilla (M1)
+	pepper := cfg.ActivationPepper
+	if pepper == "" {
+		// Solo desarrollo: config.Load exige ACTIVATION_PEPPER (≥32) en producción.
+		log.Warn("ACTIVATION_PEPPER vacío: se usa un pepper de desarrollo")
+		pepper = "omniserv-pepper-de-desarrollo-no-usar-en-produccion"
+	}
+	platformMW := middleware.AuthJWT(pubKeyBytes, cfg.JWT.Issuer, []string{cfg.JWT.SuperAdminAudience}, cfg.JWT.SuperAdminAudience, log)
+	activationSvc := activation.NewService(pool, pepper, log)
+	activationSvc.RegisterRoutes(api, authMW, tenantMW, platformMW)
+
+	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation")
 
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.

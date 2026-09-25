@@ -25,7 +25,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 1 / 12 |
-| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 1 / 8 |
+| **M1** | Activación de la app móvil por código de plantilla | 🔧 | 1 / 8 (M1.2 🟡) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | ❌ | 0 / 6 |
 | **M3** | Módulo Inventario local | ❌ | 0 / 5 |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
@@ -92,7 +92,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
 | M1.1 | Migración: tabla `activation_codes` (hash, módulos, máximo de dispositivos, expiración) con RLS | ✅ |
-| M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) | ❌ |
+| M1.2 | Generación del código en el servidor al confirmar el pago (reemplaza `OMNI-*-2026` fijos en `ArmaTuPlan.svelte` y `GestorInventarioMovil.svelte`) — falta el disparo automático desde el cobro (⏸️ proveedor de pagos) y quitar las claves demo de `GestorInventarioMovil` (con M1.3) | 🟡 |
 | M1.3 | `POST /activation/redeem` público con rate limit: enrola el dispositivo y devuelve credencial + licencia JWS + manifiesto | ❌ |
 | M1.4 | Licencia JWS firmada (tenant, device, módulos, expiración) + renovación en cada sync + periodo de gracia offline | ❌ |
 | M1.5 | Flutter: pantalla única de código / QR al abrir la app vacía | ❌ |
@@ -269,6 +269,10 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas (bloque 1)**
 - El `SUPERADMIN_PASSWORD` del `.env` local es el valor de ejemplo `CHANGE_ME_IN_PRODUCTION`; `provision` lo rechaza. Cambiarlo (el superadmin local ya existe y conserva su contraseña).
 - Tras aplicar la migración 016 en cualquier base hay que correr `make provision` (si no, `omniserv_app` no puede autenticarse por contraseña).
+
+**Hecho (bloque 2: M1.2)**
+- 🟡 **M1.2** Nuevo módulo `internal/modules/activation`: códigos `OMNI-XXXX-XXXX-XXXX` (alfabeto sin ambiguos, ≈59 bits, muestreo con rechazo para que sea uniforme) generados en el servidor; se guarda solo `HMAC-SHA256(ACTIVATION_PEPPER, código)` y los últimos 4 caracteres; el código en claro se devuelve una sola vez. Rutas: `POST/GET /activation/codes` y `POST /activation/codes/:id/revoke` (owner/admin, solo con módulos que el negocio ya tiene y con el cupo de dispositivos del plan: starter 1, pro 3, enterprise 10; vence en 1–30 días) y `POST /platform/tenants/:id/activation-codes` (superadmin, en el papel del sistema de cobro). Todo auditado. `ACTIVATION_PEPPER` obligatorio (≥32) en producción. Panel web: sección **Códigos de activación** en Configuración (generar, ver una vez, copiar, listar, revocar). `ArmaTuPlan.svelte` (web y servicios) ya no inventa claves: indica que el código se genera en el panel al confirmarse el pago. Verificado: tests unitarios (formato, uniformidad de 5000 códigos, normalización, pepper, módulos) y **23/23** casos de extremo a extremo (el hash guardado coincide con el HMAC y `activation_claim` acepta el código generado; revocado ya no se canjea; cajero 403; límites del plan; rutas de plataforma y de negocio no intercambiables).
+- **Falta en M1.2:** (1) emitir el código automáticamente al confirmarse un pago: el cobro hoy es una simulación en el navegador y falta decidir el proveedor (el texto de la página menciona Mercado Pago) → ⏸️ decisión del usuario; (2) `GestorInventarioMovil.svelte` sigue con claves demo del lado del cliente: se reemplazan por el canje real al hacer M1.3.
 
 ---
 

@@ -22,6 +22,8 @@ type Config struct {
 	SuperAdmin SuperAdminBootstrap
 	TLS        TLSConfig
 	EncryptKey string // APP_ENCRYPT_KEY: clave AES-256 para PII (pgcrypto)
+	// ActivationPepper (ACTIVATION_PEPPER): secreto del HMAC de los códigos de activación.
+	ActivationPepper string
 }
 
 type AppConfig struct {
@@ -214,6 +216,7 @@ func Load() (*Config, error) {
 	}
 
 	cfg.EncryptKey = getEnv("APP_ENCRYPT_KEY", "")
+	cfg.ActivationPepper = getEnv("ACTIVATION_PEPPER", "")
 
 	// ─── Validación de seguridad en producción ──────────────────────────────────────────
 	if !cfg.App.IsDevelopment() {
@@ -234,6 +237,9 @@ func Load() (*Config, error) {
 		directTLS := cfg.TLS.CertPath != "" && cfg.TLS.KeyPath != ""
 		if !directTLS && len(cfg.TLS.TrustedProxies) == 0 {
 			return nil, fmt.Errorf("inseguro: en producción configure TRUSTED_PROXIES (API detrás de Caddy) o TLS_CERT_PATH y TLS_KEY_PATH")
+		}
+		if len(cfg.ActivationPepper) < 32 {
+			return nil, fmt.Errorf("inseguro: ACTIVATION_PEPPER debe tener al menos 32 caracteres en producción")
 		}
 		// Clave de cifrado PII obligatoria en producción
 		if len(cfg.EncryptKey) < 32 {

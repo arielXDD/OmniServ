@@ -259,16 +259,11 @@
     await new Promise((resolve) => setTimeout(resolve, 600));
     reference = `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-    // Generar clave de plantilla móvil según lo pagado
-    if (selected.includes('inventario') && selected.includes('caja')) {
-      appActivationKey = 'OMNI-FULL-2026';
-    } else if (selected.includes('inventario')) {
-      appActivationKey = 'OMNI-INV-2026';
-    } else if (selected.includes('caja')) {
-      appActivationKey = 'OMNI-POS-2026';
-    } else {
-      appActivationKey = `OMNI-PLN-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
-    }
+    // El código de activación de la app móvil ya NO se inventa en el navegador
+    // (antes eran claves fijas OMNI-*-2026 iguales para todos: hallazgo C4). Lo genera
+    // el servidor para el negocio, una vez confirmado el pago, y se ve una sola vez
+    // en el panel: Configuración → Códigos de activación.
+    appActivationKey = '';
 
     paying = false;
     step = 'done';
@@ -357,18 +352,24 @@
 
         <div class="key-display-row">
           <div class="key-code-pill">
-            <span class="key-label">CLAVE DE LICENCIA:</span>
-            <strong class="key-string">{appActivationKey}</strong>
-          </div>
-          <button type="button" class="btn-copy-key" onclick={copyKeyToClipboard}>
-            {#if copiedKey}
-              <Check size={16} />
-              <span>¡Copiada!</span>
+            <span class="key-label">CÓDIGO DE ACTIVACIÓN:</span>
+            {#if appActivationKey}
+              <strong class="key-string">{appActivationKey}</strong>
             {:else}
-              <Copy size={16} />
-              <span>Copiar clave</span>
+              <span class="key-pending">Se genera en tu panel (Configuración → Códigos de activación) cuando se confirma el pago.</span>
             {/if}
-          </button>
+          </div>
+          {#if appActivationKey}
+            <button type="button" class="btn-copy-key" onclick={copyKeyToClipboard}>
+              {#if copiedKey}
+                <Check size={16} />
+                <span>¡Copiada!</span>
+              {:else}
+                <Copy size={16} />
+                <span>Copiar clave</span>
+              {/if}
+            </button>
+          {/if}
         </div>
 
         <div class="activation-features-list">
@@ -2365,4 +2366,5 @@
     font-size: 12px;
     color: #334155;
   }
+  .key-pending { font-size: 13px; line-height: 1.4; }
 </style>

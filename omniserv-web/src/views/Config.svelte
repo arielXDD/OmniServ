@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Device, Staff, TenantSettings } from '../lib/types';
+  import type { ActivationCode, Device, Staff, TenantSettings } from '../lib/types';
+  import { api } from '../lib/api';
 
   let {
     devices, lastCode, staff, tenant, onPair, onSaveTenant, onCreateUser, onPatchUser,
@@ -13,6 +14,55 @@
     onCreateUser: (p: { email: string; password: string; full_name: string; role: string }) => void;
     onPatchUser: (id: string, p: { role?: string; status?: string }) => void;
   } = $props();
+
+  // ─── Códigos de activación de la app móvil (M1.2) ───────────────────────
+  // El código en claro solo lo devuelve el servidor al crearlo; después solo se
+  // ven sus últimos 4 caracteres.
+  let codes = $state<ActivationCode[]>([]);
+  let newCode = $state<ActivationCode | null>(null);
+  let codeTemplate = $state('inventario');
+  let codeDevices = $state('1');
+  let codeError = $state('');
+
+  const codeStatus: Record<ActivationCode['status'], string> = {
+    active: 'Activo', used: 'Usado', expired: 'Vencido', revoked: 'Revocado',
+  };
+
+  async function loadCodes() {
+    try {
+      codes = await api<ActivationCode[]>('/activation/codes');
+    } catch {
+      codes = [];
+    }
+  }
+
+  async function createCode(e: Event) {
+    e.preventDefault();
+    codeError = '';
+    try {
+      newCode = await api<ActivationCode>('/activation/codes', 'POST', {
+        template: codeTemplate,
+        max_devices: Number(codeDevices),
+      });
+      await loadCodes();
+    } catch (err) {
+      codeError = err instanceof Error ? err.message : 'No se pudo generar el código';
+    }
+  }
+
+  async function revokeCode(id: string) {
+    try {
+      await api(`/activation/codes/${id}/revoke`, 'POST');
+      if (newCode?.id === id) newCode = null;
+      await loadCodes();
+    } catch (err) {
+      codeError = err instanceof Error ? err.message : 'No se pudo revocar';
+    }
+  }
+
+  $effect(() => {
+    void loadCodes();
+  });
 
   let name = $state('POS Caja 1');
   let type = $state('pos');
@@ -155,6 +205,53 @@
     </tbody>
   </table>
 
+  <h3>Códigos de activación de la app móvil</h3>
+  <p class="muted small">
+    Cada código activa la app en uno o más teléfonos con los módulos que tu negocio tiene contratados.
+    Se muestra una sola vez: cópialo o escanéalo en el momento. Vence en 7 días si no se usa.
+  </p>
+  {#if newCode?.code}
+    <div class="code-box">
+      <span>Código de activación (solo se muestra ahora)</span>
+      <strong class="activation-code">{newCode.code}</strong>
+      <p>Módulos: {newCode.modules.join(', ')} · hasta {newCode.max_devices} dispositivo(s)</p>
+      <button type="button" class="btn-outline" onclick={() => navigator.clipboard?.writeText(newCode?.code ?? '')}>Copiar</button>
+      <button type="button" class="btn-outline" onclick={() => (newCode = null)}>Ya lo guardé</button>
+    </div>
+  {/if}
+  <form class="inline" onsubmit={createCode}>
+    <input bind:value={codeTemplate} placeholder="Plantilla (ej. inventario)" pattern={'[a-z0-9_-]{2,40}'} required />
+    <select bind:value={codeDevices}>
+      <option value="1">1 dispositivo</option>
+      <option value="2">2 dispositivos</option>
+      <option value="3">3 dispositivos</option>
+    </select>
+    <button class="btn-solid" type="submit">Generar código</button>
+  </form>
+  {#if codeError}<p class="error-text">{codeError}</p>{/if}
+  <table class="ui-table">
+    <thead><tr><th>Código</th><th>Plantilla</th><th>Módulos</th><th>Uso</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+      {#each codes as c}
+        <tr>
+          <td class="money">OMNI-····-····-{c.code_hint}</td>
+          <td>{c.template}</td>
+          <td>{c.modules.join(', ')}</td>
+          <td>{c.used_devices} / {c.max_devices}</td>
+          <td>{new Date(c.expires_at).toLocaleDateString()}</td>
+          <td><span class="status-pill {c.status === 'active' ? 'success' : c.status === 'used' ? 'warning' : 'danger'}">{codeStatus[c.status]}</span></td>
+          <td>
+            {#if c.status === 'active'}
+              <button type="button" class="btn-outline" onclick={() => revokeCode(c.id)}>Revocar</button>
+            {/if}
+          </td>
+        </tr>
+      {:else}
+        <tr><td colspan="7" class="muted">Aún no hay códigos.</td></tr>
+      {/each}
+    </tbody>
+  </table>
+
   <h3>Dispositivos</h3>
   {#if lastCode}
     <div class="code-box">
@@ -198,4 +295,7 @@
   .code-box { border: 2px solid #0f172a; padding: 16px 20px; margin-bottom: 12px; background: #fff; }
   .code-box span { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
   .code-box strong { display: block; font-family: var(--font-mono); font-size: 32px; letter-spacing: 0.2em; margin: 6px 0; }
+  .code-box .activation-code { font-size: clamp(18px, 5vw, 28px); letter-spacing: 0.08em; word-break: break-all; }
+  .small { font-size: 13px; margin: 0 0 10px; }
+  .error-text { color: var(--danger, #dc2626); font-size: 13px; margin: 0 0 10px; }
 </style>

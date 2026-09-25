@@ -53,6 +53,21 @@ export interface LoginResponse {
   mfa_token?: string;
 }
 
+/** Código de activación de la app móvil (M1.2). `code` solo llega al crearlo. */
+export interface ActivationCode {
+  id: string;
+  code?: string;
+  code_hint: string;
+  template: string;
+  modules: string[];
+  max_devices: number;
+  used_devices: number;
+  expires_at: string;
+  created_at: string;
+  revoked_at?: string;
+  status: 'active' | 'used' | 'expired' | 'revoked';
+}
+
 export interface MFASetup {
   secret: string;
   otpauth_url: string;
