@@ -78,7 +78,9 @@ class EmployeeSession extends ChangeNotifier {
     return until != null && until.isAfter(_clock().toUtc()) ? until : null;
   }
 
-  Future<PinAttempt> unlock(String employeeId, String pin) async {
+  /// Verifica el PIN. Con [enter] = false solo autoriza una acción (p. ej. desvincular
+  /// el teléfono) sin dejar a ese empleado dentro; los fallos cuentan igual.
+  Future<PinAttempt> unlock(String employeeId, String pin, {bool enter = true}) async {
     final emp = await db.employeeById(employeeId);
     final hash = emp?.pinHash;
     if (emp == null || hash == null || hash.isEmpty) return const PinAttempt(PinResult.unknownEmployee);
@@ -89,9 +91,11 @@ class EmployeeSession extends ChangeNotifier {
     if (await _verify(pin, hash)) {
       await db.deleteMeta(_kFail(employeeId));
       await db.deleteMeta(_kLock(employeeId));
-      _current = emp;
-      touch();
-      notifyListeners();
+      if (enter) {
+        _current = emp;
+        touch();
+        notifyListeners();
+      }
       return const PinAttempt(PinResult.ok);
     }
 

@@ -7,6 +7,8 @@ import 'package:omniserv_mobile/core/net/api_client.dart';
 import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
 import 'package:omniserv_mobile/modules/device/device_home_screen.dart';
 import 'package:omniserv_mobile/modules/device/employee_lock_screen.dart';
+import 'package:omniserv_mobile/modules/device/unlink_dialog.dart';
+import 'package:omniserv_mobile/modules/owner/login_screen.dart';
 
 /// Contenedor del teléfono activado: sin empleado identificado muestra el bloqueo
 /// con PIN; con empleado, el inicio. Registra la actividad (toques) para el bloqueo
@@ -57,6 +59,42 @@ class _DeviceShellState extends State<DeviceShell> with WidgetsBindingObserver {
     }
   }
 
+  void _ownerLogin() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+
+  /// Desvincular desde el teléfono: un dueño/admin lo autoriza con su PIN, el servidor
+  /// revoca la sesión del dispositivo y aquí se borra todo lo local.
+  Future<void> _unlink() async {
+    final s = _session;
+    if (s == null) return;
+    final actorId = await showUnlinkAuthDialog(context, s);
+    if (actorId == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await api.post('/device/unlink', {'actor_id': actorId});
+    } on DeviceRevokedException {
+      // Ya estaba desvinculado en el servidor: se borra igual.
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Necesitas conexión a internet para desvincular el teléfono.')),
+      );
+      return;
+    }
+    await api.clearDeviceSession();
+    await deviceRuntime.wipe();
+    await BackgroundSync.cancel().catchError((_) {});
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const ActivationScreen(initialError: 'Teléfono desvinculado. Puedes activarlo con otro código.'),
+      ),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _session;
@@ -73,6 +111,8 @@ class _DeviceShellState extends State<DeviceShell> with WidgetsBindingObserver {
               session: s,
               tenantName: api.device?.tenantName ?? 'OmniServ',
               onSync: _syncFromLock,
+              onOwnerLogin: _ownerLogin,
+              onUnlink: _unlink,
             ),
     );
   }

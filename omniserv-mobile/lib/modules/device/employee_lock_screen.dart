@@ -15,13 +15,26 @@ const roleNames = {
 /// "¿Quién usa el teléfono?" (M2.4): el empleado elige su nombre y escribe su PIN.
 /// El PIN se verifica sin red contra el hash descargado; tras varios fallos se bloquea.
 class EmployeeLockScreen extends StatefulWidget {
-  const EmployeeLockScreen({super.key, required this.session, required this.tenantName, this.onSync});
+  const EmployeeLockScreen({
+    super.key,
+    required this.session,
+    required this.tenantName,
+    this.onSync,
+    this.onOwnerLogin,
+    this.onUnlink,
+  });
 
   final EmployeeSession session;
   final String tenantName;
 
   /// Sincronizar para traer empleados nuevos o PINs cambiados.
   final Future<void> Function()? onSync;
+
+  /// "Entrar con correo (dueño)": abre el login de la cuenta del dueño.
+  final VoidCallback? onOwnerLogin;
+
+  /// "Desvincular este teléfono" (pide el PIN de un dueño o administrador).
+  final VoidCallback? onUnlink;
 
   @override
   State<EmployeeLockScreen> createState() => _EmployeeLockScreenState();
@@ -153,6 +166,27 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
               icon: _syncing
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.sync),
+            ),
+          if (widget.onOwnerLogin != null || widget.onUnlink != null)
+            PopupMenuButton<String>(
+              key: const Key('lock_menu'),
+              tooltip: 'Más opciones',
+              onSelected: (v) {
+                if (v == 'login') widget.onOwnerLogin?.call();
+                if (v == 'unlink') widget.onUnlink?.call();
+              },
+              itemBuilder: (_) => [
+                if (widget.onOwnerLogin != null)
+                  const PopupMenuItem(
+                    value: 'login',
+                    child: ListTile(leading: Icon(Icons.login), title: Text('Entrar con correo (dueño)')),
+                  ),
+                if (widget.onUnlink != null)
+                  const PopupMenuItem(
+                    value: 'unlink',
+                    child: ListTile(leading: Icon(Icons.phonelink_erase_outlined), title: Text('Desvincular este teléfono')),
+                  ),
+              ],
             ),
         ],
       ),

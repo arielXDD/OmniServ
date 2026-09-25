@@ -80,6 +80,35 @@ void main() {
     expect(EmployeeSession.lockFor(50), const Duration(minutes: 30));
   });
 
+  test('verificar sin entrar (autorizar una acción) no deja al empleado dentro', () async {
+    final s = make(verifier: fast);
+    expect((await s.unlock('beto', '4821', enter: false)).result, PinResult.ok);
+    expect(s.isUnlocked, isFalse);
+    expect((await s.unlock('beto', '0000', enter: false)).remaining, 4, reason: 'los fallos cuentan igual');
+  });
+
+  testWidgets('menú del bloqueo: entrar con correo y desvincular', (tester) async {
+    var login = 0, unlink = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: EmployeeLockScreen(
+        session: make(verifier: fast),
+        tenantName: 'Demo',
+        onOwnerLogin: () => login++,
+        onUnlink: () => unlink++,
+      ),
+    ));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('lock_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entrar con correo (dueño)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lock_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desvincular este teléfono'));
+    await tester.pumpAndSettle();
+    expect((login, unlink), (1, 1));
+  });
+
   test('empleado sin PIN o inexistente no entra', () async {
     await db.upsertEmployees([EmployeesCompanion.insert(id: 'sinpin', fullName: 'X', role: 'cajero')]);
     final s = make(verifier: fast);

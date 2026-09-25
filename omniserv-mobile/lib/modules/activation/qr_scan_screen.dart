@@ -6,15 +6,28 @@ import 'package:omniserv_mobile/modules/activation/activation_code.dart';
 /// Escanea el QR del código de activación y devuelve el texto leído (M1.5).
 /// Solo acepta lecturas que contengan un código OMNI válido.
 class QrScanScreen extends StatefulWidget {
-  const QrScanScreen({super.key});
+  const QrScanScreen({
+    super.key,
+    this.title = 'Escanear código',
+    this.formats = const [BarcodeFormat.qrCode],
+    this.accept,
+  });
+
+  final String title;
+
+  /// Formatos que se buscan (por defecto solo QR, para la activación).
+  final List<BarcodeFormat> formats;
+
+  /// Qué lecturas se aceptan; por defecto, un código de activación válido.
+  final bool Function(String raw)? accept;
 
   @override
   State<QrScanScreen> createState() => _QrScanScreenState();
 }
 
 class _QrScanScreenState extends State<QrScanScreen> {
-  final _controller = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
+  late final _controller = MobileScannerController(
+    formats: widget.formats,
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _done = false;
@@ -29,7 +42,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
     if (_done) return;
     for (final b in capture.barcodes) {
       final raw = b.rawValue;
-      if (raw != null && codeFromScan(raw) != null) {
+      if (raw != null && (widget.accept?.call(raw) ?? codeFromScan(raw) != null)) {
         _done = true;
         Navigator.of(context).pop(raw);
         return;
@@ -40,7 +53,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Escanear código')),
+      appBar: AppBar(title: Text(widget.title)),
       body: Stack(
         children: [
           MobileScanner(

@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-25 (sesión 10).
+Última actualización: 2026-09-25 (sesión 11).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -27,7 +27,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 3 / 12 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
-| **M3** | Módulo Inventario local | ❌ | 0 / 5 |
+| **M3** | Módulo Inventario local | 🔧 | 0 / 5 (M3.1 🟡) |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
@@ -116,7 +116,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
-| M3.1 | Escáner de códigos de barras (`mobile_scanner`) | ❌ |
+| M3.1 | Escáner de códigos de barras (`mobile_scanner`) — escaneo y búsqueda local en el catálogo; falta probarlo en teléfono y usarlo en el conteo (M3.2) | 🟡 |
 | M3.2 | Conteo cíclico con diferencia contra el sistema | ❌ |
 | M3.3 | Ajustes con motivo obligatorio enviados como deltas (evento `inventory.adjust`) | ❌ |
 | M3.4 | Recepción de órdenes de compra | ❌ |
@@ -428,6 +428,24 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 - ✅ **M2.6** `lib/` reorganizado por módulo (37 archivos movidos con `git mv`; imports a `package:`): `core/` (config, net, security, license, db, sync, auth, models), `shared/` (tema, formatos, widgets, modelos), `modules/` (activation, device, pos, inventory, agenda, crm, owner). `core/` no depende de ningún módulo. Estructura documentada en `omniserv-mobile/lib/README.md`. Verificado: `flutter analyze` sin problemas, 76 tests, las 2 pruebas de contrato con la API real, código de Drift regenerado sin cambios y APK debug compilado.
 - **Commit:** `refactor(mobile): lib/ organizado en core, shared y módulos (M2.6)`
+
+### 2026-09-25: Sesión 11 · Primera prueba en teléfono físico y ajustes
+
+**Plan de la sesión**
+- El usuario probó la app en su teléfono con un código real (`OMNI-…-HCHH`, negocio demo): activación, descarga, "¿Quién usa el teléfono?", PIN y el inicio con módulos funcionaron. Reportó dos problemas: desde la pantalla de empleados no hay forma de salir (entrar con correo o desvincular) y las tarjetas de módulos no abren nada.
+
+**Hecho**
+- Pantalla de empleados: menú **⋮** con **"Entrar con correo (dueño)"** (abre el login de la cuenta) y **"Desvincular este teléfono"**. Desvincular pide el PIN de un **dueño o administrador** (verificación sin dejarlo dentro; los fallos cuentan para el bloqueo), llama al nuevo **`POST /device/unlink`** y borra todo lo local (base cifrada y su clave, licencia, sesión y sync programada) antes de volver a la activación. Sin red no se desvincula (el servidor debe enterarse).
+- API `POST /device/unlink {actor_id}`: el teléfono solo puede desvincularse a sí mismo (el id sale de su sesión); solo con un owner/admin activo con PIN; revoca dispositivo y sesión en una transacción y lo audita como **crítico** con el actor; el panel lo ve como desvinculado "desde el teléfono por …".
+- Módulos del inicio: **Inventario** y **Punto de venta** abren un catálogo **offline** desde la base cifrada (búsqueda por nombre/SKU/código, **escáner de códigos de barras** EAN/UPC/Code128/Code39/QR, existencias con aviso de **stock bajo** y filtro en inventario; precios con IVA en punto de venta). También se pueden consultar con la licencia en solo lectura. **Agenda** y **Clientes** explican que llegan en la siguiente fase (M5) y que mientras tanto se usan desde el panel o entrando con correo. El escáner de activación se generalizó (formatos y validación configurables).
+- Verificado: **10/10** casos contra la API real (cajero → 403, sin actor → 400, actor inexistente → 403, token de usuario → 401, el teléfono sigue activo tras los rechazos, dueño con PIN → 200 con `wipe`, luego `/device/me` 401 con `wipe` y su refresh inválido, auditoría crítica con el actor, motivo visible en el panel); `go test ./...` en verde; `flutter analyze` sin problemas y **80** tests (catálogo: stock bajo, filtro, precios y búsqueda por código; menú del bloqueo; PIN que autoriza sin entrar); APK debug nuevo compilado.
+- **Prueba en teléfono físico (parcial, hecha por el usuario):** activación con código, descarga, licencia con 4 módulos, lista de empleados, entrada con PIN y sincronización funcionan en un Android real.
+
+**Pendiente / notas**
+- Falta en el teléfono: modo avión con acciones pendientes, bloqueo por intentos e inactividad, hora atrasada (solo lectura), sync en segundo plano con la app cerrada, desvincular desde el panel y desde el teléfono, y el escáner.
+- Siguiente: **M5** (receptor de reservas); M5.2/M5.3 necesitan un proyecto de Firebase y M5.1 elegir captcha (Turnstile o hCaptcha).
+
+**Commit:** `feat(mobile): salir o desvincular desde la pantalla de empleados y catálogo offline con escáner`
 
 ---
 

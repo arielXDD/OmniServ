@@ -10,6 +10,7 @@ import 'package:omniserv_mobile/core/license/license_service.dart';
 import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
+import 'package:omniserv_mobile/modules/inventory/device_catalog_screen.dart';
 
 /// Inicio del teléfono activado.
 ///
@@ -100,6 +101,37 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
     }
     await _loadLocal();
     if (mounted) setState(() => _syncing = false);
+  }
+
+  Future<void> _openModule(String m) async {
+    if (m == 'inventory' || m == 'pos') {
+      final db = await deviceRuntime.db;
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => DeviceCatalogScreen(db: db, mode: m == 'pos' ? CatalogMode.pos : CatalogMode.inventory),
+      ));
+      return;
+    }
+    // Agenda/reservas (M5) y clientes todavía no tienen pantalla en el teléfono activado.
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(moduleNames[m]?.$1 ?? m, style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(m == 'agenda'
+                ? 'La bandeja de reservas (aceptar, reprogramar o rechazar) llega en la siguiente fase. '
+                    'Mientras tanto, la agenda se maneja desde el panel web o entrando con correo.'
+                : 'La consulta y alta de clientes desde este teléfono llega en una fase próxima. '
+                    'Mientras tanto, usa el panel web o entra con correo.'),
+          ],
+        ),
+      ),
+    );
   }
 
   String _ago(DateTime? t) {
@@ -195,7 +227,10 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
                 Card(
                   key: Key('module_$m'),
                   child: ListTile(
-                    enabled: lic.canOperate,
+                    // En solo lectura se puede consultar (no modificar).
+                    enabled: lic.status != LicenseStatus.invalid,
+                    onTap: () => _openModule(m),
+                    trailing: const Icon(Icons.chevron_right),
                     leading: Icon(moduleNames[m]?.$2 ?? Icons.extension_outlined),
                     title: Text(moduleNames[m]?.$1 ?? m),
                     subtitle: Text(
