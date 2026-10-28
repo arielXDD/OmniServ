@@ -1,0 +1,132 @@
+# 📊 Presentación Ejecutiva del Proyecto: OmniServ
+
+**Fecha:** Octubre 2026
+**Proyecto:** OmniServ — Plataforma SaaS Multitenant POS & Gestión de Servicios
+**Arquitectura:** Offline-First, Go API, PostgreSQL (RLS), Svelte 5 Web y Flutter Móvil
+
+---
+
+## 1. 📈 Avance Porcentual del Proyecto
+
+El estado global de avance se sitúa en un **82%**, con el núcleo de seguridad, auditoría, sincronización offline y las interfaces de usuario (web y móvil) completamente operativas.
+
+```
+Progreso Global: [████████████████░░░░] 82%
+```
+
+### Desglose por Componente
+
+| Módulo / Capa                     | Tecnologías            | % Avance | Estado y Hitos Alcanzados                                                                                                                                                                                                                      |
+| :-------------------------------- | :--------------------- | :------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend / API Central**         | Go (Echo) + PostgreSQL | **85%**  | • Multitenancy estricto con PostgreSQL Row Level Security (RLS).• Cifrado de datos sensibles (PII con AES-256).• Autenticación JWT con rotación, MFA (TOTP) y PIN cajero (bcrypt).• Ventas inmutables, anulaciones auditadas y outbox offline. |
+| **Punto de Venta Web (POS)**      | Svelte 5 + Vite + TS   | **90%**  | • Apertura/cierre de turnos de caja y control de efectivo.• Catálogo con versionado, sincronización e impuestos.• Formato de tickets térmicos ESC/POS (58mm y 80mm).                                                                           |
+| **Portal Servicios & Plantillas** | Svelte 5 + Vite + TS   | **95%**  | • **8 plantillas interactivas terminadas** (Tienda, Citas, Menú QR, B2B, Vitrina Stock, Pick-Up, Portal Cliente y Recepción Taller).• Cotizador _"Arma tu Plan"_ dinámico por escala y giro.                                                   |
+| **Aplicación Móvil**              | Flutter + Dart         | **75%**  | • Desbloqueo rápido por PIN de cajero y enrolamiento con Pairing Code.• Certificate Pinning TLS contra ataques MITM.• Cobro rápido, agenda de citas y ajuste de inventario en mostrador.                                                       |
+| **Infraestructura & Despliegue**  | Docker + Caddy/Nginx   | **60%**  | • Entorno contenerizado local funcional.• Pendiente: configuración productiva de SSL, backups cloud y CI/CD.                                                                                                                                   |
+
+---
+
+## 2. 🧩 Elementos Faltantes (Roadmap de Cierre)
+
+Los pendientes clave para la puesta en marcha comercial corresponden a la fase de monetización y aprovisionamiento:
+
+1. **Pasarela de Pagos (Mercado Pago)**:
+   - Endpoint `POST /billing/checkout` en Go para generación de preferencias (`preference_id`, `init_point`).
+   - Webhook `POST /billing/webhook` para recepción de eventos IPN y confirmación de transacciones.
+   - Reemplazo del formulario simulado en el cotizador por el SDK Brick / Checkout Pro.
+2. **Aprovisionamiento Automático de Tenants**:
+   - Creación transaccional del esquema/tenant en base de datos al validarse el pago.
+   - Asignación dinámica de permisos según los módulos contratados en el carrito.
+   - Envío automatizado de correos de bienvenida con credenciales y URLs de acceso.
+3. **Conexión de Plantillas Públicas a Endpoints Reales**:
+   - Transicionar de mock interactivo a consumo de endpoints públicos autenticados (ej. citas de taller hacia `POST /work-orders`, comanda QR hacia socket de cocina).
+4. **Empaquetado y Distribución**:
+   - Generación de paquetes firmados en Flutter (APK/AAB para Android, IPA para iOS).
+   - Compilación del instalador de escritorio con Tauri en entorno con toolchain Rust configurado.
+
+---
+
+## 3. 🚀 Retos a Considerar para las Futuras Entregas
+
+1. **Consistencia de Sincronización Concurrente (Offline-to-Cloud)**:
+   - Resolución de conflictos cuando múltiples terminales offline descuentan inventario del mismo producto al mismo tiempo. El servidor debe actuar como única fuente de verdad aplicando validación de stock y logs de auditoría sin corromper la cola outbox.
+2. **Cumplimiento Regulatorio y Facturación Fiscal**:
+   - Adaptación del módulo de clientes a esquemas de timbrado fiscal vigentes (como CFDI en México) para garantizar que los tickets digitales generados cumplan requisitos legales.
+3. **Mantenibilidad Multiplataforma**:
+   - Garantizar paridad en reglas de negocio (cálculo de descuentos, redondeos impositivos y políticas de anulación) entre las tres superficies cliente (Web, Móvil y Desktop) delegando la lógica matemática crítica siempre al backend.
+
+---
+
+## 4. ⚠️ Obstáculos Importantes: Pain Points, Cuellos de Botella y Esfuerzo
+
+### A. Puntos de Dolor (Pain Points)
+
+- **Entornos de Prueba para Webhooks:** La validación de pagos en pasarelas externas requiere exponer localmente servicios protegidos mediante túneles seguros (Ngrok/Cloudflare), lo que ralentiza el ciclo de prueba continuo.
+- **Estandarización de Hardware:** Variabilidad en protocolos de impresoras térmicas ESC/POS (Bluetooth vs. USB vs. Red) en equipos móviles de distintas marcas y tamaños de papel (58mm vs. 80mm).
+
+### B. Cuello de Botella de Recursos
+
+```
+┌─────────────────────────────────┐
+│ Frontend Plantillas / UI (100%) │──┐
+└─────────────────────────────────┘  │
+                                     ├──> ⚠️ CUELLO DE BOTELLA: ──> [ Liberación a Producción ]
+┌─────────────────────────────────┐  │    Integración Pagos &       y Cobro Real
+│ Seguridad & RLS Backend (90%)   │──┘    Alta de Tenants
+└─────────────────────────────────┘
+```
+
+- **Dependencia Crítica:** Todo el flujo comercial de autoservicio para nuevos clientes depende del cierre de los dos endpoints de facturación y webhook en la API central.
+
+### C. Gráfico de Esfuerzo (Invertido vs. Restante)
+
+```
+Seguridad, RLS y Criptografía [████████████████████] 100% Invertido
+Diseño UI/UX y 8 Plantillas   [████████████████████] 100% Invertido
+Sincronización Offline/Outbox [██████████████████░░]  90% Invertido
+Integración Pasarela Pagos    [██████░░░░░░░░░░░░░░]  30% (70% Restante)
+Infraestructura Cloud y CI/CD [████████████░░░░░░░░]  60% (40% Restante)
+```
+
+---
+
+## 5. 💡 Asignación de Lean Startup: ¿Cómo se ha traducido esta metodología a nuestro proyecto?
+
+OmniServ aplica rigurosamente el bucle de retroalimentación **Construir — Medir — Aprender (Build — Measure — Learn)** del modelo Lean Startup de Eric Ries y Ash Maurya:
+
+```
+          ┌──────────────────────────────────┐
+          │   1. CONSTRUIR (Build)           │
+          │   MVP Modular & Offline-First    │
+          └────────────────┬─────────────────┘
+                           │
+                           ▼
+          ┌──────────────────────────────────┐
+          │   2. MEDIR (Measure)             │
+          │   Prototipos y Cotizador Dinámico│
+          └────────────────┬─────────────────┘
+                           │
+                           ▼
+          ┌──────────────────────────────────┐
+          │   3. APRENDER (Learn)            │
+          │   Validar Interés y Reducir      │
+          │   Desperdicio (Waste)            │
+          └──────────────────────────────────┘
+```
+
+### 1. Enfoque en Problemas Reales Validados (Problem-Solution Fit)
+
+- **Hipótesis del Problema:** Las PyMEs de servicios pierden clientes y ventas cuando falla el internet y sufren al usar sistemas desconectados (Excel para inventario, papel para citas y terminales externas).
+- **Solución Lean:** En lugar de crear un sistema genérico o excesivamente complejo, se construyó un núcleo enfocado en la **continuidad operativa** (_Offline-First_ con cola outbox persistente).
+
+### 2. Producto Mínimo Viable (MVP) Modular y Demostrable
+
+- En lugar de postergar el contacto con clientes hasta tener un ERP completo, se construyó el portal de demostración ([omniserv-servicios](file:///c:/Users/Ariel/Documents/OmniServ/omniserv-servicios)) con **8 plantillas interactivas**. Esto permite enseñar valor tangible a diferentes giros (talleres mecánicos, salones de belleza, restaurantes QR) con feedback inmediato sin desarrollar software a medida para cada uno.
+
+### 3. Cotizador "Arma tu Plan" como Validación de Demanda (Smoke Testing)
+
+- El cotizador por pasos recopila datos de interés real: escala del negocio, módulos más solicitados (citas vs. comanda vs. inventario) y disposición de pago. Esto permite iterar y priorizar el desarrollo de las funciones más demandadas antes de construirlas en profundidad.
+
+### 4. Reducción de Desperdicio (_Waste Reduction_)
+
+- **Arquitectura Eficiente:** La combinación de Go y PostgreSQL con RLS permite alojar múltiples clientes en infraestructura ligera y de bajo costo por tenant. Si una hipótesis sobre un módulo no tiene tracción, no compromete la estabilidad ni la rentabilidad del sistema base.
