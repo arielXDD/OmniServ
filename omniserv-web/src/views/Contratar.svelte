@@ -2756,4 +2756,41 @@
     color: #334155;
   }
   .key-pending { font-size: 13px; line-height: 1.4; }
+
+  /* Paso 3 en celular y tablet: lista corta, sin el hueco del encabezado. */
+  @media (max-width: 1024px) {
+    .modules-group { gap: 8px; padding: 12px; }
+    .group-header {
+      justify-content: flex-start;
+      align-items: flex-start;
+      gap: 6px;
+      padding-bottom: 8px;
+    }
+    .group-header-left {
+      flex: 0 1 auto;
+      width: 100%;
+      align-items: flex-start;
+    }
+    .group-sub { margin: 2px 0 0; }
+    .group-counter { align-self: flex-start; margin-top: 0; }
+    .cards, .cards.compact-grid { gap: 6px !important; }
+    .card.compact {
+      min-height: 0;
+      gap: 2px;
+      padding: 8px 10px;
+      box-shadow: 2px 2px 0 #0f172a;
+    }
+    .card.compact .side-pill,
+    .card.compact .card-desc { display: none; }
+    .card-top {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title-group { gap: 0; }
+    .card-title-group strong { font-size: 14px; line-height: 1.25; }
+    .card.compact .price { font-size: 13px; white-space: nowrap; }
+    .btn-detail-eye { width: 36px; height: 36px; }
+    .card.compact .deps { margin-top: 2px; }
+  }
 </style>
