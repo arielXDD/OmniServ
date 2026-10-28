@@ -1466,12 +1466,14 @@
      ESTRUCTURA PRINCIPAL NEO-BRUTALIST STUDIO
      ------------------------------------------------------------- */
   .studio-wrapper {
-    min-height: 100vh;
+    height: 100vh;
+    max-height: 100vh;
     background: #f8fafc;
     color: #0f172a;
     font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
 
   /* BARRA SUPERIOR */
@@ -1485,6 +1487,8 @@
     gap: 16px;
     flex-wrap: wrap;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    flex-shrink: 0;
+    z-index: 20;
   }
   .topbar-left {
     display: flex;
@@ -1589,7 +1593,8 @@
     flex: 1;
     display: grid;
     grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
-    min-height: calc(100vh - 65px);
+    height: calc(100vh - 65px);
+    overflow: hidden;
   }
 
   /* PANEL LATERAL DE CONTROLES */
@@ -1597,10 +1602,12 @@
     background: #f8fafc;
     border-right: 2px solid #0f172a;
     padding: 20px 18px 48px;
+    height: 100%;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 16px;
+    -webkit-overflow-scrolling: touch;
   }
   .panel-section-head {
     display: flex;
@@ -1897,7 +1904,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    height: 100%;
     overflow-y: auto;
+    position: relative;
   }
   .preview-notice-bar {
     display: inline-flex;
@@ -3016,13 +3025,24 @@
   }
 
   @media (max-width: 960px) {
+    .studio-wrapper {
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
     .studio-body {
       grid-template-columns: 1fr;
+      height: auto;
+      overflow: visible;
     }
     .customizer-panel {
       border-right: none;
       border-bottom: 2px solid #0f172a;
-      max-height: 480px;
+      height: auto;
+      max-height: 460px;
+    }
+    .preview-stage {
+      height: auto;
     }
     .preview-stage {
       padding: 16px 12px 36px;
