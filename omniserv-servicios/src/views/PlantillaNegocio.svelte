@@ -290,8 +290,12 @@
     }
   }
 
-  let look = $state<Look>(loadInitial(templateId));
+  let look = $state<Look>(fresh('cobro-piso'));
   let imageError = $state('');
+
+  $effect(() => {
+    look = loadInitial(templateId);
+  });
 
   function persist(next: Look) {
     try {
@@ -377,6 +381,13 @@
     { id: 'OC-1081', who: 'Tornillería & Fijaciones Sur', when: 'Ayer (Recibido)', total: 154000, open: false },
   ];
   let received = $state<Record<string, boolean>>({});
+  let counted = $state(1840);
+  let prices = $state<Record<string, number>>({
+    Clavo: 18,
+    Cinta: 46,
+    Foco: 32,
+    Tubo: 89,
+  });
 
   const staff = [
     { name: 'Ana Gómez', place: 'Caja Principal', shift: 'Matutino (08:00 - 15:00)', missing: false },

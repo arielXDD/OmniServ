@@ -29,6 +29,7 @@ type Order struct {
 	VerticalID   string
 	AmountCents  int
 	ClaimHash    string
+	PreferenceID string
 	Status       string
 	TenantID     string
 	Secret       []byte
@@ -107,8 +108,7 @@ func (m *MemStore) AttachPreference(_ context.Context, id, preferenceID string) 
 	if !ok {
 		return errOrderNotFound
 	}
-	o.Slug = o.Slug // sin cambio de estado
-	_ = preferenceID
+	o.PreferenceID = preferenceID
 	m.orders[id] = o
 	return nil
 }
