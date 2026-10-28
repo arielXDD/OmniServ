@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
     Sparkles,
     Users,
@@ -310,10 +310,28 @@
     formError = '';
   }
 
+  let quoteEl = $state<HTMLElement | null>(null);
+  let quoteInView = $state(false);
+  let savedScroll = 0;
+
+  $effect(() => {
+    const el = quoteEl;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const top = entry.boundingClientRect.top;
+        quoteInView = top < window.innerHeight - 96 && entry.boundingClientRect.bottom > 64;
+      },
+      { threshold: [0, 0.05, 0.2, 0.5, 1] },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+
   function goToPay() {
     if (!canProceedToPay || quote.dueCents === 0) {
       formError = 'Es obligatorio armar tu plan seleccionando al menos un servicio, giro o escala con costo para continuar.';
-      return;
+      return false;
     }
     if (custom && planName.trim().length < 2) {
       planName = businessName.trim() ? `Plan ${businessName.trim()}` : 'Plan Personalizado';
@@ -321,6 +339,13 @@
     formError = '';
     payError = '';
     step = 'pay';
+    return true;
+  }
+
+  function goToPayFromCart() {
+    savedScroll = window.scrollY;
+    if (!goToPay()) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   let appActivationKey = $state('');
@@ -369,10 +394,13 @@
     setTimeout(() => { copiedKey = false; }, 3000);
   }
 
-  function editAgain() {
+  async function editAgain() {
+    const y = savedScroll;
     step = 'build';
     payError = '';
     reference = '';
+    await tick();
+    window.scrollTo({ top: y, behavior: 'auto' });
   }
 
   function anotherPlan() {
@@ -928,7 +956,7 @@
         </section>
       </div>
 
-      <aside class="quote">
+      <aside class="quote" bind:this={quoteEl} id="cotizacion">
         <div class="period">
           <button type="button" class:on={billing === 'monthly'} aria-pressed={billing === 'monthly'} onclick={() => (billing = 'monthly')}>Mensual</button>
           <button type="button" class:on={billing === 'annual'} aria-pressed={billing === 'annual'} onclick={() => (billing = 'annual')}>Anual</button>
@@ -1044,6 +1072,20 @@
           <span>Borrar todo el carrito</span>
         </button>
       </aside>
+    </div>
+
+    <div class="cart-dock" class:away={quoteInView}>
+      <div class="cart-dock-copy">
+        <span class="cart-dock-label">
+          <ShoppingBag size={16} />
+          {selected.length} {selected.length === 1 ? 'función' : 'funciones'}
+        </span>
+        <strong class="money">{money(pesos(quote.dueCents))}</strong>
+        <span class="cart-dock-when">{billing === 'annual' ? 'Total del año' : 'Total al mes'}</span>
+      </div>
+      <button type="button" class="cart-dock-go" onclick={goToPayFromCart} disabled={!canProceedToPay}>
+        Ir a pagar
+      </button>
     </div>
   {/if}
 </div>
@@ -2792,5 +2834,63 @@
     .card.compact .price { font-size: 13px; white-space: nowrap; }
     .btn-detail-eye { width: 36px; height: 36px; }
     .card.compact .deps { margin-top: 2px; }
+  }
+
+  .cart-dock { display: none; }
+
+  @media (max-width: 1100px) {
+    .picker { padding-bottom: 92px; }
+    .cart-dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: fixed;
+      z-index: 30;
+      left: 12px;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      padding: 12px 12px 12px 14px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      box-shadow: 4px 4px 0 rgba(15, 23, 42, 0.35);
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 0.28s ease, opacity 0.28s ease;
+    }
+    .cart-dock.away {
+      transform: translateY(140%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .cart-dock-copy { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+    .cart-dock-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .cart-dock-copy strong { font-size: 20px; letter-spacing: -0.03em; line-height: 1.1; }
+    .cart-dock-when { font-size: 11px; color: #94a3b8; }
+    .cart-dock-go {
+      flex: none;
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #0f172a;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .cart-dock-go:disabled { opacity: 0.45; cursor: not-allowed; }
+  }
+
+  @media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
+    .cart-dock { transition: none; }
   }
 </style>
