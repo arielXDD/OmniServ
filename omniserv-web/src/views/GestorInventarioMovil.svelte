@@ -34,7 +34,15 @@
     Unlock,
     Shield,
     CloudDownload,
-    PackageCheck
+    PackageCheck,
+    RotateCcw,
+    Sliders,
+    Type,
+    Palette,
+    Layout,
+    CheckSquare,
+    Image,
+    Monitor
   } from 'lucide-svelte';
 
   interface Props {
@@ -463,11 +471,340 @@
     templateKeyInput = '';
     activationError = '';
   }
+
+  import { studioFonts, studioPalettes, type Look } from '../lib/studioLook';
+
+  const fonts = studioFonts;
+  const palettes = studioPalettes;
+
+  const featureCatalog = [
+    { id: 'scanner', label: 'Escáner de código de barras' },
+    { id: 'criticos', label: 'Filtro de stock crítico' },
+    { id: 'kardex', label: 'Módulo Kardex / Movimientos' },
+    { id: 'auditoria', label: 'Módulo Conteo / Auditoría física' },
+    { id: 'alta', label: 'Botón alta de nuevo producto' },
+    { id: 'lotes', label: 'Etiquetas de lote y caducidad' }
+  ];
+
+  const defaultLook: Look = {
+    font: 'sans',
+    palette: 'omniserv',
+    ink: '#0f172a',
+    paper: '#f8fafc',
+    accent: '#0284c7',
+    radius: 4,
+    mode: 'foco',
+    businessName: 'Abarrotes & Carnes La Esmeralda',
+    tagline: 'Terminal Móvil · Almacén & POS',
+    logo: '',
+    cover: '',
+    features: {
+      scanner: true,
+      criticos: true,
+      kardex: true,
+      auditoria: true,
+      alta: true,
+      lotes: true
+    }
+  };
+
+  const storageKey = 'omniserv.plantilla-movil.gestor-inventario';
+
+  function loadInitialLook(): Look {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return defaultLook;
+      return { ...defaultLook, ...JSON.parse(raw) };
+    } catch {
+      return defaultLook;
+    }
+  }
+
+  let look = $state<Look>(loadInitialLook());
+  let imageError = $state('');
+
+  function persistLook(next: Look) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      /* quota exceeded or private mode */
+    }
+  }
+
+  function patchLook(partial: Partial<Look>) {
+    look = { ...look, ...partial };
+    persistLook(look);
+  }
+
+  function applyPalette(id: string) {
+    const p = palettes.find((item) => item.id === id);
+    if (!p) return;
+    patchLook({ palette: p.id, ink: p.ink, paper: p.paper, accent: p.accent });
+  }
+
+  function toggleFeature(id: string) {
+    const current = look.features[id] !== false;
+    patchLook({ features: { ...look.features, [id]: !current } });
+  }
+
+  function onImage(kind: 'logo' | 'cover', file?: File) {
+    imageError = '';
+    if (!file) return;
+    if (file.size > 1_500_000) {
+      imageError = 'La imagen debe pesar menos de 1.5 MB para guardarse en la plantilla.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        patchLook(kind === 'logo' ? { logo: reader.result } : { cover: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetLook() {
+    localStorage.removeItem(storageKey);
+    look = { ...defaultLook };
+  }
+
+  const fontFamily = $derived(fonts.find((item) => item.id === look.font)?.family ?? fonts[0].family);
+  const on = (id: string) => look.features[id] !== false;
+
 </script>
 
-<div class="mobile-app-wrapper">
-  <!-- Mobile Phone Mockup Container -->
-  <div class="device-frame">
+<svelte:head>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Literata:opsz,wght@7..72,560;7..72,680&family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Outfit:wght@500;700&display=swap" />
+</svelte:head>
+
+<div class="studio-wrapper">
+  <!-- Barra Superior OmniServ -->
+  <header class="studio-topbar">
+    <div class="topbar-left">
+      <button type="button" class="btn-topbar-back" onclick={handleExit}>
+        <ArrowLeft size={16} />
+        <span>Volver a Galería de Plantillas</span>
+      </button>
+      <div class="separator-v"></div>
+      <div class="template-meta">
+        <span class="badge-surface phone">
+          <Smartphone size={13} />
+          Plantilla Móvil
+        </span>
+        <h1 class="template-title">Gestor de Inventario & Almacén Móvil</h1>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="tag-plan-included">
+        <Building2 size={13} />
+        <span>Plan Almacén / POS Móvil</span>
+      </span>
+      <button type="button" class="btn-reset-studio" onclick={resetLook} title="Restablecer valores predeterminados">
+        <RotateCcw size={14} />
+        <span>Restablecer Diseño</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="studio-body">
+    <!-- Panel de Personalización Neo-Brutalist -->
+    <aside class="customizer-panel">
+      <div class="panel-section-head">
+        <div class="panel-icon-badge">
+          <Sliders size={16} />
+        </div>
+        <div>
+          <h2>Personalizador de Plantilla</h2>
+          <p class="panel-sub">Ajusta identidad, paleta de colores, tipografía y módulos en tiempo real.</p>
+        </div>
+      </div>
+
+      <!-- Datos del Negocio -->
+      <div class="custom-card">
+        <h3 class="custom-title"><Building2 size={14} /> Identidad del Negocio</h3>
+        <div class="field-block">
+          <label for="input-biz-name">Nombre comercial</label>
+          <input
+            id="input-biz-name"
+            class="omni-input"
+            value={look.businessName}
+            maxlength="48"
+            oninput={(e) => patchLook({ businessName: (e.currentTarget as HTMLInputElement).value })}
+            placeholder="Ej. Mi Negocio Store"
+          />
+        </div>
+        <div class="field-block">
+          <label for="input-biz-tagline">Eslogan o encabezado de turno</label>
+          <input
+            id="input-biz-tagline"
+            class="omni-input"
+            value={look.tagline}
+            maxlength="48"
+            oninput={(e) => patchLook({ tagline: (e.currentTarget as HTMLInputElement).value })}
+            placeholder="Ej. Terminal Móvil · Almacén & POS"
+          />
+        </div>
+        <div class="field-block file-group">
+          <label for="input-biz-logo">Logo corporativo</label>
+          <div class="file-row">
+            <input
+              id="input-biz-logo"
+              type="file"
+              accept="image/*"
+              class="omni-file"
+              onchange={(e) => onImage('logo', (e.currentTarget as HTMLInputElement).files?.[0])}
+            />
+            {#if look.logo}
+              <button type="button" class="btn-delete-img" onclick={() => patchLook({ logo: '' })} title="Quitar logo">
+                <Trash2 size={14} />
+              </button>
+            {/if}
+          </div>
+        </div>
+        <div class="field-block file-group">
+          <label for="input-biz-cover">Imagen de cabecera / portada</label>
+          <div class="file-row">
+            <input
+              id="input-biz-cover"
+              type="file"
+              accept="image/*"
+              class="omni-file"
+              onchange={(e) => onImage('cover', (e.currentTarget as HTMLInputElement).files?.[0])}
+            />
+            {#if look.cover}
+              <button type="button" class="btn-delete-img" onclick={() => patchLook({ cover: '' })} title="Quitar portada">
+                <Trash2 size={14} />
+              </button>
+            {/if}
+          </div>
+        </div>
+        {#if imageError}<p class="field-error">{imageError}</p>{/if}
+      </div>
+
+      <!-- Tipografías -->
+      <div class="custom-card">
+        <h3 class="custom-title"><Type size={14} /> Tipografía del Sistema</h3>
+        <div class="choices-grid">
+          {#each fonts as font (font.id)}
+            <button
+              type="button"
+              class="choice-btn"
+              class:on={look.font === font.id}
+              style:font-family={font.family}
+              onclick={() => patchLook({ font: font.id })}
+            >
+              {#if look.font === font.id}<Check size={13} />{/if}
+              <span>{font.label}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Paletas de Color -->
+      <div class="custom-card">
+        <h3 class="custom-title"><Palette size={14} /> Paleta de Colores</h3>
+        <div class="palettes-grid">
+          {#each palettes as palette (palette.id)}
+            <button
+              type="button"
+              class="palette-btn"
+              class:on={look.palette === palette.id}
+              onclick={() => applyPalette(palette.id)}
+              title={palette.label}
+            >
+              <div class="palette-swatch-box">
+                <span class="swatch" style:background={palette.paper}></span>
+                <span class="swatch" style:background={palette.ink}></span>
+                <span class="swatch" style:background={palette.accent}></span>
+              </div>
+              <span class="palette-name">{palette.label}</span>
+            </button>
+          {/each}
+        </div>
+        <div class="custom-color-pickers">
+          <span class="color-picker-label">Ajuste fino manual:</span>
+          <div class="pickers-row">
+            <label class="color-chip">
+              <span>Texto</span>
+              <input type="color" value={look.ink} oninput={(e) => patchLook({ palette: 'custom', ink: (e.currentTarget as HTMLInputElement).value })} />
+            </label>
+            <label class="color-chip">
+              <span>Fondo</span>
+              <input type="color" value={look.paper} oninput={(e) => patchLook({ palette: 'custom', paper: (e.currentTarget as HTMLInputElement).value })} />
+            </label>
+            <label class="color-chip">
+              <span>Acento</span>
+              <input type="color" value={look.accent} oninput={(e) => patchLook({ palette: 'custom', accent: (e.currentTarget as HTMLInputElement).value })} />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Distribución y Bordes -->
+      <div class="custom-card">
+        <h3 class="custom-title"><Layout size={14} /> Distribución y Bordes</h3>
+        <div class="field-subblock">
+          <span class="field-sublabel">Modo de visualización:</span>
+          <div class="choices-grid">
+            <button type="button" class="choice-btn" class:on={look.mode === 'foco'} onclick={() => patchLook({ mode: 'foco' })}>
+              {#if look.mode === 'foco'}<Check size={13} />{/if} Foco / POS
+            </button>
+            <button type="button" class="choice-btn" class:on={look.mode === 'lista'} onclick={() => patchLook({ mode: 'lista' })}>
+              {#if look.mode === 'lista'}<Check size={13} />{/if} Lista Detallada
+            </button>
+            <button type="button" class="choice-btn" class:on={look.mode === 'tablero'} onclick={() => patchLook({ mode: 'tablero' })}>
+              {#if look.mode === 'tablero'}<Check size={13} />{/if} Tablero Bento
+            </button>
+          </div>
+        </div>
+        <div class="field-subblock" style="margin-top: 10px;">
+          <span class="field-sublabel">Bordes de tarjetas:</span>
+          <div class="choices-grid">
+            <button type="button" class="choice-btn" class:on={look.radius === 0} onclick={() => patchLook({ radius: 0 })}>
+              {#if look.radius === 0}<Check size={13} />{/if} Recto (0px)
+            </button>
+            <button type="button" class="choice-btn" class:on={look.radius === 4} onclick={() => patchLook({ radius: 4 })}>
+              {#if look.radius === 4}<Check size={13} />{/if} Estándar (4px)
+            </button>
+            <button type="button" class="choice-btn" class:on={look.radius === 12} onclick={() => patchLook({ radius: 12 })}>
+              {#if look.radius === 12}<Check size={13} />{/if} Curvo (12px)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Módulos y Funciones Habilitadas -->
+      <div class="custom-card">
+        <h3 class="custom-title"><CheckSquare size={14} /> Funciones Activas</h3>
+        <div class="checkbox-list">
+          {#each featureCatalog as feat (feat.id)}
+            <label class="checkbox-label" class:active={on(feat.id)}>
+              <input type="checkbox" checked={on(feat.id)} onchange={() => toggleFeature(feat.id)} />
+              <span class="checkbox-box">{#if on(feat.id)}✓{/if}</span>
+              <span class="checkbox-text">{feat.label}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Vista Previa / Canvas de la Plantilla -->
+    <main class="preview-stage">
+      <div class="preview-notice-bar">
+        <span class="dot-live"></span>
+        <span>Terminal móvil interactiva — prueba el escáner de códigos, ajustes de inventario o activación con clave demo.</span>
+      </div>
+
+      <!-- Smartphone Mockup Container -->
+      <div
+        class="device-frame"
+        data-mode={look.mode}
+        style:--ink={look.ink}
+        style:--paper={look.paper}
+        style:--accent={look.accent}
+        style:--radius="{look.radius}px"
+        style:--font={fontFamily}
+      >
     <!-- Status Bar Simulator -->
     <div class="status-bar">
       <span class="time-clock">9:41</span>
@@ -486,13 +823,17 @@
         </button>
         <div class="app-brand-info">
           <div class="app-badge-title">
-            <Boxes size={16} class="brand-icon" />
-            <span class="app-name">OmniStock Manager</span>
+            {#if look.logo}
+              <img src={look.logo} alt="Logo" class="brand-mini-logo" />
+            {:else}
+              <Boxes size={16} class="brand-icon" />
+            {/if}
+            <span class="app-name">{look.businessName || 'OmniStock Manager'}</span>
             <span class="pill-app-type">{isAppActivated ? 'MÓVIL' : 'SIN ACTIVAR'}</span>
           </div>
-          <span class="tenant-tagline">{isAppActivated ? tenantName : 'Terminal Móvil en Blanco'}</span>
+          <span class="tenant-tagline">{look.tagline || (isAppActivated ? tenantName : 'Terminal Móvil en Blanco')}</span>
         </div>
-        {#if isAppActivated}
+        {#if isAppActivated && on('scanner')}
           <button
             type="button"
             class="btn-scanner-trigger"
@@ -541,6 +882,7 @@
             <Boxes size={15} />
             <span>Stock ({inventory.length})</span>
           </button>
+          {#if on('kardex')}
           <button
             type="button"
             class="tab-link"
@@ -550,6 +892,8 @@
             <History size={15} />
             <span>Kardex / Movs</span>
           </button>
+          {/if}
+          {#if on('auditoria')}
           <button
             type="button"
             class="tab-link"
@@ -559,6 +903,7 @@
             <CheckCircle2 size={15} />
             <span>Conteo Físico</span>
           </button>
+          {/if}
         </nav>
       {/if}
     </header>
@@ -576,6 +921,11 @@
       {#if !isAppActivated}
         <!-- PANTALLA INICIAL: APP VACÍA SIN MÓDULOS HASTA QUE SE INGRESE LA CLAVE -->
         <div class="empty-app-state">
+          {#if look.cover}
+            <div class="app-cover-banner">
+              <img src={look.cover} alt="Portada del Negocio" />
+            </div>
+          {/if}
           <div class="empty-device-badge">
             <Smartphone size={32} class="empty-phone-ico" />
             <Lock size={18} class="lock-sub-ico" />
@@ -682,6 +1032,7 @@
               placeholder="Buscar por corte, abarrotes, SKU o código..."
             />
           </div>
+          {#if on('criticos')}
           <button
             type="button"
             class="btn-filter-toggle"
@@ -691,6 +1042,7 @@
             <AlertTriangle size={15} />
             <span>Críticos ({lowStockCount})</span>
           </button>
+          {/if}
         </div>
 
         <!-- Categories Chips Carousel -->
@@ -768,7 +1120,7 @@
                     <Warehouse size={12} />
                     <span>{item.location}</span>
                   </div>
-                  {#if item.batch}
+                  {#if item.batch && on('lotes')}
                     <div class="batch-spec">
                       <Tag size={12} />
                       <span>Lote: {item.batch} (Cad: {item.expiresAt})</span>
@@ -841,6 +1193,7 @@
         </div>
 
         <!-- Floating Add Button -->
+        {#if on('alta')}
         <button
           type="button"
           class="fab-add-product"
@@ -850,6 +1203,7 @@
           <Plus size={22} />
           <span>Nuevo Producto</span>
         </button>
+        {/if}
 
       {:else if currentTab === 'entradas'}
         <!-- Kardex & Movements History Tab -->
@@ -1104,9 +1458,492 @@
       </div>
     </div>
   {/if}
+    </main>
+  </div>
 </div>
-
 <style>
+  /* -------------------------------------------------------------
+     ESTRUCTURA PRINCIPAL NEO-BRUTALIST STUDIO
+     ------------------------------------------------------------- */
+  .studio-wrapper {
+    min-height: 100vh;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* BARRA SUPERIOR */
+  .studio-topbar {
+    background: #ffffff;
+    border-bottom: 2px solid #0f172a;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .btn-topbar-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    font-weight: 800;
+    font-size: 13px;
+    color: #0f172a;
+    box-shadow: 2px 2px 0px #0f172a;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn-topbar-back:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0f172a;
+  }
+  .separator-v {
+    width: 2px;
+    height: 24px;
+    background: #cbd5e1;
+  }
+  .template-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .badge-surface {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+  }
+  .badge-surface.phone {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .template-title {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    margin: 0;
+    color: #0f172a;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tag-plan-included {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #f1f5f9;
+    padding: 6px 12px;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+  }
+  .btn-reset-studio {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: #ffffff;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn-reset-studio:hover {
+    color: #0f172a;
+    background: #f8fafc;
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+
+  /* CUERPO DEL ESTUDIO */
+  .studio-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    min-height: calc(100vh - 65px);
+  }
+
+  /* PANEL LATERAL DE CONTROLES */
+  .customizer-panel {
+    background: #f8fafc;
+    border-right: 2px solid #0f172a;
+    padding: 20px 18px 48px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .panel-section-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 2px dashed #cbd5e1;
+  }
+  .panel-icon-badge {
+    width: 34px;
+    height: 34px;
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: 4px;
+    border: 1.5px solid #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .panel-section-head h2 {
+    font-size: 15px;
+    font-weight: 800;
+    margin: 0;
+    color: #0f172a;
+  }
+  .panel-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin: 2px 0 0;
+    line-height: 1.35;
+  }
+
+  /* TARJETAS DE GRUPOS DE OPCIONES */
+  .custom-card {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    border-radius: 4px;
+    padding: 14px;
+    box-shadow: 3px 3px 0px #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .custom-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 8px;
+  }
+  .field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field-block label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .omni-input {
+    width: 100%;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    outline: none;
+    transition: all 0.15s ease;
+  }
+  .omni-input:focus {
+    border-color: #0284c7;
+    box-shadow: 2px 2px 0px #0284c7;
+  }
+  .file-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .omni-file {
+    flex: 1;
+    font-size: 12px;
+    color: #475569;
+    border: 1px dashed #0f172a;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: #f8fafc;
+  }
+  .btn-delete-img {
+    padding: 6px 10px;
+    background: #fee2e2;
+    border: 1.5px solid #991b1b;
+    border-radius: 4px;
+    color: #991b1b;
+    cursor: pointer;
+  }
+  .field-error {
+    font-size: 12px;
+    color: #b91c1c;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  /* BOTONES DE SELECCIÓN (CHOICES) */
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .choice-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 10px;
+    background: #ffffff;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    transition: all 0.15s ease;
+  }
+  .choice-btn:hover {
+    background: #f1f5f9;
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .choice-btn.on {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    box-shadow: 2px 2px 0px #0284c7;
+  }
+
+  /* PALETAS DE COLOR */
+  .palettes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .palette-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 8px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .palette-btn.on {
+    border: 2px solid #0f172a;
+    box-shadow: 2.5px 2.5px 0px #0f172a;
+    background: #f8fafc;
+  }
+  .palette-swatch-box {
+    width: 100%;
+    height: 18px;
+    display: flex;
+    gap: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+    border: 1px solid #0f172a;
+  }
+  .palette-swatch-box .swatch {
+    flex: 1;
+    height: 100%;
+  }
+  .palette-name {
+    font-size: 11px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .custom-color-pickers {
+    margin-top: 6px;
+    border-top: 1px dashed #cbd5e1;
+    padding-top: 8px;
+  }
+  .color-picker-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .pickers-row {
+    display: flex;
+    gap: 8px;
+  }
+  .color-chip {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .color-chip input[type="color"] {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid #0f172a;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .field-subblock {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field-sublabel {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #475569;
+  }
+
+  /* LISTA DE CHECKBOXES */
+  .checkbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+    transition: all 0.1s ease;
+  }
+  .checkbox-label:hover {
+    background: #f1f5f9;
+  }
+  .checkbox-label.active {
+    border-color: #0f172a;
+    background: #ffffff;
+    box-shadow: 1.5px 1.5px 0px #0f172a;
+    color: #0f172a;
+    font-weight: 700;
+  }
+  .checkbox-label input[type="checkbox"] {
+    display: none;
+  }
+  .checkbox-box {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid #0f172a;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    background: #ffffff;
+    color: #0f172a;
+    flex-shrink: 0;
+  }
+  .checkbox-label.active .checkbox-box {
+    background: #0f172a;
+    color: #ffffff;
+  }
+
+  /* VISTA PREVIA */
+  .preview-stage {
+    background: #e2e8f0;
+    padding: 24px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+  }
+  .preview-notice-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    box-shadow: 2px 2px 0px #0f172a;
+    margin-bottom: 20px;
+  }
+  .dot-live {
+    width: 8px;
+    height: 8px;
+    background: #16a34a;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.3);
+  }
+
+  /* Branding mini logo in device frame */
+  .brand-mini-logo {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    object-fit: cover;
+    border: 1.5px solid #0f172a;
+  }
+  .app-cover-banner {
+    width: 100%;
+    height: 90px;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 2px solid #0f172a;
+    box-shadow: 2px 2px 0px #0f172a;
+  }
+  .app-cover-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   .mobile-app-wrapper {
     min-height: 100vh;
     background: #0f172a;
@@ -1124,7 +1961,8 @@
     min-height: 860px;
     height: 92vh;
     max-height: 920px;
-    background: #f8fafc;
+    background: var(--paper, #f8fafc);
+    font-family: var(--font, inherit);
     border: 4px solid #1e293b;
     border-radius: 40px;
     box-shadow: 0px 25px 60px rgba(0, 0, 0, 0.6), 0px 0px 0px 10px #020617;
@@ -1421,8 +2259,8 @@
   }
   .inventory-card {
     background: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
+    border: 2px solid var(--ink, #0f172a);
+    border-radius: var(--radius, 8px);
     box-shadow: 3px 3px 0px #0f172a;
     padding: 12px;
     display: flex;
@@ -2176,4 +3014,40 @@
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
   }
+
+  @media (max-width: 960px) {
+    .studio-body {
+      grid-template-columns: 1fr;
+    }
+    .customizer-panel {
+      border-right: none;
+      border-bottom: 2px solid #0f172a;
+      max-height: 480px;
+    }
+    .preview-stage {
+      padding: 16px 12px 36px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .studio-topbar {
+      padding: 10px 14px;
+    }
+    .topbar-left {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .separator-v {
+      display: none;
+    }
+    .topbar-right {
+      width: 100%;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+    .choices-grid, .palettes-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
 </style>
