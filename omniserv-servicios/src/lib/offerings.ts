@@ -530,7 +530,26 @@ export function toggleService(selected: readonly string[], id: string): string[]
   offeringById(id);
   const set = new Set(selected);
   if (set.has(id)) {
+    // Al desmarcar un servicio, quitamos sus dependientes directos e indirectos,
+    // y tambin los requerimientos asociados que ya no sean necesitados por ningn otro servicio.
     const remove = dependentsOf(id, set);
+    const reqs = requirementsOf(id);
+    for (const r of reqs) {
+      if (set.has(r) && !remove.has(r)) {
+        // Verificar si 'r' an es requerido por algn otro mdulo que permanecer activo
+        const neededByOther = [...set].some((otherId) => {
+          if (remove.has(otherId) || otherId === id || otherId === r) return false;
+          return requirementsOf(otherId).includes(r);
+        });
+        if (!neededByOther) {
+          remove.add(r);
+          // Al quitar r, tambin quitamos sus dependientes que pudieran haber quedado
+          for (const depOfR of dependentsOf(r, set)) {
+            remove.add(depOfR);
+          }
+        }
+      }
+    }
     return offerings.map((item) => item.id).filter((itemId) => set.has(itemId) && !remove.has(itemId));
   }
   for (const req of requirementsOf(id)) set.add(req);

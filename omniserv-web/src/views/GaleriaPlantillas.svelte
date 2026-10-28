@@ -14,7 +14,7 @@
     Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
     CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
     ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2,
-    Boxes, Smartphone
+    Boxes, Smartphone, Monitor
   } from 'lucide-svelte';
 
   interface Props {
@@ -31,6 +31,7 @@
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
+  let filterSurface = $state<'all' | 'phone' | 'web'>('all');
   let searchQuery = $state('');
 
   // Catálogo completo de plantillas sincronizado con los servicios y planes
@@ -39,6 +40,7 @@
       id: 'inventario-movil',
       name: 'Gestor de Inventario & Almacén Móvil',
       side: 'negocio' as const,
+      surface: 'phone' as const,
       summary: 'App móvil para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras en abarrotes y carnicerías.',
       planIncluded: 'Plan Estándar / Giro Abarrotes & Carnes / Módulo Inventario',
       features: [
@@ -60,6 +62,7 @@
       id: 'tienda-ecommerce',
       name: 'Tienda Online & Escaparate E-commerce',
       side: 'consumidor' as const,
+      surface: 'web' as const,
       summary: 'Catálogo de productos y servicios con carrito, cálculo de IVA, selección de envío y pago en línea.',
       planIncluded: 'Giro Boutique / Ferretería / Refaccionaria o Plan con Módulo "Escaparate"',
       features: [
@@ -76,6 +79,7 @@
       id: 'portal-citas',
       name: 'Portal de Reservas & Citas en Línea',
       side: 'consumidor' as const,
+      surface: 'web' as const,
       summary: 'Agenda pública para que los clientes elijan servicio, especialista, fecha y hora sin llamar.',
       planIncluded: 'Giro Taller / Salón de Belleza / Consultorio o Plan con Módulo "Agenda"',
       features: [
@@ -92,6 +96,7 @@
       id: 'menu-qr',
       name: 'Menú Digital Interactivo & QR para Restaurantes',
       side: 'consumidor' as const,
+      surface: 'phone' as const,
       summary: 'Carta virtual interactiva para comensales en mesa, llamada al mesero y comanda directa a cocina.',
       planIncluded: 'Giro Restaurante / Bar / Cafetería o Plan Starter',
       features: [
@@ -108,6 +113,7 @@
       id: 'catalogo-b2b',
       name: 'Catálogo Mayorista B2B & Cotizador de Volumen',
       side: 'consumidor' as const,
+      surface: 'web' as const,
       summary: 'Muestrario digital industrial con escala de precios por volumen, fichas técnicas y generador de cotizaciones en PDF.',
       planIncluded: 'Plan Empresarial / Multi-sucursal & Mayoreo',
       features: [
@@ -124,6 +130,7 @@
       id: 'vitrina',
       name: 'Vitrina Digital & Consulta de Stock',
       side: 'consumidor' as const,
+      surface: 'web' as const,
       summary: 'Permite a los clientes consultar qué productos hay en existencia antes de acudir a la tienda.',
       planIncluded: 'Plan Básico de Mostrador + Escaparate',
       features: [
@@ -140,6 +147,7 @@
       id: 'encargo',
       name: 'Encargo Pick-up & Apartados',
       side: 'consumidor' as const,
+      surface: 'phone' as const,
       summary: 'El cliente aparta su pedido desde su celular y pasa a pagar y recoger en mostrador.',
       planIncluded: 'Giro Ferretería / Refaccionaria / Boutique',
       features: [
@@ -156,6 +164,7 @@
       id: 'tu-cuenta',
       name: 'Portal del Cliente & Historial de Compras',
       side: 'consumidor' as const,
+      surface: 'web' as const,
       summary: 'Espacio personal para consultar tickets pasados, facturación y puntos de lealtad acumulados.',
       planIncluded: 'Plan Avanzado / Módulo CRM & Fidelización',
       features: [
@@ -172,6 +181,7 @@
       id: 'taller-pos',
       name: 'Recepción de Vehículos / Órdenes de Servicio',
       side: 'negocio' as const,
+      surface: 'web' as const,
       summary: 'Hoja de recepción técnica, inventario de daños, kilometraje y asignación de refacciones para talleres.',
       planIncluded: 'Giro Taller con Refacciones',
       features: [
@@ -189,8 +199,9 @@
   const filteredTemplates = $derived(
     templates.filter(t => {
       const matchSide = filterSide === 'all' || t.side === filterSide;
+      const matchSurface = filterSurface === 'all' || t.surface === filterSurface;
       const matchSearch = !searchQuery || t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.summary.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchSide && matchSearch;
+      return matchSide && matchSurface && matchSearch;
     })
   );
 </script>
@@ -262,32 +273,69 @@
           />
         </div>
 
-        <!-- Filter tabs -->
-        <div class="filter-tabs">
-          <button
-            type="button"
-            class="tab-btn"
-            class:active={filterSide === 'all'}
-            onclick={() => (filterSide = 'all')}
-          >
-            Todas ({templates.length})
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            class:active={filterSide === 'consumidor'}
-            onclick={() => (filterSide = 'consumidor')}
-          >
-            Para Clientes / Consumidor ({templates.filter(t => t.side === 'consumidor').length})
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            class:active={filterSide === 'negocio'}
-            onclick={() => (filterSide = 'negocio')}
-          >
-            Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
-          </button>
+        <!-- Filter tabs: Lado y Formato -->
+        <div class="filter-toolbar-groups">
+          <div class="filter-group-block">
+            <span class="group-label">Destino:</span>
+            <div class="filter-tabs">
+              <button
+                type="button"
+                class="tab-btn"
+                class:active={filterSide === 'all'}
+                onclick={() => (filterSide = 'all')}
+              >
+                Todas ({templates.length})
+              </button>
+              <button
+                type="button"
+                class="tab-btn"
+                class:active={filterSide === 'consumidor'}
+                onclick={() => (filterSide = 'consumidor')}
+              >
+                Para Clientes ({templates.filter(t => t.side === 'consumidor').length})
+              </button>
+              <button
+                type="button"
+                class="tab-btn"
+                class:active={filterSide === 'negocio'}
+                onclick={() => (filterSide = 'negocio')}
+              >
+                Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-group-block">
+            <span class="group-label">Dispositivo:</span>
+            <div class="filter-tabs format-tabs">
+              <button
+                type="button"
+                class="tab-btn format-btn"
+                class:active={filterSurface === 'all'}
+                onclick={() => (filterSurface = 'all')}
+              >
+                <span>Todos</span>
+              </button>
+              <button
+                type="button"
+                class="tab-btn format-btn"
+                class:active={filterSurface === 'phone'}
+                onclick={() => (filterSurface = 'phone')}
+              >
+                <Smartphone size={14} />
+                <span>Teléfono ({templates.filter(t => t.surface === 'phone').length})</span>
+              </button>
+              <button
+                type="button"
+                class="tab-btn format-btn"
+                class:active={filterSurface === 'web'}
+                onclick={() => (filterSurface = 'web')}
+              >
+                <Monitor size={14} />
+                <span>Web / Escritorio ({templates.filter(t => t.surface === 'web').length})</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -300,7 +348,18 @@
             <article class="template-card">
               <!-- Header tag -->
               <div class="card-head">
-                <span class="badge-tag">{t.badge}</span>
+                <div class="card-badges-row">
+                  <span class="badge-tag">{t.badge}</span>
+                  <span class="badge-surface-mini {t.surface}">
+                    {#if t.surface === 'phone'}
+                      <Smartphone size={11} />
+                      <span>TELÉFONO</span>
+                    {:else}
+                      <Monitor size={11} />
+                      <span>WEB</span>
+                    {/if}
+                  </span>
+                </div>
                 <span class="side-tag" class:consumer={t.side === 'consumidor'}>
                   {t.side === 'consumidor' ? 'LADO CLIENTE' : 'LADO NEGOCIO'}
                 </span>
@@ -555,6 +614,57 @@
     font-size: 13.5px;
     background: #f8fafc;
   }
+  
+  .filter-toolbar-groups {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .filter-group-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+  }
+  .format-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .card-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge-surface-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border: 1px solid #0f172a;
+    border-radius: 2px;
+  }
+  .badge-surface-mini.phone {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .badge-surface-mini.web {
+    background: #fef08a;
+    color: #854d0e;
+  }
+
   .filter-tabs {
     display: flex;
     gap: 8px;
@@ -767,7 +877,58 @@
       max-width: none;
       width: 100%;
     }
-    .filter-tabs {
+    
+  .filter-toolbar-groups {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .filter-group-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+  }
+  .format-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .card-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge-surface-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border: 1px solid #0f172a;
+    border-radius: 2px;
+  }
+  .badge-surface-mini.phone {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .badge-surface-mini.web {
+    background: #fef08a;
+    color: #854d0e;
+  }
+
+  .filter-tabs {
       display: flex;
       width: 100%;
       flex-wrap: wrap;

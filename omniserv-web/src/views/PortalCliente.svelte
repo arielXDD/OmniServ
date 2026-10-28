@@ -27,6 +27,8 @@
     HelpCircle,
     ArrowUpRight
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     tenantName?: string;
@@ -40,6 +42,26 @@
     if (onBack) onBack();
     else if (onClosePortal) onClosePortal();
   }
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'metricas', label: 'Tarjetas de métricas' },
+    { id: 'facturacion', label: 'Pestaña de facturación CFDI' },
+    { id: 'puntos', label: 'Pestaña de monedero y puntos' },
+    { id: 'perfil', label: 'Pestaña de datos fiscales' },
+  ];
+  const storageKey = 'omniserv.plantilla.portal-cliente';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'indigo', ink: 'var(--ink)', paper: '#f8fafc', accent: 'var(--accent)',
+    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: tenantName, tagline: 'Portal de autogestión de compras, facturas electrónicas y monedero de lealtad',
+    logo: '', cover: '',
+    features: { metricas: true, facturacion: true, puntos: true, perfil: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   // Datos simulados del cliente logueado
   let clientProfile = $state({
@@ -159,7 +181,8 @@
   );
 </script>
 
-<div class="account-root">
+<div class="account-root" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar portal del cliente" />
   <!-- Toast flotante -->
   {#if toastMsg}
     <div class="toast-floating">
@@ -178,17 +201,17 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <User size={20} color="#ffffff" />
+            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<User size={20} />{/if}
           </div>
           <div>
             <div class="badge-title-row">
-              <h1 class="store-title">{tenantName}</h1>
+              <h1 class="store-title">{look.businessName || tenantName}</h1>
               <span class="user-pill">
                 <ShieldCheck size={13} />
                 SESIÓN ACTIVA
               </span>
             </div>
-            <p class="store-subtitle">Portal de autogestión de compras, facturas electrónicas y monedero de lealtad</p>
+            <p class="store-subtitle">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -208,6 +231,7 @@
   </header>
 
   <!-- Resumen de Tarjetas Métricas Superiores -->
+  {#if on('metricas')}
   <section class="metrics-bar">
     <div class="account-container metrics-grid">
       <div class="metric-card">
@@ -244,6 +268,7 @@
       </div>
     </div>
   </section>
+  {/if}
 
   <!-- Pestañas de Navegación del Portal -->
   <main class="account-container main-content">
@@ -258,6 +283,7 @@
         <span>Historial de Compras & Tickets</span>
       </button>
 
+      {#if on('facturacion')}
       <button
         type="button"
         class="tab-button"
@@ -267,7 +293,9 @@
         <FileText size={17} />
         <span>Facturación CFDI 4.0</span>
       </button>
+      {/if}
 
+      {#if on('puntos')}
       <button
         type="button"
         class="tab-button"
@@ -277,7 +305,9 @@
         <Coins size={17} />
         <span>Monedero & Puntos Club</span>
       </button>
+      {/if}
 
+      {#if on('perfil')}
       <button
         type="button"
         class="tab-button"
@@ -287,6 +317,7 @@
         <User size={17} />
         <span>Datos Fiscales & Perfil</span>
       </button>
+      {/if}
     </div>
 
     <!-- TAB 1: Historial de Compras -->
@@ -359,7 +390,7 @@
     {/if}
 
     <!-- TAB 2: Facturación CFDI 4.0 -->
-    {#if activeTab === 'facturacion'}
+    {#if on('facturacion') && activeTab === 'facturacion'}
       <section class="tab-panel">
         <div class="panel-header">
           <div class="panel-title-box">
@@ -436,7 +467,7 @@
     {/if}
 
     <!-- TAB 3: Monedero y Puntos Club -->
-    {#if activeTab === 'puntos'}
+    {#if on('puntos') && activeTab === 'puntos'}
       <section class="tab-panel">
         <div class="panel-header">
           <div class="panel-title-box">
@@ -505,7 +536,7 @@
     {/if}
 
     <!-- TAB 4: Datos Fiscales y Perfil -->
-    {#if activeTab === 'perfil'}
+    {#if on('perfil') && activeTab === 'perfil'}
       <section class="tab-panel">
         <div class="panel-header">
           <div class="panel-title-box">
@@ -675,11 +706,12 @@
 <style>
   .account-root {
     min-height: 100vh;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
     padding-bottom: 60px;
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   .account-container {
     max-width: 1280px;
@@ -692,8 +724,8 @@
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 12px 20px;
     border: 2px solid #000000;
     box-shadow: 4px 4px 0px #000000;
@@ -707,8 +739,8 @@
 
   /* Header */
   .account-header {
-    background: #ffffff;
-    border-bottom: 3px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 3px solid var(--ink);
     padding: 16px 0;
     box-shadow: 0 4px 0px rgba(15, 23, 42, 0.05);
   }
@@ -731,20 +763,20 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 8px 14px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
 
   .btn-back:hover {
-    background: #e2e8f0;
+    background: var(--line);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   .tenant-branding {
@@ -756,15 +788,16 @@
   .brand-badge {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 2px 2px 0px #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     display: flex;
     align-items: center;
     justify-content: center;
     flex: none;
+    overflow: hidden;
   }
 
   .badge-title-row {
@@ -786,7 +819,7 @@
     gap: 5px;
     background: #e0e7ff;
     color: #3730a3;
-    border: 1.5px solid #6366f1;
+    border: 1.5px solid var(--accent);
     padding: 2px 8px;
     font-size: 0.7rem;
     font-weight: 800;
@@ -796,24 +829,24 @@
   .store-subtitle {
     margin: 3px 0 0 0;
     font-size: 0.82rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .client-mini-card {
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 6px 12px;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .client-avatar {
     width: 36px;
     height: 36px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-size: 0.85rem;
     font-weight: 800;
     display: flex;
@@ -838,8 +871,8 @@
 
   /* Metrics Bar */
   .metrics-bar {
-    background: #ffffff;
-    border-bottom: 2px solid #cbd5e1;
+    background: var(--surface);
+    border-bottom: 2px solid var(--line);
     padding: 20px 0;
   }
 
@@ -850,9 +883,9 @@
   }
 
   .metric-card {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
-    box-shadow: 3px 3px 0px #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0px var(--ink);
     padding: 16px;
     display: flex;
     align-items: center;
@@ -862,7 +895,7 @@
   .metric-icon-box {
     width: 48px;
     height: 48px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -892,19 +925,19 @@
   .metric-label {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .metric-val {
     font-size: 1.3rem;
     font-weight: 900;
     font-family: monospace;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .metric-sub {
     font-size: 0.72rem;
-    color: #475569;
+    color: var(--muted);
   }
 
   /* Main Content */
@@ -915,7 +948,7 @@
   .nav-tabs-wrapper {
     display: flex;
     gap: 10px;
-    border-bottom: 3px solid #0f172a;
+    border-bottom: 3px solid var(--ink);
     padding-bottom: 0;
     overflow-x: auto;
   }
@@ -924,8 +957,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #e2e8f0;
-    border: 2px solid #0f172a;
+    background: var(--line);
+    border: 2px solid var(--ink);
     border-bottom: none;
     padding: 12px 20px;
     font-size: 0.88rem;
@@ -936,24 +969,24 @@
   }
 
   .tab-button:hover {
-    background: #cbd5e1;
+    background: var(--line);
   }
 
   .tab-button.active {
-    background: #ffffff;
-    color: #0f172a;
+    background: var(--surface);
+    color: var(--ink);
     padding-bottom: 14px;
     margin-bottom: -3px;
-    border-bottom: 3px solid #ffffff;
-    box-shadow: 0 -2px 0px #0f172a;
+    border-bottom: 3px solid var(--surface);
+    box-shadow: 0 -2px 0px var(--ink);
   }
 
   /* Tab Panel */
   .tab-panel {
-    background: #ffffff;
-    border: 3px solid #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
     border-top: none;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 24px;
   }
 
@@ -975,15 +1008,15 @@
   .panel-title-box p {
     margin: 4px 0 0 0;
     font-size: 0.82rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .search-ticket-box {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 8px 12px;
     min-width: 280px;
   }
@@ -1010,23 +1043,23 @@
   }
 
   .brutalist-table th {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 12px 14px;
     font-size: 0.75rem;
     font-weight: 800;
     text-transform: uppercase;
-    border: 1px solid #0f172a;
+    border: 1px solid var(--ink);
   }
 
   .brutalist-table td {
     padding: 12px 14px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .brutalist-table tr:nth-child(even) td {
-    background: #f8fafc;
+    background: var(--paper);
   }
 
   .ticket-folio-text {
@@ -1061,19 +1094,19 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.78rem;
   }
 
   .payment-method-tag {
     font-size: 0.75rem;
-    color: #334155;
+    color: var(--ink);
   }
 
   .price-val {
     font-family: monospace;
     font-size: 1rem;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .pts-badge {
@@ -1090,14 +1123,14 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 1.5px solid #000000;
     padding: 6px 10px;
     font-size: 0.75rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 1.5px 1.5px 0px #6366f1;
+    box-shadow: 1.5px 1.5px 0px var(--accent);
   }
 
   .btn-view-ticket:hover {
@@ -1106,8 +1139,8 @@
 
   /* Facturación Tab */
   .fiscal-card-banner {
-    background: #eff6ff;
-    border: 2px solid #3b82f6;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 2px solid var(--accent);
     padding: 16px 20px;
     display: flex;
     justify-content: space-between;
@@ -1118,8 +1151,8 @@
   }
 
   .rfc-badge {
-    background: #1e40af;
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-family: monospace;
     font-size: 0.75rem;
     font-weight: 800;
@@ -1135,17 +1168,17 @@
   .fiscal-banner-info p {
     margin: 0;
     font-size: 0.8rem;
-    color: #475569;
+    color: var(--muted);
   }
 
   .btn-edit-fiscal {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 8px 14px;
     font-size: 0.8rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .invoices-list {
@@ -1155,8 +1188,8 @@
   }
 
   .invoice-row-card {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 16px;
     display: flex;
     justify-content: space-between;
@@ -1174,12 +1207,12 @@
   .invoice-icon-box {
     width: 44px;
     height: 44px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #6366f1;
+    color: var(--accent);
   }
 
   .invoice-info-text {
@@ -1196,7 +1229,7 @@
 
   .invoice-date {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .uuid-text {
@@ -1214,7 +1247,7 @@
 
   .invoice-amount {
     font-size: 0.8rem;
-    color: #475569;
+    color: var(--muted);
   }
 
   .invoice-row-right {
@@ -1226,31 +1259,31 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 8px 12px;
     font-size: 0.8rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .btn-download-xml:hover, .btn-download-pdf:hover {
-    background: #f1f5f9;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
   .btn-generate-invoice {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 2px solid #000000;
     padding: 8px 14px;
     font-size: 0.8rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #6366f1;
+    box-shadow: 2px 2px 0px var(--accent);
   }
 
   /* Puntos & Recompensas Hero */
@@ -1276,7 +1309,7 @@
 
   .club-badge {
     background: #ca8a04;
-    color: #ffffff;
+    color: var(--paper);
     font-size: 0.7rem;
     font-weight: 800;
     padding: 2px 6px;
@@ -1333,9 +1366,9 @@
   }
 
   .rewards-benefits-card {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
-    box-shadow: 3px 3px 0px #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0px var(--ink);
     padding: 24px;
   }
 
@@ -1359,7 +1392,7 @@
     align-items: flex-start;
     gap: 8px;
     font-size: 0.82rem;
-    color: #334155;
+    color: var(--ink);
     line-height: 1.4;
   }
 
@@ -1382,8 +1415,8 @@
   }
 
   .points-row {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     padding: 10px 14px;
     display: flex;
     justify-content: space-between;
@@ -1399,7 +1432,7 @@
 
   .points-date {
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .pts-change {
@@ -1430,8 +1463,8 @@
   }
 
   .form-card {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -1442,7 +1475,7 @@
     margin: 0 0 4px 0;
     font-size: 1rem;
     font-weight: 800;
-    border-bottom: 2px solid #cbd5e1;
+    border-bottom: 2px solid var(--line);
     padding-bottom: 8px;
   }
 
@@ -1455,12 +1488,12 @@
   .field-group label {
     font-size: 0.78rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
   }
 
   .field-group input, .field-group select {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 9px 12px;
     font-size: 0.85rem;
     font-weight: 600;
@@ -1477,14 +1510,14 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 2px solid #000000;
     padding: 12px 24px;
     font-size: 0.9rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #6366f1;
+    box-shadow: 3px 3px 0px var(--accent);
   }
 
   /* Modal Detalle Ticket */
@@ -1501,9 +1534,9 @@
   }
 
   .modal-receipt-card {
-    background: #ffffff;
-    border: 4px solid #0f172a;
-    box-shadow: 8px 8px 0px #0f172a;
+    background: var(--surface);
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0px var(--ink);
     max-width: 520px;
     width: 100%;
     max-height: 90vh;
@@ -1511,8 +1544,8 @@
   }
 
   .receipt-header {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 16px 20px;
     text-align: center;
   }
@@ -1540,14 +1573,14 @@
   .receipt-header p {
     margin: 2px 0 0 0;
     font-size: 0.78rem;
-    color: #cbd5e1;
+    color: var(--line);
   }
 
   .receipt-date {
     display: block;
     margin-top: 4px;
     font-size: 0.72rem;
-    color: #94a3b8;
+    color: var(--muted);
   }
 
   .receipt-body {
@@ -1562,8 +1595,8 @@
     justify-content: space-between;
     font-size: 0.72rem;
     font-weight: 800;
-    color: #64748b;
-    border-bottom: 1px solid #cbd5e1;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 6px;
     text-transform: uppercase;
   }
@@ -1590,7 +1623,7 @@
 
   .line-item-desc span {
     font-size: 0.7rem;
-    color: #64748b;
+    color: var(--muted);
     font-family: monospace;
   }
 
@@ -1604,7 +1637,7 @@
   }
 
   .receipt-totals-box {
-    border-top: 2px dashed #0f172a;
+    border-top: 2px dashed var(--ink);
     padding-top: 12px;
     display: flex;
     flex-direction: column;
@@ -1620,14 +1653,14 @@
   .total-calc-line.main-total {
     font-size: 1.1rem;
     font-weight: 900;
-    border-top: 1px solid #cbd5e1;
+    border-top: 1px solid var(--line);
     padding-top: 6px;
     margin-top: 4px;
   }
 
   .receipt-meta-info {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 10px;
     display: flex;
     flex-direction: column;
@@ -1642,8 +1675,8 @@
   }
 
   .receipt-actions {
-    background: #f1f5f9;
-    border-top: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border-top: 2px solid var(--ink);
     padding: 14px 20px;
     display: flex;
     justify-content: flex-end;
@@ -1654,8 +1687,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 8px 14px;
     font-size: 0.8rem;
     font-weight: 800;
@@ -1666,8 +1699,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 2px solid #000000;
     padding: 8px 14px;
     font-size: 0.8rem;
@@ -1735,7 +1768,7 @@
     .modal-receipt-card {
       max-height: 94vh;
       border-radius: 4px;
-      box-shadow: 4px 4px 0px #0f172a;
+      box-shadow: 4px 4px 0px var(--ink);
     }
     .modal-backdrop {
       padding: 10px;

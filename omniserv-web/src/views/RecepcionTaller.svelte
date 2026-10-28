@@ -28,6 +28,8 @@
     MapPin,
     PenTool
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     tenantName?: string;
@@ -41,6 +43,26 @@
     if (onBack) onBack();
     else if (onClosePortal) onClosePortal();
   }
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'diagnostico', label: 'Diagnóstico / motivo de ingreso' },
+    { id: 'inventario', label: 'Inventario de recepción' },
+    { id: 'danos', label: 'Daños de carrocería' },
+    { id: 'cotizacion', label: 'Cotización de refacciones' },
+  ];
+  const storageKey = 'omniserv.plantilla.recepcion-taller';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'graphite', ink: '#1c1917', paper: '#fafaf9', accent: 'var(--accent)',
+    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: tenantName, tagline: 'Hoja de inspección vehicular, diagnóstico técnico y asignación de refacciones',
+    logo: '', cover: '',
+    features: { diagnostico: true, inventario: true, danos: true, cotizacion: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   // Folio de orden generado
   let orderFolio = $state('OS-2026-' + Math.floor(1000 + Math.random() * 9000));
@@ -160,7 +182,8 @@
   }
 </script>
 
-<div class="workshop-root">
+<div class="workshop-root" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar recepción de taller" />
   <!-- Toast flotante -->
   {#if toastMsg}
     <div class="toast-floating">
@@ -179,17 +202,17 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Wrench size={20} color="#ffffff" />
+            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Wrench size={20} />{/if}
           </div>
           <div>
             <div class="badge-title-row">
-              <h1 class="store-title">{tenantName}</h1>
+              <h1 class="store-title">{look.businessName || tenantName}</h1>
               <span class="tech-pill">
                 <Car size={13} />
                 RECEPCIÓN & CHECK-IN TALLER
               </span>
             </div>
-            <p class="store-subtitle">Hoja de inspección vehicular, diagnóstico técnico y asignación de refacciones</p>
+            <p class="store-subtitle">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -382,6 +405,7 @@
         </div>
 
         <!-- Fila 2: Diagnóstico & Motivo de Ingreso -->
+        {#if on('diagnostico')}
         <div class="section-card">
           <div class="card-title-row">
             <ClipboardList size={18} />
@@ -393,10 +417,12 @@
             <textarea id="f-desc" rows="3" bind:value={failureDescription} required></textarea>
           </div>
         </div>
+        {/if}
 
         <!-- Fila 3: Inventario de Accesorios & Daños de Carrocería -->
         <div class="form-two-col">
           <!-- Inventario Interior -->
+          {#if on('inventario')}
           <div class="section-card">
             <div class="card-title-row">
               <ShieldCheck size={18} />
@@ -412,8 +438,10 @@
               {/each}
             </div>
           </div>
+          {/if}
 
           <!-- Inspección de Daños Carrocería -->
+          {#if on('danos')}
           <div class="section-card">
             <div class="card-title-row">
               <ShieldAlert size={18} />
@@ -459,9 +487,11 @@
               </button>
             </div>
           </div>
+          {/if}
         </div>
 
         <!-- Fila 4: Presupuesto de Refacciones y Mano de Obra -->
+        {#if on('cotizacion')}
         <div class="section-card">
           <div class="card-title-row">
             <DollarSign size={18} />
@@ -536,6 +566,7 @@
             </div>
           </div>
         </div>
+        {/if}
 
         <!-- Botones de Acción -->
         <div class="form-actions-footer">
@@ -555,11 +586,12 @@
 <style>
   .workshop-root {
     min-height: 100vh;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
     padding-bottom: 60px;
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   .workshop-container {
     max-width: 1280px;
@@ -572,8 +604,8 @@
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 12px 20px;
     border: 2px solid #000000;
     box-shadow: 4px 4px 0px #000000;
@@ -587,8 +619,8 @@
 
   /* Header */
   .workshop-header {
-    background: #ffffff;
-    border-bottom: 3px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 3px solid var(--ink);
     padding: 16px 0;
     box-shadow: 0 4px 0px rgba(15, 23, 42, 0.05);
   }
@@ -611,20 +643,20 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 8px 14px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
 
   .btn-back:hover {
-    background: #e2e8f0;
+    background: var(--line);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   .tenant-branding {
@@ -636,15 +668,16 @@
   .brand-badge {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 2px 2px 0px #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     display: flex;
     align-items: center;
     justify-content: center;
     flex: none;
+    overflow: hidden;
   }
 
   .badge-title-row {
@@ -666,7 +699,7 @@
     gap: 5px;
     background: #ffedd5;
     color: #9a3412;
-    border: 1.5px solid #ea580c;
+    border: 1.5px solid var(--accent);
     padding: 2px 8px;
     font-size: 0.7rem;
     font-weight: 800;
@@ -676,15 +709,15 @@
   .store-subtitle {
     margin: 3px 0 0 0;
     font-size: 0.82rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .order-folio-badge {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 8px 16px;
     border: 2px solid #000000;
-    box-shadow: 3px 3px 0px #ea580c;
+    box-shadow: 3px 3px 0px var(--accent);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -725,9 +758,9 @@
   }
 
   .section-card {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -738,7 +771,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     padding-bottom: 10px;
   }
 
@@ -767,15 +800,15 @@
   .field-item label {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
     display: flex;
     align-items: center;
     gap: 5px;
   }
 
   .field-item input, .field-item select, .field-item textarea {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 9px 12px;
     font-size: 0.85rem;
     font-weight: 600;
@@ -784,15 +817,15 @@
   }
 
   .field-item input:focus, .field-item select:focus, .field-item textarea:focus {
-    background: #ffffff;
-    border-color: #ea580c;
+    background: var(--surface);
+    border-color: var(--accent);
   }
 
   .range-slider {
     padding: 0 !important;
     height: 10px;
     cursor: pointer;
-    accent-color: #ea580c;
+    accent-color: var(--accent);
   }
 
   /* Checklist Grid */
@@ -808,14 +841,14 @@
     gap: 8px;
     font-size: 0.8rem;
     font-weight: 600;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 8px 10px;
     cursor: pointer;
   }
 
   .check-box-label input {
-    accent-color: #0f172a;
+    accent-color: var(--ink);
     width: 16px;
     height: 16px;
   }
@@ -844,7 +877,7 @@
   }
 
   .damage-info span {
-    color: #475569;
+    color: var(--muted);
     margin-left: 6px;
   }
 
@@ -860,8 +893,8 @@
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 10px;
   }
 
@@ -873,8 +906,8 @@
   }
 
   .damage-inputs select, .damage-inputs input {
-    background: #ffffff;
-    border: 1.5px solid #0f172a;
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
     padding: 6px 8px;
     font-size: 0.78rem;
     font-weight: 600;
@@ -884,8 +917,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 1.5px solid #000000;
     padding: 6px 12px;
     font-size: 0.75rem;
@@ -906,8 +939,8 @@
   }
 
   .services-table th {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 10px 12px;
     font-size: 0.72rem;
     font-weight: 800;
@@ -916,22 +949,22 @@
 
   .services-table td {
     padding: 8px 10px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .table-input {
     width: 100%;
-    background: #f8fafc;
-    border: 1px solid #94a3b8;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 6px 8px;
     font-size: 0.8rem;
     font-weight: 600;
   }
 
   .table-select {
-    background: #f8fafc;
-    border: 1px solid #94a3b8;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 6px 8px;
     font-size: 0.78rem;
     font-weight: 600;
@@ -939,8 +972,8 @@
 
   .table-num-input {
     width: 90px;
-    background: #f8fafc;
-    border: 1px solid #94a3b8;
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 6px 8px;
     font-size: 0.8rem;
     font-weight: 700;
@@ -958,16 +991,16 @@
   .add-item-row {
     display: flex;
     gap: 8px;
-    background: #f8fafc;
-    border: 2px dashed #0f172a;
+    background: var(--paper);
+    border: 2px dashed var(--ink);
     padding: 12px;
     flex-wrap: wrap;
     align-items: center;
   }
 
   .add-item-row input, .add-item-row select {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 8px 10px;
     font-size: 0.82rem;
     font-weight: 600;
@@ -990,19 +1023,19 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: #ea580c;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 2px solid var(--accent);
     padding: 8px 14px;
     font-size: 0.8rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .totals-summary-bar {
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 14px 20px;
     display: flex;
     justify-content: flex-end;
@@ -1025,7 +1058,7 @@
 
   .totals-item.grand-total strong {
     font-size: 1.35rem;
-    color: #ea580c;
+    color: var(--accent);
   }
 
   /* Form Actions Footer */
@@ -1037,8 +1070,8 @@
   }
 
   .btn-cancel {
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 12px 20px;
     font-size: 0.9rem;
     font-weight: 700;
@@ -1049,21 +1082,21 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 2px solid #000000;
     padding: 14px 28px;
     font-size: 0.95rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #ea580c;
+    box-shadow: 3px 3px 0px var(--accent);
     transition: all 0.15s ease;
   }
 
   .btn-save-order:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #ea580c;
+    box-shadow: 4px 4px 0px var(--accent);
   }
 
   /* Saved View */
@@ -1073,9 +1106,9 @@
   }
 
   .saved-card {
-    background: #ffffff;
-    border: 4px solid #0f172a;
-    box-shadow: 8px 8px 0px #0f172a;
+    background: var(--surface);
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0px var(--ink);
     padding: 32px;
     display: flex;
     flex-direction: column;
@@ -1086,7 +1119,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     padding-bottom: 20px;
   }
 
@@ -1094,8 +1127,8 @@
     width: 60px;
     height: 60px;
     background: #ffedd5;
-    color: #ea580c;
-    border: 3px solid #ea580c;
+    color: var(--accent);
+    border: 3px solid var(--accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1103,8 +1136,8 @@
   }
 
   .saved-badge {
-    background: #ea580c;
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-size: 0.7rem;
     font-weight: 800;
     padding: 3px 8px;
@@ -1120,7 +1153,7 @@
   .saved-header p {
     margin: 0;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--muted);
   }
 
   .saved-grid {
@@ -1136,8 +1169,8 @@
   }
 
   .saved-block {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     padding: 14px;
     display: flex;
     flex-direction: column;
@@ -1150,8 +1183,8 @@
     font-size: 0.85rem;
     font-weight: 800;
     text-transform: uppercase;
-    color: #0f172a;
-    border-bottom: 1px solid #cbd5e1;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 4px;
   }
 
@@ -1160,18 +1193,18 @@
   }
 
   .total-saved-price {
-    color: #ea580c;
+    color: var(--accent);
     font-family: monospace;
     font-size: 1.1rem;
   }
 
   .saved-items-table {
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
   }
 
   .saved-items-table h3 {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     margin: 0;
     padding: 10px 14px;
     font-size: 0.85rem;
@@ -1186,21 +1219,21 @@
   }
 
   .saved-items-table th {
-    background: #f1f5f9;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
     padding: 8px 12px;
     font-size: 0.75rem;
     font-weight: 800;
     text-align: left;
-    border-bottom: 1px solid #cbd5e1;
+    border-bottom: 1px solid var(--line);
   }
 
   .saved-items-table td {
     padding: 10px 12px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--line);
   }
 
   .item-type-badge {
-    background: #e2e8f0;
+    background: var(--line);
     padding: 2px 6px;
     font-size: 0.7rem;
     font-weight: 700;
@@ -1216,27 +1249,27 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     border: 2px solid #000000;
     padding: 12px 22px;
     font-size: 0.9rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #ea580c;
+    box-shadow: 3px 3px 0px var(--accent);
   }
 
   .btn-edit-order {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 12px 22px;
     font-size: 0.9rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   @media (max-width: 900px) {

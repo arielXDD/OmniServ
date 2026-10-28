@@ -22,6 +22,8 @@
     Compass,
     X
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     tenantName?: string;
@@ -35,6 +37,27 @@
     if (onBack) onBack();
     else if (onClosePortal) onClosePortal();
   }
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'sucursales', label: 'Barra de sucursales' },
+    { id: 'busqueda', label: 'Buscador y filtros' },
+    { id: 'desglose', label: 'Desglose de stock por sucursal' },
+    { id: 'ubicacion', label: 'Ubicación de pasillo' },
+    { id: 'ficha', label: 'Botón "Ver ficha" / detalle' },
+  ];
+  const storageKey = 'omniserv.plantilla.vitrina-stock';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'omniserv', ink: 'var(--ink)', paper: '#f8fafc', accent: '#0284c7',
+    radius: 6, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: tenantName, tagline: 'Consulta de inventario físico en tiempo real por sucursal y pasillo',
+    logo: '', cover: '',
+    features: { sucursales: true, busqueda: true, desglose: true, ubicacion: true, ficha: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   // Sucursales físicas con stock sincronizado
   const branches = [
@@ -241,7 +264,8 @@
   }
 </script>
 
-<div class="vitrina-root">
+<div class="vitrina-root" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar vitrina de stock" />
   <!-- Toast Notification -->
   {#if toastMessage}
     <div class="toast-floating">
@@ -260,17 +284,21 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Boxes size={20} color="#ffffff" />
+            {#if look.logo}
+              <img src={look.logo} alt="Logo" class="brand-logo-img" />
+            {:else}
+              <Boxes size={20} />
+            {/if}
           </div>
           <div>
             <div class="badge-title-row">
-              <h1 class="store-title">{tenantName}</h1>
+              <h1 class="store-title">{look.businessName || tenantName}</h1>
               <span class="live-pill">
                 <span class="live-pulse"></span>
                 STOCK EN VIVO
               </span>
             </div>
-            <p class="store-subtitle">Consulta de inventario físico en tiempo real por sucursal y pasillo</p>
+            <p class="store-subtitle">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -293,6 +321,7 @@
   </header>
 
   <!-- Sucursales Banner informativo -->
+  {#if on('sucursales')}
   <section class="branches-bar">
     <div class="vitrina-container branches-grid">
       {#each branches as b}
@@ -323,9 +352,11 @@
       {/each}
     </div>
   </section>
+  {/if}
 
   <!-- Search & Filter Controls -->
   <main class="vitrina-container main-content">
+    {#if on('busqueda')}
     <div class="search-panel">
       <div class="search-input-wrapper">
         <Search size={20} class="search-icon" />
@@ -364,6 +395,7 @@
         </label>
       </div>
     </div>
+    {/if}
 
     <!-- Inventory Grid -->
     <div class="catalog-results-header">
@@ -426,12 +458,15 @@
               <p class="item-description">{item.description}</p>
 
               <!-- Ubicación de pasillo físico -->
+              {#if on('ubicacion')}
               <div class="location-banner">
                 <Compass size={14} />
                 <span>Ubicación en tienda: <strong>{item.aisle}</strong></span>
               </div>
+              {/if}
 
               <!-- Disponibilidad por sucursal -->
+              {#if on('desglose')}
               <div class="branch-stock-breakdown">
                 <div class="breakdown-title">
                   <span>Disponibilidad por sucursal:</span>
@@ -446,6 +481,7 @@
                   {/each}
                 </div>
               </div>
+              {/if}
             </div>
 
             <div class="card-footer">
@@ -454,6 +490,7 @@
                 <span class="price-val">${item.price.toFixed(2)} <span class="currency">MXN</span></span>
               </div>
 
+              {#if on('ficha')}
               <div class="action-buttons">
                 <button
                   type="button"
@@ -464,6 +501,7 @@
                   <span>Ver Ficha</span>
                 </button>
               </div>
+              {/if}
             </div>
           </div>
         {/each}
@@ -573,10 +611,16 @@
 <style>
   .vitrina-root {
     min-height: 100vh;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
     padding-bottom: 60px;
+  }
+  .brand-logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
   }
 
   .vitrina-container {
@@ -590,11 +634,11 @@
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 12px 20px;
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
+    border: 2px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -605,8 +649,8 @@
 
   /* Header */
   .vitrina-header {
-    background: #ffffff;
-    border-bottom: 3px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 3px solid var(--ink);
     padding: 18px 0;
     box-shadow: 0 4px 0px rgba(15, 23, 42, 0.05);
   }
@@ -629,20 +673,20 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 9px 15px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
 
   .btn-back:hover {
-    background: #e2e8f0;
+    background: var(--line);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   .tenant-branding {
@@ -654,11 +698,12 @@
   .brand-badge {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 2px 2px 0px #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -708,7 +753,7 @@
   .store-subtitle {
     margin: 3px 0 0 0;
     font-size: 0.82rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   /* Branch selector in header */
@@ -724,25 +769,25 @@
     gap: 6px;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
     text-transform: uppercase;
   }
 
   .branch-dropdown {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 8px 12px;
     font-size: 0.85rem;
     font-weight: 700;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     cursor: pointer;
     outline: none;
   }
 
   /* Branches Bar */
   .branches-bar {
-    background: #ffffff;
-    border-bottom: 2px solid #cbd5e1;
+    background: var(--surface);
+    border-bottom: 2px solid var(--line);
     padding: 16px 0;
   }
 
@@ -753,8 +798,8 @@
   }
 
   .branch-card {
-    background: #f8fafc;
-    border: 2px solid #cbd5e1;
+    background: var(--paper);
+    border: 2px solid var(--line);
     padding: 12px 14px;
     text-align: left;
     cursor: pointer;
@@ -765,16 +810,16 @@
   }
 
   .branch-card:hover {
-    border-color: #0f172a;
-    background: #ffffff;
-    box-shadow: 2px 2px 0px #0f172a;
+    border-color: var(--ink);
+    background: var(--surface);
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .branch-card.active {
-    background: #eff6ff;
-    border-color: #3b82f6;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border-color: var(--accent);
     border-width: 2px;
-    box-shadow: 3px 3px 0px #3b82f6;
+    box-shadow: 3px 3px 0px var(--accent);
   }
 
   .branch-card-header {
@@ -786,7 +831,7 @@
   .branch-name {
     font-size: 0.9rem;
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .main-tag {
@@ -803,7 +848,7 @@
     flex-direction: column;
     gap: 3px;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .meta-item {
@@ -818,7 +863,7 @@
     align-items: center;
     margin-top: 4px;
     padding-top: 6px;
-    border-top: 1px dashed #cbd5e1;
+    border-top: 1px dashed var(--line);
     font-size: 0.75rem;
   }
 
@@ -842,7 +887,7 @@
     align-items: center;
     gap: 4px;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
   }
 
   /* Main Content */
@@ -852,9 +897,9 @@
 
   /* Search Panel */
   .search-panel {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 20px;
     margin-bottom: 24px;
     display: flex;
@@ -871,13 +916,13 @@
   :global(.search-icon) {
     position: absolute;
     left: 14px;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .search-input {
     width: 100%;
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 14px 44px 14px 46px;
     font-size: 0.95rem;
     font-weight: 600;
@@ -886,14 +931,14 @@
   }
 
   .search-input:focus {
-    background: #ffffff;
+    background: var(--surface);
   }
 
   .btn-clear-search {
     position: absolute;
     right: 12px;
-    background: #e2e8f0;
-    border: 1px solid #0f172a;
+    background: var(--line);
+    border: 1px solid var(--ink);
     padding: 4px;
     cursor: pointer;
     display: flex;
@@ -915,8 +960,8 @@
   }
 
   .cat-chip {
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 7px 14px;
     font-size: 0.8rem;
     font-weight: 700;
@@ -926,13 +971,13 @@
   }
 
   .cat-chip:hover {
-    background: #e2e8f0;
+    background: var(--line);
   }
 
   .cat-chip.selected {
-    background: #0f172a;
-    color: #ffffff;
-    box-shadow: 2px 2px 0px #3b82f6;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 2px 2px 0px var(--accent);
   }
 
   .toggle-stock-label {
@@ -948,7 +993,7 @@
     width: 18px;
     height: 18px;
     cursor: pointer;
-    accent-color: #0f172a;
+    accent-color: var(--ink);
   }
 
   /* Catalog Results Header */
@@ -967,23 +1012,23 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
-    color: #334155;
+    color: var(--ink);
   }
 
   .branch-filter-alert {
-    background: #eff6ff;
-    border: 1.5px solid #bfdbfe;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 1.5px solid color-mix(in srgb, var(--accent) 40%, var(--surface));
     padding: 6px 12px;
     display: flex;
     align-items: center;
     gap: 10px;
     font-size: 0.8rem;
-    color: #1e40af;
+    color: var(--accent);
   }
 
   .btn-reset-branch {
-    background: #1e40af;
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--accent-ink);
     border: none;
     padding: 3px 8px;
     font-size: 0.75rem;
@@ -993,8 +1038,8 @@
 
   /* Empty State */
   .empty-state {
-    background: #ffffff;
-    border: 3px dashed #cbd5e1;
+    background: var(--surface);
+    border: 3px dashed var(--line);
     padding: 60px 20px;
     text-align: center;
     display: flex;
@@ -1011,15 +1056,16 @@
 
   .empty-state p {
     margin: 0;
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.9rem;
   }
 
   .btn-reset-filters {
     margin-top: 10px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
     padding: 10px 18px;
     font-weight: 700;
     font-size: 0.85rem;
@@ -1034,9 +1080,9 @@
   }
 
   .product-card {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1045,14 +1091,14 @@
 
   .product-card:hover {
     transform: translateY(-2px);
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
   }
 
   .card-image-box {
     position: relative;
     height: 200px;
-    background: #f1f5f9;
-    border-bottom: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border-bottom: 2px solid var(--ink);
   }
 
   .card-image-box img {
@@ -1065,8 +1111,8 @@
     position: absolute;
     top: 10px;
     left: 10px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-size: 0.7rem;
     font-weight: 800;
     padding: 4px 8px;
@@ -1077,14 +1123,14 @@
     position: absolute;
     bottom: 10px;
     right: 10px;
-    background: #ffffff;
-    border: 1.5px solid #0f172a;
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
     padding: 4px 8px;
     font-size: 0.72rem;
     font-family: monospace;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .sku-copy-btn:hover {
@@ -1108,7 +1154,7 @@
 
   .brand-name {
     font-weight: 800;
-    color: #3b82f6;
+    color: var(--accent);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -1117,7 +1163,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    color: #64748b;
+    color: var(--muted);
     font-family: monospace;
   }
 
@@ -1126,13 +1172,13 @@
     font-size: 1.05rem;
     font-weight: 800;
     line-height: 1.35;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .item-description {
     margin: 0;
     font-size: 0.82rem;
-    color: #475569;
+    color: var(--muted);
     line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -1142,23 +1188,23 @@
   }
 
   .location-banner {
-    background: #f8fafc;
-    border: 1.5px dashed #0f172a;
+    background: var(--paper);
+    border: 1.5px dashed var(--ink);
     padding: 8px 10px;
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 0.78rem;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .location-banner strong {
-    color: #2563eb;
+    color: var(--accent);
   }
 
   .branch-stock-breakdown {
-    background: #f1f5f9;
-    border: 1.5px solid #cbd5e1;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 1.5px solid var(--line);
     padding: 10px;
     margin-top: 4px;
   }
@@ -1166,7 +1212,7 @@
   .breakdown-title {
     font-size: 0.72rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
     margin-bottom: 6px;
     text-transform: uppercase;
   }
@@ -1183,8 +1229,8 @@
     align-items: center;
     font-size: 0.75rem;
     padding: 3px 6px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--surface);
+    border: 1px solid var(--line);
   }
 
   .branch-pill.has-stock .stock-qty {
@@ -1197,8 +1243,8 @@
 
   .card-footer {
     padding: 14px 18px;
-    background: #f8fafc;
-    border-top: 2px solid #0f172a;
+    background: var(--paper);
+    border-top: 2px solid var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1213,7 +1259,7 @@
   .price-label {
     font-size: 0.7rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
     text-transform: uppercase;
   }
 
@@ -1221,7 +1267,7 @@
     font-size: 1.25rem;
     font-weight: 900;
     font-family: monospace;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .currency {
@@ -1233,21 +1279,21 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
     padding: 8px 14px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #3b82f6;
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--accent);
     transition: all 0.15s ease;
   }
 
   .btn-detail:hover {
-    background: #1e293b;
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #3b82f6;
+    filter: brightness(0.95);
   }
 
   /* Modal */
@@ -1264,9 +1310,9 @@
   }
 
   .modal-card {
-    background: #ffffff;
-    border: 4px solid #0f172a;
-    box-shadow: 8px 8px 0px #0f172a;
+    background: var(--surface);
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0px var(--ink);
     max-width: 850px;
     width: 100%;
     max-height: 90vh;
@@ -1274,8 +1320,8 @@
   }
 
   .modal-header {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 16px 20px;
     display: flex;
     justify-content: space-between;
@@ -1285,7 +1331,7 @@
   .modal-category {
     font-size: 0.75rem;
     font-weight: 800;
-    color: #60a5fa;
+    color: var(--accent);
     text-transform: uppercase;
   }
 
@@ -1298,7 +1344,7 @@
   .btn-close-modal {
     background: transparent;
     border: none;
-    color: #ffffff;
+    color: var(--paper);
     cursor: pointer;
     padding: 4px;
   }
@@ -1320,13 +1366,13 @@
     width: 100%;
     height: 240px;
     object-fit: cover;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
   }
 
   .sku-box {
     margin-top: 12px;
-    background: #f1f5f9;
-    border: 1.5px solid #cbd5e1;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 1.5px solid var(--line);
     padding: 10px;
     display: flex;
     flex-direction: column;
@@ -1346,19 +1392,19 @@
     font-size: 0.9rem;
     font-weight: 800;
     text-transform: uppercase;
-    color: #475569;
+    color: var(--muted);
   }
 
   .detail-section p {
     margin: 0;
     font-size: 0.88rem;
     line-height: 1.5;
-    color: #1e293b;
+    color: var(--ink);
   }
 
   .location-card {
-    background: #eff6ff;
-    border: 2px solid #3b82f6;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 2px solid var(--accent);
     padding: 12px;
     display: flex;
     align-items: center;
@@ -1367,12 +1413,12 @@
 
   .location-card strong {
     font-size: 0.95rem;
-    color: #1e40af;
+    color: var(--accent);
   }
 
   .location-card p {
     font-size: 0.78rem;
-    color: #475569;
+    color: var(--muted);
     margin-top: 2px;
   }
 
@@ -1383,8 +1429,8 @@
   }
 
   .modal-branch-row {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     padding: 10px 14px;
     display: flex;
     justify-content: space-between;
@@ -1404,7 +1450,7 @@
 
   .branch-info-text span {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .stock-badge {
@@ -1432,7 +1478,7 @@
   .modal-footer-price {
     margin-top: auto;
     padding-top: 16px;
-    border-top: 2px solid #e2e8f0;
+    border-top: 2px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1448,31 +1494,32 @@
   .modal-price span {
     font-size: 0.72rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .modal-price strong {
     font-size: 1.35rem;
     font-family: monospace;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .btn-copy-full-sku {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
     padding: 10px 18px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #3b82f6;
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--accent);
   }
 
   .btn-copy-full-sku:hover {
-    background: #1e293b;
+    filter: brightness(0.95);
   }
 
   @media (max-width: 900px) {
@@ -1536,7 +1583,7 @@
     .modal-card {
       max-height: 94vh;
       border-radius: 4px;
-      box-shadow: 4px 4px 0px #0f172a;
+      box-shadow: 4px 4px 0px var(--ink);
     }
     .modal-backdrop {
       padding: 10px;
