@@ -9,6 +9,7 @@
   import PortalCliente from './PortalCliente.svelte';
   import RecepcionTaller from './RecepcionTaller.svelte';
   import GestorInventarioMovil from './GestorInventarioMovil.svelte';
+  import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import {
     Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
     CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
@@ -28,6 +29,7 @@
 
   type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
   let activeView = $state<ViewMode>('catalog');
+  let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let searchQuery = $state('');
 
@@ -49,6 +51,11 @@
       type: 'interactive',
       target: 'inventario-movil-preview' as ViewMode
     },
+    ...negocioStudioCards.map((card) => ({
+      ...card,
+      type: 'interactive',
+      target: 'catalog' as ViewMode,
+    })),
     {
       id: 'tienda-ecommerce',
       name: 'Tienda Online & Escaparate E-commerce',
@@ -188,7 +195,9 @@
   );
 </script>
 
-{#if activeView === 'tienda-preview'}
+{#if negocioId}
+  <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
+{:else if activeView === 'tienda-preview'}
   <TiendaCliente onBack={() => (activeView = 'catalog')} />
 {:else if activeView === 'agendar-preview'}
   <AgendarCliente onBack={() => (activeView = 'catalog')} />
@@ -324,7 +333,12 @@
 
               <!-- Footer action -->
               <div class="card-action">
-                {#if t.id === 'inventario-movil'}
+                {#if 'studio' in t && t.studio}
+                  <button type="button" class="btn-launch primary" onclick={() => (negocioId = t.id)}>
+                    <span>Personalizar y probar</span>
+                    <ArrowRight size={16} />
+                  </button>
+                {:else if t.id === 'inventario-movil'}
                   <button type="button" class="btn-launch primary" onclick={() => (activeView = 'inventario-movil-preview')}>
                     <span>Probar App de Inventario Móvil</span>
                     <ArrowRight size={16} />
@@ -756,14 +770,12 @@
     .filter-tabs {
       display: flex;
       width: 100%;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      -webkit-overflow-scrolling: touch;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .tab-btn {
-      flex-shrink: 0;
-      white-space: nowrap;
+      white-space: normal;
+      text-align: center;
     }
     .gallery-main {
       padding: 20px 16px 48px;
