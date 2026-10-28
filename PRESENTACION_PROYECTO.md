@@ -30,14 +30,13 @@ Progreso Global: [████████████████░░░░] 
 
 Los pendientes clave para la puesta en marcha comercial corresponden a la fase de monetización y aprovisionamiento:
 
-1. **Pasarela de Pagos (Mercado Pago)**:
-   - Endpoint `POST /billing/checkout` en Go para generación de preferencias (`preference_id`, `init_point`).
-   - Webhook `POST /billing/webhook` para recepción de eventos IPN y confirmación de transacciones.
-   - Reemplazo del formulario simulado en el cotizador por el SDK Brick / Checkout Pro.
-2. **Aprovisionamiento Automático de Tenants**:
-   - Creación transaccional del esquema/tenant en base de datos al validarse el pago.
-   - Asignación dinámica de permisos según los módulos contratados en el carrito.
-   - Envío automatizado de correos de bienvenida con credenciales y URLs de acceso.
+1. **Pasarela de Pagos (Mercado Pago)** — código listo, falta operación:
+   - `POST /billing/checkout` recalcula el monto en el servidor y crea la preferencia (`preference_id`, `init_point`) si existe `MP_ACCESS_TOKEN`.
+   - `POST /billing/webhook` verifica la firma y confirma el pago. El regreso del navegador también confirma con `POST /billing/confirm`.
+   - El cotizador del panel ya no simula la tarjeta: redirige a Checkout Pro. Falta aplicar la migración 020 y poner las llaves reales.
+2. **Aprovisionamiento Automático de Tenants** — código listo, falta operación:
+   - Al aprobarse el pago se crean el negocio, el dueño, los módulos contratados y el código de activación de la app.
+   - El correo de bienvenida sale si `SMTP_HOST` está configurado. Si no, la contraseña temporal y el código se muestran una sola vez en el navegador que pagó.
 3. **Conexión de Plantillas Públicas a Endpoints Reales**:
    - Transicionar de mock interactivo a consumo de endpoints públicos autenticados (ej. citas de taller hacia `POST /work-orders`, comanda QR hacia socket de cocina).
 4. **Empaquetado y Distribución**:
@@ -76,7 +75,7 @@ Los pendientes clave para la puesta en marcha comercial corresponden a la fase d
 └─────────────────────────────────┘
 ```
 
-- **Dependencia Crítica:** Todo el flujo comercial de autoservicio para nuevos clientes depende del cierre de los dos endpoints de facturación y webhook en la API central.
+- **Dependencia Crítica:** El checkout, el webhook y el alta del negocio ya están en el código. Para cobrar de verdad faltan la migración 020, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y una URL pública (localhost no recibe el aviso de Mercado Pago).
 
 ### C. Gráfico de Esfuerzo (Invertido vs. Restante)
 
@@ -84,7 +83,7 @@ Los pendientes clave para la puesta en marcha comercial corresponden a la fase d
 Seguridad, RLS y Criptografía [████████████████████] 100% Invertido
 Diseño UI/UX y 8 Plantillas   [████████████████████] 100% Invertido
 Sincronización Offline/Outbox [██████████████████░░]  90% Invertido
-Integración Pasarela Pagos    [██████░░░░░░░░░░░░░░]  30% (70% Restante)
+Integración Pasarela Pagos    [██████████████░░░░░░]  70% (falta migración 020, llaves y dominio del webhook)
 Infraestructura Cloud y CI/CD [████████████░░░░░░░░]  60% (40% Restante)
 ```
 

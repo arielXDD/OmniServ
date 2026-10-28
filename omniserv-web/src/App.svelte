@@ -106,6 +106,7 @@
   }
 
   onMount(async () => {
+    if (new URLSearchParams(location.search).get('contratacion')) showPlan = true;
     if (NativePOS.isNative()) {
       await NativePOS.init();
     }

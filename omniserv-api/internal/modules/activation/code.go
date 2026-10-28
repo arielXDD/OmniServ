@@ -66,3 +66,17 @@ func hashCode(pepper []byte, body string) string {
 	m.Write([]byte(body))
 	return hex.EncodeToString(m.Sum(nil))
 }
+
+// IssueCode genera un código OMNI-XXXX-XXXX-XXXX y el HMAC que guarda
+// activation_codes. El canje del teléfono usa el mismo pepper y el mismo hash.
+func IssueCode(pepper string) (formatted, hash, hint string, err error) {
+	formatted, err = generateCode()
+	if err != nil {
+		return "", "", "", err
+	}
+	body, err := normalizeCode(formatted)
+	if err != nil {
+		return "", "", "", err
+	}
+	return formatted, hashCode([]byte(pepper), body), body[8:], nil
+}

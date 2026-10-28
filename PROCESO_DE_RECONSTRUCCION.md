@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-09-25 (sesión 11).
+Última actualización: 2026-10-28 (cobro y alta de negocio; el conteo de las fases de reconstrucción no cambió).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -178,6 +178,27 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 ## 6. Bitácora de sesiones
 
 > Formato de cada entrada: **fecha — título**, luego *Plan de la sesión*, *Hecho*, *Pendiente / notas* y *Commit*.
+
+### 2026-10-28: Sesión · Cobro real y alta del negocio
+
+**Plan de la sesión**
+- Seguir el cuello de botella de `PRESENTACION_PROYECTO.md`: `POST /billing/checkout`, webhook de Mercado Pago y alta del tenant al confirmarse el pago.
+- Quitar el formulario de tarjeta simulada en Contratar.
+
+**Hecho**
+- `POST /billing/checkout` recalcula el plan en el servidor. Con `MP_ACCESS_TOKEN` abre Checkout Pro; en desarrollo, sin token, confirma el alta en local.
+- `POST /billing/webhook` verifica la firma de Mercado Pago. `POST /billing/confirm` cierra el pago cuando el navegador regresa.
+- Al aprobarse el pago se crean el negocio, el dueño, los módulos y el código de activación (migración 020, funciones `SECURITY DEFINER`).
+- `Contratar.svelte` ya no simula la tarjeta. La contraseña y el código se muestran una sola vez; el correo sale si hay SMTP.
+- Pruebas: `go test ./internal/modules/billing/` y `svelte-check` del panel. No se aplicó la migración: Docker no estaba en marcha.
+
+**Pendiente / notas**
+- Aplicar `make migrate` cuando Docker esté arriba.
+- Configurar `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `APP_PUBLIC_URL` para un cobro real.
+- Siguiente tarea de la presentación: conectar las plantillas públicas a los endpoints reales (PM-01).
+- Siguiente tarea de reconstrucción que no depende de un dominio: F2.5 (cifrado de PII) o F2.6 (CSP en Tauri).
+
+**Commit:** feat(api): cobrar la contratación y dar de alta el negocio
 
 ### 2026-09-24: Sesión 1 · Auditoría y arranque de la reconstrucción
 

@@ -15,6 +15,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/activation"
 	"github.com/ariel/omniserv-api/internal/modules/appointments"
 	"github.com/ariel/omniserv-api/internal/modules/auth"
+	"github.com/ariel/omniserv-api/internal/modules/billing"
 	"github.com/ariel/omniserv-api/internal/modules/catalog"
 	"github.com/ariel/omniserv-api/internal/modules/crm"
 	"github.com/ariel/omniserv-api/internal/modules/inventory"
@@ -172,10 +173,39 @@ func main() {
 		Key: privKey, Issuer: cfg.JWT.Issuer, AccessTTL: cfg.JWT.AccessExpiry,
 	}, log)
 	activationSvc.RegisterRoutes(api, authMW, tenantMW, platformMW, deviceMW, limiter)
+
+	// Cobro de la contratación (Mercado Pago) y alta del negocio al confirmarse.
+	mpToken := os.Getenv("MP_ACCESS_TOKEN")
+	var gateway billing.Gateway
+	if mpToken != "" {
+		gateway = &billing.MPClient{Token: mpToken}
+	}
+	sealMaterial := cfg.EncryptKey
+	if sealMaterial == "" {
+		sealMaterial = "omniserv-billing-dev-key"
+	}
+	publicURL := os.Getenv("APP_PUBLIC_URL")
+	if publicURL == "" {
+		publicURL = "http://localhost:5173"
+	}
+	billing.New(billing.Options{
+		Store:         billing.NewSQLStore(pool),
+		Gateway:       gateway,
+		WebhookSecret: os.Getenv("MP_WEBHOOK_SECRET"),
+		PublicURL:     publicURL,
+		Pepper:        pepper,
+		SealKey:       billing.SealKey(sealMaterial),
+		DevMode:       cfg.App.IsDevelopment() && gateway == nil,
+		Log:           log,
+		Mail:          billing.MailerFromEnv(),
+	}).RegisterRoutes(api, limiter)
+	if gateway == nil && !cfg.App.IsDevelopment() {
+		log.Warn("MP_ACCESS_TOKEN vacío: el checkout público responderá que los pagos no están configurados")
+	}
 	// Sync de los teléfonos activados (M2.2, M2.3): misma sesión y verificación que /device/*.
 	syncSvc.RegisterDeviceRoutes(api, deviceMW, tenantMW, activationSvc.RequireActiveDevice)
 
-	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation")
+	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation, billing")
 
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.

@@ -59,11 +59,11 @@ Archivo: ESTADO_Y_PENDIENTES.md (Raiz del proyecto)
 
 | ID | Modulo / Area | Tarea Tecnica | Descripcion Detallada | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| **PA-01** | Pagos | Integracion Backend Mercado Pago | Crear endpoint `POST /billing/checkout` en Go para generar la preferencia de pago (`init_point`, `preference_id`). | Pendiente |
-| **PA-02** | Pagos | Webhook IPN de Mercado Pago | Crear endpoint `POST /billing/webhook` para procesar notificaciones `payment.created` y confirmar pagos reales. | Pendiente |
-| **PA-03** | Frontend | Sustitucion de Checkout Simulado | Reemplazar el formulario de prueba en `ArmaTuPlan` / `Contratar` por la redireccion o el SDK Brick de Mercado Pago. | Pendiente |
-| **PA-04** | Aprovisionamiento | Alta automatica de Tenants | Al confirmarse el pago, crear la cuenta del negocio en base de datos y asignar los modulos adquiridos (`modules`). | Pendiente |
-| **PA-05** | Notificaciones | Correo de bienvenida y credenciales | Envio automatico de correo con accesos al POS y URLs de portales contratados tras confirmacion de compra. | Pendiente |
+| **PA-01** | Pagos | Integracion Backend Mercado Pago | `POST /billing/checkout` recalcula el total y, con `MP_ACCESS_TOKEN`, crea la preferencia (`init_point`). Sin token, en desarrollo no cobra y deja confirmar el alta en local. | Hecho (falta aplicar migración 020 y llaves reales) |
+| **PA-02** | Pagos | Webhook IPN de Mercado Pago | `POST /billing/webhook` verifica `x-signature` y consulta el pago. El regreso del navegador usa `POST /billing/confirm`. | Hecho (falta dominio público para que Mercado Pago alcance el webhook) |
+| **PA-03** | Frontend | Sustitucion de Checkout Simulado | `Contratar.svelte` ya no pide tarjeta de prueba: pide correo, dueño y negocio, y redirige a Mercado Pago. | Hecho en el panel web |
+| **PA-04** | Aprovisionamiento | Alta automatica de Tenants | Al aprobarse el pago se crean tenant, dueño, ajustes y código de activación de la app. | Hecho en código (migración 020) |
+| **PA-05** | Notificaciones | Correo de bienvenida y credenciales | Si hay `SMTP_HOST`, se envía el correo. Si no, la contraseña y el código se muestran una sola vez en el navegador que pagó. | Parcial |
 
 ### B. Prioridad Media (Integracion y Pruebas de Plantillas)
 

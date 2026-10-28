@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import {
     Sparkles,
     Users,
@@ -42,14 +43,6 @@
     selectionForVertical,
     buildQuote,
     templatesForPayment,
-    simulatePayment,
-    paymentWithinLimits,
-    clampHolder,
-    clampCard,
-    clampExp,
-    clampCvv,
-    TEST_PAYMENT,
-    HOLDER_MAX,
     type Billing,
     type Offering,
     type OfferingStatus,
@@ -75,12 +68,12 @@
   let sells = $state('');
   let storefrontNote = $state('');
   let formError = $state('');
-  let holder = $state('');
-  let cardNumber = $state('');
-  let exp = $state('');
-  let cvv = $state('');
+  let ownerEmail = $state('');
+  let ownerName = $state('');
+  let accessPassword = $state('');
   let payError = $state('');
   let paying = $state(false);
+  let confirming = $state(false);
   let reference = $state('');
 
   function clearCart() {
@@ -162,41 +155,128 @@
   );
   const negocioTemplates = $derived(unlocked.filter((item) => item.side === 'negocio'));
   const consumidorTemplates = $derived(unlocked.filter((item) => item.side === 'consumidor'));
-  const cardPreview = $derived(cardNumber || '···· ···· ···· ····');
-  const payReady = $derived(paymentWithinLimits({ holder, number: cardNumber, exp, cvv }));
+  const claimKey = 'omniserv.billing.claim';
 
-  function keepField(e: Event, next: string) {
-    const el = e.currentTarget as HTMLInputElement;
-    if (el.value !== next) el.value = next;
+  type CheckoutResponse = {
+    order_id: string;
+    amount_cents: number;
+    init_point?: string;
+    claim_token: string;
+    dev_mode: boolean;
+  };
+  type RevealResponse = {
+    status: string;
+    business_name: string;
+    email: string;
+    credentials?: { password: string; activation_code: string };
+  };
+
+  function saveClaim(orderId: string, token: string) {
+    sessionStorage.setItem(claimKey, JSON.stringify({ orderId, token }));
   }
 
-  function onHolder(e: Event) {
-    holder = clampHolder((e.currentTarget as HTMLInputElement).value);
-    keepField(e, holder);
+  function readClaim(orderId: string): string {
+    try {
+      const raw = sessionStorage.getItem(claimKey);
+      if (!raw) return '';
+      const parsed = JSON.parse(raw) as { orderId: string; token: string };
+      return parsed.orderId === orderId ? parsed.token : '';
+    } catch {
+      return '';
+    }
   }
 
-  function onCard(e: Event) {
-    cardNumber = clampCard((e.currentTarget as HTMLInputElement).value);
-    keepField(e, cardNumber);
+  async function billingRequest<T>(path: string, method: string, body?: unknown): Promise<T> {
+    const res = await fetch('/api/v1' + path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) {
+      let message = 'No se pudo completar el pago.';
+      try {
+        const data = (await res.json()) as { message?: string };
+        if (data.message) message = data.message;
+      } catch {
+        /* el cuerpo no era JSON */
+      }
+      throw new Error(message);
+    }
+    if (res.status === 204) return undefined as T;
+    return (await res.json()) as T;
   }
 
-  function onExp(e: Event) {
-    exp = clampExp((e.currentTarget as HTMLInputElement).value);
-    keepField(e, exp);
+  async function showAccess(orderId: string, token: string) {
+    const rev = await billingRequest<RevealResponse>(`/billing/orders/${orderId}?claim=${encodeURIComponent(token)}`, 'GET');
+    reference = orderId;
+    if (rev.email) ownerEmail = rev.email;
+    if (rev.business_name) businessName = rev.business_name;
+    if (rev.credentials) {
+      accessPassword = rev.credentials.password;
+      appActivationKey = rev.credentials.activation_code;
+    }
+    step = 'done';
   }
 
-  function onCvv(e: Event) {
-    cvv = clampCvv((e.currentTarget as HTMLInputElement).value);
-    keepField(e, cvv);
-  }
-
-  function fillTestPayment() {
-    holder = TEST_PAYMENT.holder;
-    cardNumber = TEST_PAYMENT.number;
-    exp = TEST_PAYMENT.exp;
-    cvv = TEST_PAYMENT.cvv;
+  async function resume(orderId: string) {
+    const token = readClaim(orderId);
+    const params = new URLSearchParams(location.search);
+    if (params.get('pago') === 'fallo') {
+      step = 'pay';
+      payError = 'Mercado Pago no completó el cobro. Puedes intentarlo de nuevo.';
+      return;
+    }
+    if (!token) {
+      step = 'pay';
+      payError = 'Si ya pagaste, vuelve a abrir esta página en el mismo navegador donde armaste el plan.';
+      return;
+    }
+    step = 'pay';
+    confirming = true;
     payError = '';
+    const paymentId = params.get('payment_id') || params.get('collection_id');
+    if (paymentId) {
+      try {
+        await billingRequest('/billing/confirm', 'POST', { order_id: orderId, claim_token: token, payment_id: paymentId });
+      } catch (err) {
+        payError = err instanceof Error ? err.message : 'No se pudo confirmar el pago.';
+      }
+    }
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      try {
+        const rev = await billingRequest<RevealResponse>(`/billing/orders/${orderId}?claim=${encodeURIComponent(token)}`, 'GET');
+        if (rev.status === 'provisioned') {
+          confirming = false;
+          if (rev.email) ownerEmail = rev.email;
+          if (rev.business_name) businessName = rev.business_name;
+          if (rev.credentials) {
+            accessPassword = rev.credentials.password;
+            appActivationKey = rev.credentials.activation_code;
+          }
+          reference = orderId;
+          step = 'done';
+          return;
+        }
+        if (rev.status === 'rejected') {
+          confirming = false;
+          payError = 'El pago no se confirmó. Puedes intentarlo de nuevo.';
+          return;
+        }
+      } catch (err) {
+        confirming = false;
+        payError = err instanceof Error ? err.message : 'No se pudo consultar el pago.';
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    confirming = false;
+    payError = 'El pago sigue en proceso. Recarga esta página en un momento.';
   }
+
+  onMount(() => {
+    const orderId = new URLSearchParams(location.search).get('contratacion');
+    if (orderId) void resume(orderId);
+  });
 
   function pickScaleTier(tierId: string) {
     if (scaleTierId === tierId) {
@@ -248,25 +328,38 @@
 
   async function onPay(e: Event) {
     e.preventDefault();
-    if (paying) return;
-    const result = simulatePayment({ holder, number: cardNumber, exp, cvv });
-    if (!result.ok) {
-      payError = result.message;
-      return;
-    }
+    if (paying || confirming) return;
     payError = '';
     paying = true;
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    reference = `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-
-    // El código de activación de la app móvil ya NO se inventa en el navegador
-    // (antes eran claves fijas OMNI-*-2026 iguales para todos: hallazgo C4). Lo genera
-    // el servidor para el negocio, una vez confirmado el pago, y se ve una sola vez
-    // en el panel: Configuración → Códigos de activación.
-    appActivationKey = '';
-
-    paying = false;
-    step = 'done';
+    try {
+      const res = await billingRequest<CheckoutResponse>('/billing/checkout', 'POST', {
+        email: ownerEmail.trim(),
+        owner_name: ownerName.trim(),
+        business_name: businessName.trim(),
+        billing,
+        scale_tier: scaleTierId || 'alacarta',
+        users: customUsers,
+        branches: customBranches,
+        service_ids: selected,
+        vertical_id: verticalId && verticalId !== CUSTOM_PLAN_ID ? verticalId : '',
+      });
+      saveClaim(res.order_id, res.claim_token);
+      reference = res.order_id;
+      if (res.init_point) {
+        location.href = res.init_point;
+        return;
+      }
+      if (res.dev_mode) {
+        await billingRequest('/billing/dev/approve', 'POST', { order_id: res.order_id, claim_token: res.claim_token });
+        await showAccess(res.order_id, res.claim_token);
+        return;
+      }
+      payError = 'El cobro no devolvió una página de pago.';
+    } catch (err) {
+      payError = err instanceof Error ? err.message : 'No se pudo iniciar el pago.';
+    } finally {
+      paying = false;
+    }
   }
 
   function copyKeyToClipboard() {
@@ -292,10 +385,9 @@
     sells = '';
     storefrontNote = '';
     formError = '';
-    holder = '';
-    cardNumber = '';
-    exp = '';
-    cvv = '';
+    ownerEmail = '';
+    ownerName = '';
+    accessPassword = '';
     payError = '';
     reference = '';
     appActivationKey = '';
@@ -329,13 +421,19 @@
 
   {#if step === 'done'}
     <section class="done">
-      <p class="status-pill success">Pago de prueba aprobado</p>
+      <p class="status-pill success">{accessPassword ? 'Negocio activo' : 'Pago registrado'}</p>
       <h2>{planTitle}</h2>
       {#if custom && (businessName.trim() || sells.trim())}
         <p class="muted">{[businessName.trim(), sells.trim()].filter(Boolean).join(' · ')}</p>
       {/if}
-      <p class="ref">Referencia <span class="money">{reference}</span> · {money(pesos(quote.dueCents))}</p>
-      <p class="note">Simulación local. No hubo cargo ni alta del negocio. El cobro real, cuando exista, redirige a Mercado Libre.</p>
+      <p class="ref">Pedido <span class="money">{reference}</span></p>
+      {#if accessPassword}
+        <p class="note">Entra al punto de venta con este correo y esta contraseña temporal. Si tu rol lo pide, la primera vez activarás la verificación en dos pasos. Esta contraseña no se vuelve a mostrar.</p>
+        <p class="ref">Correo <strong>{ownerEmail}</strong></p>
+        <p class="ref">Contraseña temporal <strong class="money">{accessPassword}</strong></p>
+      {:else}
+        <p class="note">El negocio ya quedó activo. Los accesos se mostraron una sola vez en este navegador; si no los anotaste, usa el correo de bienvenida.</p>
+      {/if}
 
       <!-- TARJETA DE CLAVE DE ACTIVACIÓN PARA APP MÓVIL -->
       <div class="app-activation-box">
@@ -356,7 +454,7 @@
             {#if appActivationKey}
               <strong class="key-string">{appActivationKey}</strong>
             {:else}
-              <span class="key-pending">Se genera en tu panel (Configuración → Códigos de activación) cuando se confirma el pago.</span>
+              <span class="key-pending">El código ya se mostró, o todavía no está listo. Revisa el correo de bienvenida.</span>
             {/if}
           </div>
           {#if appActivationKey}
@@ -385,7 +483,7 @@
       </div>
 
       <h2 class="block-title">Plantillas de este pago</h2>
-      <p class="muted">Entran las plantillas cuyos servicios están cubiertos por lo que acabas de simular.</p>
+      <p class="muted">Entran las plantillas cuyos servicios cubre este plan.</p>
 
       <h3>Para tu negocio</h3>
       {#if negocioTemplates.length === 0}
@@ -478,36 +576,26 @@
         </p>
       </section>
 
-      <form class="pay-card" onsubmit={onPay} oninput={() => (payError = '')}>
-        <h2>Pago de prueba</h2>
-        <p class="note">No se cobra. Más adelante este paso redirige a Mercado Libre. El titular admite 40 caracteres, la tarjeta 16 dígitos, la vigencia MM/AA y el código 3 dígitos. Para ver un rechazo usa 4000 0000 0000 0002.</p>
-        <button type="button" class="btn-outline" onclick={fillTestPayment} style="width:100%; margin: 6px 0 10px;">Rellenar datos de prueba</button>
-        <div class="fake-card" aria-hidden="true">
-          <span>Simulación</span>
-          <strong class="money">{cardPreview}</strong>
-          <span>{holder.trim() || 'Titular'} · {exp.trim() || 'MM/AA'}</span>
+      <form class="pay-card" onsubmit={onPay}>
+        <h2>Datos para activar el negocio</h2>
+        <p class="note">El servidor recalcula el total. Mercado Pago cobra exactamente esa cantidad. Aquí no se escribe la tarjeta. Sin llave de Mercado Pago, el entorno de desarrollo activa el negocio en este momento para que puedas probar el alta.</p>
+        <div class="field-group">
+          <label for="pay-email">Correo del dueño</label>
+          <input id="pay-email" type="email" bind:value={ownerEmail} autocomplete="email" required maxlength="120" />
         </div>
         <div class="field-group">
-          <label for="pay-holder">Titular</label>
-          <input id="pay-holder" value={holder} oninput={onHolder} placeholder="Ej. Cliente Prueba" autocomplete="off" maxlength={HOLDER_MAX} required />
+          <label for="pay-owner">Nombre de quien administra</label>
+          <input id="pay-owner" bind:value={ownerName} autocomplete="name" required minlength="2" maxlength="80" />
         </div>
         <div class="field-group">
-          <label for="pay-number">Número de prueba</label>
-          <input id="pay-number" value={cardNumber} oninput={onCard} placeholder="4242 4242 4242 4242" inputmode="numeric" autocomplete="off" maxlength="19" required />
-        </div>
-        <div class="row2">
-          <div class="field-group">
-            <label for="pay-exp">Vigencia</label>
-            <input id="pay-exp" value={exp} oninput={onExp} placeholder="MM/AA" autocomplete="off" maxlength="5" required />
-          </div>
-          <div class="field-group">
-            <label for="pay-cvv">Código</label>
-            <input id="pay-cvv" value={cvv} oninput={onCvv} placeholder="123" inputmode="numeric" autocomplete="off" maxlength="3" required />
-          </div>
+          <label for="pay-business-name">Nombre del negocio</label>
+          <input id="pay-business-name" bind:value={businessName} required minlength="2" maxlength="80" />
         </div>
         {#if payError}<p class="pay-error">{payError}</p>{/if}
-        <button class="btn-solid continue" type="submit" disabled={paying || !payReady}>{paying ? 'Simulando el pago…' : 'Simular pago'}</button>
-        <button type="button" class="btn-outline continue" onclick={editAgain}>Volver a editar</button>
+        <button class="btn-solid continue" type="submit" disabled={paying || confirming}>
+          {paying ? 'Conectando con Mercado Pago…' : confirming ? 'Confirmando el pago…' : 'Pagar con Mercado Pago'}
+        </button>
+        <button type="button" class="btn-outline continue" onclick={editAgain} disabled={paying}>Volver a editar</button>
       </form>
     </div>
   {:else}
