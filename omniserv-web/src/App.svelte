@@ -22,6 +22,8 @@
   import Contratar from './views/Contratar.svelte';
   import TiendaCliente from './views/TiendaCliente.svelte';
   import GaleriaPlantillas from './views/GaleriaPlantillas.svelte';
+  import SectionSkeleton from './views/SectionSkeleton.svelte';
+  import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
   let tab = $state<Tab>('inicio');
@@ -29,7 +31,14 @@
   let showGallery = $state(false);
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
+  let dataReady = $state(false);
   let showPlan = $state(false);
+
+  function isAppPath(path: string) {
+    const clean = path.replace(/\/+$/, '') || '/';
+    return clean === '/' || clean === '/index.html';
+  }
+  let missing = $state(!isAppPath(location.pathname));
 
   let pendingOutbox = $state(0);
 
@@ -103,6 +112,12 @@
     devices = await wrap(api<Device[]>('/auth/devices'), []);
     tenant = await wrap(api<TenantSettings>('/tenant'), null);
     if (tenant && user) user = { ...user, modules: tenant.modules };
+    dataReady = true;
+  }
+
+  function goHome() {
+    history.replaceState({}, '', '/');
+    missing = false;
   }
 
   onMount(async () => {
@@ -537,8 +552,10 @@
   })());
 </script>
 
-{#if loading}
-  <div class="boot">Cargando OmniServ…</div>
+{#if missing}
+  <NotFound onHome={goHome} />
+{:else if loading}
+  <SectionSkeleton kind="inicio" frame />
 {:else if showPlan}
   <Contratar onBack={() => (showPlan = false)} />
 {:else if showGallery}
@@ -685,7 +702,9 @@
         </header>
       {/if}
       <div class="body">
-        {#if tab === 'inicio'}
+        {#if !dataReady}
+          <SectionSkeleton kind={tab} />
+        {:else if tab === 'inicio'}
           <Inicio {overview} {appointments} {shift} onGoto={(t) => (tab = t)} onOpenShift={askOpenShift} />
         {:else if tab === 'pos'}
           <Pos
@@ -800,7 +819,6 @@
 {/if}
 
 <style>
-  .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
   .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .login-card { width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--divider-subtle); border-radius: 4px; }
   .login-card form { display: flex; flex-direction: column; gap: 8px; }
