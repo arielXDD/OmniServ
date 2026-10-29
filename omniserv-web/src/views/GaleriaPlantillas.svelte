@@ -12,8 +12,9 @@
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import {
     Sparkles, ShoppingBag, ArrowRight, Search, ExternalLink, Shield,
-    Sliders, Store, Smartphone, Monitor, Zap, Users, FileText, Truck,
-    Headphones, ChevronRight, Flame
+    SlidersHorizontal, Store, Smartphone, Monitor, Zap, Users,
+    Headphones, Home, Package, ChartLine, Settings, Menu, Signal, Wifi,
+    BatteryFull, ChevronDown, User, ShoppingCart, MonitorSmartphone, Ellipsis
   } from 'lucide-svelte';
 
   interface Props {
@@ -31,7 +32,9 @@
   let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let filterSurface = $state<'all' | 'phone' | 'web'>('all');
+  let filterCategory = $state<'all' | 'comercio' | 'servicios' | 'ventas' | 'digital'>('all');
   let searchQuery = $state('');
+  let activeNav = $state<'inicio' | 'planes' | 'negocios' | 'dispositivos'>('inicio');
 
   // Catálogo completo de plantillas sincronizado con los servicios y planes
   const templates = [
@@ -195,44 +198,114 @@
     },
   ];
 
+  const categoryById: Record<string, 'comercio' | 'servicios' | 'ventas' | 'digital'> = {
+    'inventario-movil': 'comercio',
+    'cobro-piso': 'ventas',
+    'agenda-staff': 'servicios',
+    'ruta-reparto': 'digital',
+    'cocina-mano': 'servicios',
+    'corte-turno': 'ventas',
+    'tablero-dueno': 'ventas',
+    'compras-prov': 'comercio',
+    'personal-turnos': 'servicios',
+    'listas-precio': 'comercio',
+    'conteo-escritorio': 'comercio',
+    'tienda-ecommerce': 'comercio',
+    'portal-citas': 'servicios',
+    'menu-qr': 'servicios',
+    'catalogo-b2b': 'ventas',
+    vitrina: 'comercio',
+    encargo: 'comercio',
+    'tu-cuenta': 'digital',
+    'taller-pos': 'servicios',
+  };
+
+  const categories = [
+    { id: 'comercio' as const, title: 'Comercio', desc: 'Plantillas y herramientas para tiendas y negocios minoristas.', icon: Store, tone: 'blue' },
+    { id: 'servicios' as const, title: 'Servicios', desc: 'Soluciones para profesionales y prestadores de servicios.', icon: User, tone: 'green' },
+    { id: 'ventas' as const, title: 'Ventas', desc: 'Optimiza tu proceso de ventas y atención al cliente.', icon: ShoppingCart, tone: 'violet' },
+    { id: 'digital' as const, title: 'Digital', desc: 'Herramientas digitales para llevar tu negocio al siguiente nivel.', icon: Monitor, tone: 'peach' },
+  ];
+
   const filteredTemplates = $derived(
     templates.filter(t => {
       const matchSide = filterSide === 'all' || t.side === filterSide;
       const matchSurface = filterSurface === 'all' || t.surface === filterSurface;
-      const matchSearch = !searchQuery || t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.summary.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchSide && matchSurface && matchSearch;
+      const cat = categoryById[t.id];
+      const matchCategory = filterCategory === 'all' || cat === filterCategory;
+      const catTitle = categories.find((c) => c.id === cat)?.title ?? '';
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch = !q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q) || catTitle.toLowerCase().includes(q);
+      return matchSide && matchSurface && matchCategory && matchSearch;
     })
   );
 
-  // Selección destacada ("Más populares") mostrada en tarjetas limpias.
-  const featured = [
-    { id: 'tablero-dueno', title: 'Tablero del día', desc: 'Lo que el dueño mira al abrir: vendido hoy, tickets abiertos y lo que se está acabando.', icon: Store, badge: 'WEB' },
-    { id: 'compras-prov', title: 'Compras y proveedores', desc: 'Pedidos a proveedores, qué ya llegó y qué sigue en camino.', icon: Truck, badge: 'WEB' },
-    { id: 'personal-turnos', title: 'Personal y turnos', desc: 'Quién entra hoy, en qué horario y en qué lugar del negocio.', icon: Users, badge: 'WEB' },
-    { id: 'listas-precio', title: 'Listas de precios', desc: 'Precio de mostrador y de mayoreo en la misma hoja, para corregirlo sin salir del escritorio.', icon: FileText, badge: 'WEB' },
-    { id: 'conteo-escritorio', title: 'Conteos y mermas', desc: 'Lo que dice el sistema contra lo contado en anaquel, con la diferencia a la vista.', icon: Sliders, badge: 'WEB' },
-    { id: 'tienda-ecommerce', title: 'Tienda Online & Escaparate', desc: 'Catálogo de productos y servicios con carrito, cálculo de IVA y selección de envío y pago en línea.', icon: ShoppingBag, badge: 'MÁS POPULAR' },
-  ];
-
-  // Abre una plantilla por id: las de estudio (negocio) usan negocioId; el resto, su target.
   function launch(t: { id: string; target?: ViewMode; studio?: boolean }) {
     if ('studio' in t && (t as any).studio) negocioId = t.id;
     else if (t.target) activeView = t.target;
   }
 
-  function openCard(id: string) {
-    const t = templates.find((x) => x.id === id);
-    if (t) launch(t as any);
-  }
-
   function scrollTo(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  function goNav(id: 'inicio' | 'planes' | 'negocios' | 'dispositivos') {
+    activeNav = id;
+    if (id === 'inicio') {
+      filterSide = 'all';
+      filterCategory = 'all';
+      filterSurface = 'all';
+      scrollTo('inicio');
+      return;
+    }
+    if (id === 'negocios') {
+      filterSide = 'negocio';
+      filterCategory = 'all';
+    }
+    if (id === 'dispositivos' || id === 'planes') {
+      filterSide = 'all';
+      filterCategory = 'all';
+    }
+    scrollTo('todas');
+  }
+
+  function openCategory(id: 'comercio' | 'servicios' | 'ventas' | 'digital') {
+    filterCategory = id;
+    filterSide = 'all';
+    filterSurface = 'all';
+    activeNav = 'inicio';
+    scrollTo('todas');
+  }
+
+  function runSearch() {
+    filterCategory = 'all';
+    filterSide = 'all';
+    filterSurface = 'all';
+    scrollTo('todas');
+  }
+
+  function exploreAll() {
+    searchQuery = '';
+    filterCategory = 'all';
+    filterSide = 'all';
+    filterSurface = 'all';
+    scrollTo('todas');
+  }
+
+  function backToPos() {
+    if (onBack) onBack();
+    else window.location.assign('http://localhost:5173');
+  }
 </script>
 
-<svelte:head>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" />
-</svelte:head>
+{#snippet brandMark()}
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="2.5" y="2.5" width="8.2" height="8.2" rx="2.2" />
+    <rect x="13.3" y="2.5" width="8.2" height="8.2" rx="2.2" />
+    <rect x="2.5" y="13.3" width="8.2" height="8.2" rx="2.2" />
+    <rect x="13.3" y="13.3" width="8.2" height="8.2" rx="2.2" opacity="0.45" />
+  </svg>
+{/snippet}
 
 {#if negocioId}
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
@@ -258,125 +331,232 @@
   <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
 {:else}
   <div class="landing" id="inicio">
-    <!-- Barra de navegación -->
-    <header class="site-nav">
-      <div class="nav-inner">
-        <div class="brand">
-          <div class="brand-logo"><img src="/logo_sinfondo.png" alt="OmniServ" /></div>
-          <span class="brand-title">OmniServ <span class="brand-sep">-</span> <span class="brand-sub-inline">servicios y plantillas</span></span>
-        </div>
+    <div class="hero-stage">
+      <div class="hero-arc" aria-hidden="true"></div>
+      <header class="site-nav">
+        <div class="nav-inner">
+          <div class="brand">
+            <span class="mark">{@render brandMark()}</span>
+            <span class="brand-text">
+              <span class="brand-name">OmniServ</span>
+              <span class="brand-sub">Servicios &amp; Plantillas</span>
+            </span>
+          </div>
 
-        <nav class="nav-links">
-          <button type="button" class="nav-link active" onclick={() => scrollTo('inicio')}>Inicio</button>
-          <button type="button" class="nav-link" onclick={() => scrollTo('populares')}>Planes</button>
-          <button type="button" class="nav-link" onclick={() => { filterSide = 'negocio'; scrollTo('todas'); }}>Negocios</button>
-          <button type="button" class="nav-link" onclick={() => scrollTo('todas')}>Dispositivos</button>
-        </nav>
+          <nav class="nav-links" aria-label="Secciones">
+            <button type="button" class="nav-link" class:active={activeNav === 'inicio'} aria-current={activeNav === 'inicio' ? 'page' : undefined} onclick={() => goNav('inicio')}>Inicio</button>
+            <button type="button" class="nav-link" class:active={activeNav === 'planes'} aria-current={activeNav === 'planes' ? 'page' : undefined} onclick={() => goNav('planes')}>Planes</button>
+            <button type="button" class="nav-link" class:active={activeNav === 'negocios'} aria-current={activeNav === 'negocios' ? 'page' : undefined} onclick={() => goNav('negocios')}>Negocios</button>
+            <button type="button" class="nav-link" class:active={activeNav === 'dispositivos'} aria-current={activeNav === 'dispositivos' ? 'page' : undefined} onclick={() => goNav('dispositivos')}>Dispositivos</button>
+          </nav>
 
-        <div class="nav-actions">
-          <button type="button" class="btn-plan" onclick={() => (activeView = 'arma-tu-plan')}>
-            <Sliders size={16} />
-            <span>Arma tu plan</span>
-          </button>
-          <a href="http://localhost:5173" target="_blank" rel="noreferrer" class="btn-pos">
-            <ExternalLink size={15} />
-            <span>Volver a OmniServ Web (POS)</span>
-          </a>
-        </div>
-      </div>
-    </header>
-
-    <!-- Hero -->
-    <section class="hero">
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <span class="hero-pill"><Sparkles size={14} /> +100 plantillas y servicios</span>
-          <h1 class="hero-title">Gestiona tu negocio<br />con soluciones <span class="accent">reales.</span></h1>
-          <p class="hero-sub">Encuentra plantillas y servicios listos para usar, diseñados para ayudarte a vender, organizar y hacer crecer tu negocio.</p>
-
-          <div class="hero-search">
-            <Search size={20} class="hs-ico" />
-            <input
-              type="text"
-              bind:value={searchQuery}
-              placeholder="Buscar plantilla por nombre o categoría..."
-              onkeydown={(e) => { if (e.key === 'Enter') scrollTo('todas'); }}
-            />
-            <button type="button" class="hs-go" aria-label="Buscar" onclick={() => scrollTo('todas')}>
-              <ArrowRight size={20} />
+          <div class="nav-actions">
+            <button type="button" class="btn-plan" onclick={() => (activeView = 'arma-tu-plan')}>
+              <SlidersHorizontal size={16} />
+              <span>Arma tu plan</span>
+            </button>
+            <button type="button" class="btn-pos" onclick={backToPos}>
+              <span>Volver a OmniServ Web (POS)</span>
+              <ExternalLink size={15} />
             </button>
           </div>
+        </div>
+      </header>
 
-          <div class="hero-features">
-            <div class="hf"><Zap size={18} /><span>Rápido y fácil<br />de implementar</span></div>
-            <div class="hf"><Shield size={18} /><span>Seguridad<br />garantizada</span></div>
-            <div class="hf"><Monitor size={18} /><span>Compatible en<br />todos tus dispositivos</span></div>
-            <div class="hf"><Headphones size={18} /><span>Soporte y<br />actualizaciones</span></div>
+      <section class="hero">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <span class="hero-pill"><Sparkles size={14} /> +100 plantillas y servicios</span>
+            <h1>Tu negocio, más <br />simple y <span class="fade">organizado.</span></h1>
+            <p class="hero-sub">Explora plantillas listas para usar, servicios digitales y herramientas que te ayudan a gestionar, vender y hacer crecer tu negocio.</p>
+
+            <form class="hero-search" onsubmit={(e) => { e.preventDefault(); runSearch(); }}>
+              <label class="sr-only" for="plantilla-search">Buscar plantilla por nombre o categoría</label>
+              <Search size={18} aria-hidden="true" />
+              <input
+                id="plantilla-search"
+                type="search"
+                bind:value={searchQuery}
+                placeholder="Buscar plantilla por nombre o categoría..."
+              />
+              <button type="submit" class="hs-go" aria-label="Buscar">
+                <ArrowRight size={18} />
+              </button>
+            </form>
+
+            <ul class="hero-features">
+              <li class="hf"><Zap size={18} aria-hidden="true" /><span>Rápido y fácil<br />de implementar</span></li>
+              <li class="hf"><Shield size={18} aria-hidden="true" /><span>Seguridad<br />garantizada</span></li>
+              <li class="hf"><MonitorSmartphone size={18} aria-hidden="true" /><span>Compatible en<br />todos tus dispositivos</span></li>
+              <li class="hf"><Headphones size={18} aria-hidden="true" /><span>Soporte y<br />actualizaciones</span></li>
+            </ul>
           </div>
-        </div>
 
-        <div class="hero-visual">
-          <div class="hero-blob"></div>
-          <img class="hero-img" src="/hero_devices.png" alt="OmniServ en laptop y teléfono" />
-          <div class="hero-note-wrapper">
-            <span class="hero-note-text">¡Tu negocio en un solo lugar!</span>
-            <svg class="hero-note-arrow" viewBox="0 0 70 50" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M 58 6 C 48 18, 30 28, 12 38" stroke="#dc2626" stroke-width="3" stroke-linecap="round" fill="none" />
-              <path d="M 24 28 L 10 38 L 20 46" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-            </svg>
-          </div>
-        </div>
-      </div>
-    </section>
+          <div class="stage" aria-hidden="true">
+            <div class="pedestal">
+              <div class="pedestal-top"></div>
+              <div class="pedestal-body"></div>
+            </div>
 
-    <!-- Más populares -->
-    <section class="popular" id="populares">
-      <div class="section-inner">
-        <span class="section-pill"><Flame size={14} /> Más populares</span>
-        <div class="section-head">
-          <h2>Planes y plantillas más populares</h2>
-          <button type="button" class="see-all" onclick={() => scrollTo('todas')}>
-            Ver todos los planes <ArrowRight size={16} />
-          </button>
-        </div>
-        <p class="section-sub">Las soluciones que más negocios están eligiendo.</p>
-
-        <div class="pop-grid">
-          {#each featured as card (card.id)}
-            {@const Icon = card.icon}
-            <button type="button" class="pop-card" onclick={() => openCard(card.id)}>
-              <div class="pop-top">
-                <span class="pop-icon"><Icon size={20} /></span>
-                <span class="pop-badge" class:hot={card.badge === 'MÁS POPULAR'}>{card.badge}</span>
+            <div class="laptop">
+              <div class="laptop-bezel">
+                <div class="laptop-screen">
+                  <aside class="d-side">
+                    <div class="d-brand">
+                      <span class="mark inv">{@render brandMark()}</span>
+                      <strong>OmniServ</strong>
+                    </div>
+                    <nav class="d-nav">
+                      <span class="d-item on"><Home size={14} /> Inicio</span>
+                      <span class="d-item"><ShoppingBag size={14} /> Ventas</span>
+                      <span class="d-item"><Users size={14} /> Clientes</span>
+                      <span class="d-item"><Package size={14} /> Inventario</span>
+                      <span class="d-item"><ChartLine size={14} /> Reportes</span>
+                      <span class="d-item"><Settings size={14} /> Configuración</span>
+                    </nav>
+                  </aside>
+                  <div class="d-main">
+                    <header class="d-top">
+                      <span></span>
+                      <span class="d-user"><span class="d-avatar">AG</span> Ariel Guevara <ChevronDown size={12} /></span>
+                    </header>
+                    <h2>Hola, Bienvenido</h2>
+                    <p>Aquí tienes un resumen de tu negocio.</p>
+                    <div class="d-stats">
+                      <article>
+                        <span>Ventas de hoy</span>
+                        <strong>$12,480</strong>
+                        <em>+ 12%</em>
+                      </article>
+                      <article>
+                        <span>Clientes nuevos</span>
+                        <strong>48</strong>
+                        <em>+ 9%</em>
+                      </article>
+                      <article>
+                        <span>Productos vendidos</span>
+                        <strong>124</strong>
+                        <em>+ 15%</em>
+                      </article>
+                    </div>
+                    <div class="d-chart">
+                      <div class="d-chart-head">
+                        <strong>Ventas</strong>
+                        <span>Últimos 7 días <ChevronDown size={11} /></span>
+                      </div>
+                      <svg viewBox="0 0 340 128" class="d-line">
+                        <text x="0" y="16">100</text>
+                        <text x="0" y="42">80</text>
+                        <text x="0" y="68">60</text>
+                        <text x="0" y="100">20</text>
+                        <text x="0" y="122">0</text>
+                        <path d="M36 96 C 54 92, 66 74, 84 80 C 104 86, 112 60, 132 66 C 154 72, 162 50, 184 56 C 206 62, 216 38, 238 44 C 262 50, 274 30, 298 28 C 316 26, 326 16, 336 12" />
+                      </svg>
+                      <div class="d-days"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="laptop-chin"></div>
               </div>
-              <h3 class="pop-title">{card.title}</h3>
-              <p class="pop-desc">{card.desc}</p>
-              <span class="pop-go" aria-hidden="true"><ChevronRight size={18} /></span>
-            </button>
-          {/each}
+            </div>
+
+            <div class="phone">
+              <div class="phone-screen">
+                <div class="p-status"><span>9:41</span><span class="p-sys"><Signal size={11} /><Wifi size={11} /><BatteryFull size={13} /></span></div>
+                <div class="p-head">
+                  <span class="mark inv">{@render brandMark()}</span>
+                  <strong>OmniServ</strong>
+                  <Menu size={16} />
+                </div>
+                <h3>Hola, Ariel</h3>
+                <p>Tu negocio en<br />un solo lugar.</p>
+                <article class="p-card">
+                  <div class="p-card-top"><span>Ventas de hoy</span><em>+ 12%</em></div>
+                  <strong>$12,480</strong>
+                  <svg viewBox="0 0 148 56" class="p-line">
+                    <path d="M2 42 C 16 40, 22 30, 36 34 C 52 38, 56 22, 72 26 C 88 30, 94 16, 110 20 C 124 24, 132 12, 146 10" />
+                  </svg>
+                </article>
+                <nav class="p-tab">
+                  <span class="on"><Home size={14} /> Inicio</span>
+                  <span><User size={14} /> Clientes</span>
+                  <span><Ellipsis size={14} /> Más</span>
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="solutions" id="soluciones" aria-labelledby="soluciones-title">
+      <div class="solutions-inner">
+        <div class="sol-copy">
+          <p class="eyebrow">Plantillas y servicios <span></span></p>
+          <h2 id="soluciones-title">Soluciones para cada<br /><span class="sol-line">necesidad de tu <span>negocio.</span></span></h2>
+          <p>Encuentra la plantilla o servicio ideal y empieza a crear, organizar y gestionar tu negocio de forma fácil y profesional.</p>
+          <button type="button" class="explore" onclick={exploreAll}>
+            Explorar todas las categorías <ArrowRight size={16} />
+          </button>
+        </div>
+
+        <div class="sol-right">
+          <dl class="stats">
+            <div><dt>+100</dt><dd>Plantillas y servicios</dd></div>
+            <div><dt>6</dt><dd>Categorías principales</dd></div>
+            <div><dt>99.9%</dt><dd>Disponibilidad</dd></div>
+            <div><dt>24/7</dt><dd>Soporte técnico</dd></div>
+          </dl>
+
+          <div class="cat-grid">
+            {#each categories as card (card.id)}
+              {@const Icon = card.icon}
+              <button type="button" class="cat-card {card.tone}" onclick={() => openCategory(card.id)}>
+                <span class="cat-ico"><Icon size={20} /></span>
+                <span class="cat-title">{card.title}</span>
+                <span class="cat-desc">{card.desc}</span>
+                <span class="cat-go" aria-hidden="true"><ArrowRight size={16} /></span>
+              </button>
+            {/each}
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Todas las plantillas (catálogo completo + filtros) -->
     <section class="all" id="todas">
       <div class="section-inner">
         <div class="section-head">
-          <h2>Todas las plantillas y servicios</h2>
+          <h2>
+            {#if filterCategory === 'all'}
+              Todas las plantillas y servicios
+            {:else}
+              {categories.find((c) => c.id === filterCategory)?.title}
+            {/if}
+          </h2>
         </div>
 
         <div class="filters">
-          <div class="filter-group">
-            <button type="button" class="chip" class:on={filterSide === 'all'} onclick={() => (filterSide = 'all')}>Todas ({templates.length})</button>
-            <button type="button" class="chip" class:on={filterSide === 'consumidor'} onclick={() => (filterSide = 'consumidor')}>Para clientes ({templates.filter(t => t.side === 'consumidor').length})</button>
-            <button type="button" class="chip" class:on={filterSide === 'negocio'} onclick={() => (filterSide = 'negocio')}>Para el negocio ({templates.filter(t => t.side === 'negocio').length})</button>
+          <div class="filter-group" role="group" aria-label="Destino">
+            <button type="button" class="chip" class:on={filterSide === 'all'} aria-pressed={filterSide === 'all'} onclick={() => (filterSide = 'all')}>Todas ({templates.length})</button>
+            <button type="button" class="chip" class:on={filterSide === 'consumidor'} aria-pressed={filterSide === 'consumidor'} onclick={() => (filterSide = 'consumidor')}>Para clientes ({templates.filter(t => t.side === 'consumidor').length})</button>
+            <button type="button" class="chip" class:on={filterSide === 'negocio'} aria-pressed={filterSide === 'negocio'} onclick={() => (filterSide = 'negocio')}>Para el negocio ({templates.filter(t => t.side === 'negocio').length})</button>
           </div>
-          <div class="filter-group">
-            <button type="button" class="chip" class:on={filterSurface === 'all'} onclick={() => (filterSurface = 'all')}>Todos</button>
-            <button type="button" class="chip" class:on={filterSurface === 'phone'} onclick={() => (filterSurface = 'phone')}><Smartphone size={14} /> Teléfono</button>
-            <button type="button" class="chip" class:on={filterSurface === 'web'} onclick={() => (filterSurface = 'web')}><Monitor size={14} /> Web</button>
+          <div class="filter-group" role="group" aria-label="Dispositivo">
+            <button type="button" class="chip" class:on={filterSurface === 'all'} aria-pressed={filterSurface === 'all'} onclick={() => (filterSurface = 'all')}>Todos</button>
+            <button type="button" class="chip" class:on={filterSurface === 'phone'} aria-pressed={filterSurface === 'phone'} onclick={() => (filterSurface = 'phone')}><Smartphone size={14} /> Teléfono</button>
+            <button type="button" class="chip" class:on={filterSurface === 'web'} aria-pressed={filterSurface === 'web'} onclick={() => (filterSurface = 'web')}><Monitor size={14} /> Web</button>
+          </div>
+          <div class="filter-group" role="group" aria-label="Categoría">
+            <button type="button" class="chip" class:on={filterCategory === 'all'} aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}>Todas las categorías</button>
+            {#each categories as c (c.id)}
+              <button type="button" class="chip" class:on={filterCategory === c.id} aria-pressed={filterCategory === c.id} onclick={() => (filterCategory = c.id)}>{c.title}</button>
+            {/each}
           </div>
         </div>
+
+        {#if filteredTemplates.length === 0}
+          <p class="empty">Ninguna plantilla coincide con esa búsqueda.</p>
+        {/if}
 
         <div class="all-grid">
           {#each filteredTemplates as t (t.id)}
@@ -410,310 +590,431 @@
 <style>
   .landing {
     min-height: 100vh;
-    background: #ffffff;
-    color: #0f172a;
+    background: #f4f6f8;
+    color: #121826;
     font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-    scroll-behavior: smooth;
   }
   .landing :global(*) { box-sizing: border-box; }
-
-  /* ---------- Nav ---------- */
-  .site-nav {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: saturate(180%) blur(8px);
-    border-bottom: 1px solid #eef1f6;
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
+
+  .hero-stage {
+    position: relative;
+    color: #f7f8fb;
+    background:
+      radial-gradient(48% 70% at 96% -12%, rgba(255, 255, 255, 0.34), transparent 46%),
+      radial-gradient(36% 42% at 78% 0%, rgba(226, 232, 240, 0.12), transparent 62%),
+      linear-gradient(180deg, #161d26 0%, #0e141b 68%, #10161c 100%);
+    overflow: hidden;
+  }
+  .hero-arc {
+    position: absolute;
+    width: 880px; height: 880px;
+    right: -240px; top: -360px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.2), rgba(255,255,255,0.04) 40%, transparent 66%);
+    pointer-events: none;
+  }
+
+  .site-nav { position: relative; z-index: 2; }
   .nav-inner {
-    max-width: 1280px;
+    position: relative;
+    max-width: 1500px;
     margin: 0 auto;
-    padding: 14px 28px;
+    padding: 20px 36px 4px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 20px;
   }
   .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .brand-logo {
-    width: 44px; height: 44px; flex: none;
-    background: #0f172a; border-radius: 12px;
-    display: flex; align-items: center; justify-content: center; padding: 8px;
+  .mark {
+    width: 42px; height: 42px; flex: none;
+    display: grid; place-items: center;
+    background: #f4f6f8; color: #1b2128;
+    border-radius: 12px;
   }
-  .brand-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
-  .brand-title {
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: -0.3px;
-    color: #0f172a;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
+  .mark :global(svg) { width: 22px; height: 22px; display: block; }
+  .mark :global(rect) { fill: currentColor; }
+  .mark.inv {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: #1b2128; color: #fff;
   }
-  .brand-sep {
-    color: #94a3b8;
-    font-weight: 500;
-  }
-  .brand-sub-inline {
-    font-size: 14px;
-    font-weight: 600;
-    color: #475569;
-  }
+  .mark.inv :global(svg) { width: 13px; height: 13px; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-name { font-size: 16px; font-weight: 800; letter-spacing: -0.03em; color: #fff; }
+  .brand-sub { font-size: 12px; font-weight: 500; color: #b4bdc8; }
 
-  .nav-links { display: flex; gap: 6px; margin-left: auto; }
+  .nav-links {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px;
+  }
   .nav-link {
     background: none; border: none; cursor: pointer;
-    font-size: 14px; font-weight: 600; color: #475569;
-    padding: 6px 10px; border-radius: 8px;
+    color: #d5dbe3; font-size: 15px; font-weight: 500;
+    min-height: 44px; padding: 8px 14px;
     position: relative;
   }
-  .nav-link:hover { color: #0f172a; }
-  .nav-link.active { color: #0f172a; }
+  .nav-link:hover { color: #fff; }
+  .nav-link.active { color: #fff; font-weight: 600; }
   .nav-link.active::after {
-    content: ''; position: absolute; left: 10px; right: 10px; bottom: -2px;
-    height: 2px; background: #0f172a; border-radius: 2px;
+    content: '';
+    position: absolute; left: 14px; right: 14px; bottom: 6px;
+    height: 2px; border-radius: 2px; background: #fff;
   }
-
-  .nav-actions { display: flex; align-items: center; gap: 10px; }
+  .nav-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-left: auto; }
   .btn-plan, .btn-pos {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13.5px; font-weight: 700; cursor: pointer;
-    padding: 10px 16px; border-radius: 10px; text-decoration: none;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 16px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
-  .btn-plan { background: #fde68a; color: #1f2937; border: 1px solid #fcd34d; }
-  .btn-plan:hover { background: #fcd34d; transform: translateY(-1px); }
-  .btn-pos { background: #0f172a; color: #fff; border: 1px solid #0f172a; }
-  .btn-pos:hover { background: #1e293b; transform: translateY(-1px); }
+  .btn-plan { background: #f6f3ee; color: #1c1c1c; border: 1px solid #f6f3ee; }
+  .btn-plan:hover { background: #fff; }
+  .btn-pos { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.42); }
+  .btn-pos:hover { background: rgba(255,255,255,0.06); }
 
-  /* ---------- Hero ---------- */
-  .hero { background: #ffffff; padding: 40px 28px 64px; }
+  .hero { position: relative; z-index: 1; }
   .hero-inner {
-    max-width: 1280px; margin: 0 auto;
-    display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center;
+    max-width: 1500px; margin: 0 auto;
+    padding: 12px 36px 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(460px, 1fr);
+    gap: 32px; align-items: center;
   }
   .hero-pill {
-    display: inline-flex; align-items: center; gap: 7px;
-    background: #eef2ff; color: #4f46e5;
-    font-size: 12.5px; font-weight: 700;
-    padding: 6px 14px; border-radius: 999px; margin-bottom: 22px;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #e7edf3; font-size: 13px; font-weight: 600;
   }
-  .hero-title {
-    font-size: clamp(38px, 5vw, 62px); font-weight: 800;
-    letter-spacing: -1.5px; line-height: 1.04; margin: 0 0 18px;
+  .hero-copy h1 {
+    margin: 20px 0 18px;
+    font-size: clamp(50px, 4.4vw, 66px);
+    font-weight: 800; letter-spacing: -0.038em; line-height: 1.12; color: #f7f8fb;
   }
-  .hero-title .accent {
-    background: linear-gradient(90deg, #2563eb, #4f46e5);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  .fade { color: #e7eef5; }
+  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    .fade {
+      background: linear-gradient(100deg, #ffffff 8%, #eef3f8 72%, #d5dee8 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
   }
-  .hero-sub { font-size: 18px; color: #64748b; line-height: 1.5; margin: 0 0 28px; max-width: 520px; }
-
+  .hero-sub {
+    margin: 0 0 26px; max-width: 500px;
+    color: #c9d2dc; font-size: 17px; line-height: 1.7; font-weight: 450;
+  }
   .hero-search {
-    display: flex; align-items: center; gap: 10px;
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 16px;
-    padding: 8px 8px 8px 16px; box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.18);
-    max-width: 560px;
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; max-width: 540px; min-height: 58px;
+    padding: 6px 6px 6px 16px; border-radius: 999px;
+    background: #f4f6f8; color: #98a2ae;
+    box-shadow: 0 16px 40px -24px rgba(0,0,0,0.7);
   }
-  :global(.hs-ico) { color: #94a3b8; flex: none; }
   .hero-search input {
-    flex: 1; border: none; outline: none; background: transparent;
-    font-size: 15.5px; color: #0f172a; padding: 8px 4px;
+    flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+    color: #121826; font-size: 15px; font-family: inherit; padding: 8px 4px;
   }
-  .hero-search input::placeholder { color: #9aa6b6; }
+  .hero-search input::placeholder { color: #9aa6b2; }
   .hs-go {
-    flex: none; width: 48px; height: 48px; border-radius: 12px;
-    background: #0f172a; color: #fff; border: none; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: background 0.12s ease, transform 0.12s ease;
+    width: 44px; height: 44px; flex: none; border: none; border-radius: 50%;
+    background: #1a2129; color: #fff; cursor: pointer;
+    display: grid; place-items: center;
   }
-  .hs-go:hover { background: #1e293b; transform: translateX(2px); }
+  .hs-go:hover { background: #0e141b; }
+  .hero-features {
+    list-style: none; margin: 32px 0 8px; padding: 0;
+    display: grid; grid-template-columns: 1.02fr 0.92fr 1.38fr 1.05fr;
+    max-width: none; gap: 0;
+  }
+  .hf {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 0 8px; color: #e4ebf2;
+    border-left: 1px solid rgba(255,255,255,0.14);
+  }
+  .hf:first-child { border-left: none; padding-left: 0; }
+  .hf :global(svg) { flex: none; margin-top: 1px; }
+  .hf span { font-size: 13px; font-weight: 600; line-height: 1.35; letter-spacing: -0.015em; color: #e4ebf2; }
 
-  .hero-features { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 30px; }
-  .hf { display: flex; align-items: center; gap: 10px; color: #0f172a; }
-  .hf :global(svg) { color: #0f172a; flex: none; }
-  .hf span { font-size: 12.5px; font-weight: 600; color: #475569; line-height: 1.3; }
-
-  .hero-visual { position: relative; display: flex; justify-content: center; align-items: center; }
-  .hero-blob {
-    position: absolute; inset: -6% 0 0 6%;
-    background: radial-gradient(60% 60% at 60% 40%, #eef2ff 0%, rgba(238, 242, 255, 0) 70%);
-    border-radius: 50%; z-index: 0;
+  .stage { position: relative; height: 508px; min-width: 0; }
+  .pedestal {
+    position: absolute; left: -8%; right: -6%; bottom: -24px; height: 128px;
+    z-index: 0; pointer-events: none;
   }
-  .hero-img {
-    position: relative; z-index: 1; width: 100%; max-width: 620px;
-    display: block;
-    filter: drop-shadow(0 26px 36px rgba(15, 23, 42, 0.28)) drop-shadow(0 10px 14px rgba(15, 23, 42, 0.18));
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  .pedestal-top {
+    position: absolute; left: 4%; right: 2%; top: 0; height: 58px; z-index: 2;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 38%, #e4eaef 0%, #b4bdc6 22%, #7d868e 55%, #4a525a 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), 0 12px 18px rgba(0,0,0,0.2);
   }
-  .hero-img:hover {
-    transform: translateY(-4px);
+  .pedestal-body {
+    position: absolute; left: 8%; right: 6%; top: 26px; bottom: 0; height: auto; margin: 0; z-index: 1;
+    background: linear-gradient(180deg, #8b949c 0%, #5c656d 16%, #343b42 46%, #161b20 100%);
+    border-radius: 0 0 50% 50% / 0 0 30% 30%;
   }
-  .hero-note-wrapper {
-    position: absolute;
-    top: -12px;
-    right: -10px;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
+  .laptop {
+    position: absolute; z-index: 1; left: 0; bottom: 76px; width: calc(100% - 108px);
+    filter: drop-shadow(0 26px 14px rgba(0,0,0,0.34));
   }
-  .hero-note-text {
-    background: #ffffff;
-    color: #0f172a;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 3px 3px 0px #0f172a;
-    padding: 6px 14px;
-    font-family: 'Caveat', 'Segoe Print', cursive, sans-serif;
-    font-size: 19px;
-    font-weight: 700;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-    transform: rotate(3deg);
-    white-space: nowrap;
+  .laptop-bezel {
+    background: linear-gradient(180deg, #2a3038, #14181d);
+    border: 1px solid #3a424c;
+    border-radius: 16px 16px 12px 12px;
+    padding: 8px 8px 0;
   }
-  .hero-note-arrow {
-    width: 62px;
-    height: 44px;
-    margin-top: -4px;
-    margin-right: 18px;
-    transform: rotate(5deg);
-    filter: drop-shadow(1px 2px 0px rgba(15, 23, 42, 0.2));
+  .laptop-screen {
+    background: #f3f5f7; color: #1c2430;
+    border-radius: 8px 8px 0 0;
+    height: 372px; overflow: hidden;
+    display: grid; grid-template-columns: 136px minmax(0, 1fr);
   }
-
-  /* ---------- Secciones (populares / todas) ---------- */
-  .popular { background: #f8fafc; border-top: 1px solid #eef1f6; padding: 56px 28px; }
-  .all { background: #ffffff; padding: 56px 28px 72px; }
-  .section-inner { max-width: 1280px; margin: 0 auto; }
-  .section-pill {
-    display: inline-flex; align-items: center; gap: 7px;
-    background: #fef3c7; color: #92400e;
-    font-size: 12.5px; font-weight: 700;
-    padding: 6px 14px; border-radius: 999px; margin-bottom: 16px;
+  .laptop-chin {
+    height: 13px; position: relative;
+    background: linear-gradient(180deg, #2c333b, #12161a);
+    border-radius: 0 0 10px 10px;
   }
-  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .section-head h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.8px; margin: 0; }
-  .see-all {
+  .laptop-chin::after {
+    content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+    width: 64px; height: 5px; background: #0c0f13; border-radius: 0 0 8px 8px;
+  }
+  .d-side { background: #f7f8fa; border-right: 1px solid #e7ebf0; padding: 16px 10px 12px; }
+  .d-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .d-brand strong { font-size: 13px; letter-spacing: -0.02em; }
+  .d-nav { display: flex; flex-direction: column; gap: 2px; }
+  .d-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; color: #66707c;
+    padding: 7px 8px; border-radius: 8px; white-space: nowrap;
+  }
+  .d-item.on { background: #eceff3; color: #1c2430; }
+  .d-main { padding: 14px 58px 12px 16px; min-width: 0; }
+  .d-top { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .d-user {
     display: inline-flex; align-items: center; gap: 6px;
-    background: none; border: none; cursor: pointer;
-    font-size: 14px; font-weight: 700; color: #0f172a;
+    font-size: 12px; font-weight: 700; color: #334155;
   }
-  .see-all:hover { color: #2563eb; }
-  .section-sub { font-size: 15px; color: #64748b; margin: 8px 0 28px; }
+  .d-avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #d9dee6; color: #334155;
+    display: grid; place-items: center; font-size: 9px; font-weight: 800;
+  }
+  .d-main h2 { margin: 0; font-size: 20px; letter-spacing: -0.03em; line-height: 1.2; }
+  .d-main > p { margin: 4px 0 14px; font-size: 13px; line-height: 1.4; color: #8b95a3; }
+  .d-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .d-stats article {
+    background: #fff; border: 1px solid #eef1f4; border-radius: 12px; padding: 12px 8px 10px;
+  }
+  .d-stats span {
+    display: block;
+    font-size: 11.5px; color: #8b95a3; font-weight: 600; line-height: 1.3;
+    letter-spacing: -0.02em; white-space: nowrap;
+  }
+  .d-stats strong { display: block; margin-top: 6px; font-size: 18px; letter-spacing: -0.03em; line-height: 1.15; }
+  .d-stats em { font-style: normal; color: #1f9d57; font-size: 12px; font-weight: 700; }
+  .d-chart {
+    margin-top: 12px; background: #fff; border: 1px solid #eef1f4; border-radius: 12px; padding: 12px 12px 10px;
+  }
+  .d-chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .d-chart-head strong { font-size: 13px; }
+  .d-chart-head span { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #8b95a3; font-weight: 600; }
+  .d-line { width: 100%; height: 108px; display: block; }
+  .d-line text { font-size: 10px; fill: #b0b8c2; }
+  .d-line path { fill: none; stroke: #4f86e8; stroke-width: 2.4; stroke-linecap: round; }
+  .d-days {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    margin-left: 22px; font-size: 11px; color: #9aa3ae; text-align: center;
+  }
+  .phone {
+    position: absolute; z-index: 2; right: -12px; bottom: 66px; width: 168px;
+    background: #111418; border-radius: 28px; padding: 7px;
+    border: 1px solid #2c3138;
+    box-shadow: 0 22px 28px rgba(0,0,0,0.32);
+  }
+  .phone-screen {
+    background: #f7f8fa; color: #1c2430; border-radius: 22px;
+    min-height: 378px; padding: 10px 12px 0;
+    display: flex; flex-direction: column;
+  }
+  .p-status, .p-sys { display: flex; align-items: center; justify-content: space-between; }
+  .p-status { font-size: 11px; font-weight: 700; padding: 0 2px 8px; }
+  .p-sys { gap: 4px; }
+  .p-head { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; }
+  .p-head strong { font-size: 13px; }
+  .phone-screen h3 { margin: 16px 0 0; font-size: 16px; letter-spacing: -0.03em; line-height: 1.2; }
+  .phone-screen > p { margin: 4px 0 12px; font-size: 11px; line-height: 1.4; color: #8b95a3; }
+  .p-card { background: #fff; border: 1px solid #e8edf2; border-radius: 14px; padding: 10px 12px; }
+  .p-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .p-card-top span { font-size: 11px; color: #8b95a3; font-weight: 600; white-space: nowrap; }
+  .p-card-top em, .p-card strong { font-style: normal; }
+  .p-card-top em { color: #1f9d57; font-size: 11px; font-weight: 700; }
+  .p-card strong { display: block; margin: 6px 0 2px; font-size: 18px; letter-spacing: -0.03em; }
+  .p-line { width: 100%; height: 52px; display: block; }
+  .p-line path { fill: none; stroke: #4f86e8; stroke-width: 2; stroke-linecap: round; }
+  .p-tab {
+    margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid #e7ebf0; padding: 7px 0 8px; text-align: center;
+  }
+  .p-tab span {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 700; color: #98a2ae; line-height: 1.2;
+  }
+  .p-tab .on { color: #1c2430; }
 
-  .pop-grid {
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px;
+  .solutions { padding: 44px 36px 36px; background: #f7f8fa; }
+  .solutions-inner {
+    max-width: 1500px; margin: 0 auto;
+    display: grid; grid-template-columns: minmax(300px, 0.78fr) minmax(0, 1.28fr);
+    gap: 36px 56px; align-items: start;
   }
-  .pop-card {
-    position: relative; text-align: left; cursor: pointer;
-    background: #fff; border: 1px solid #ededf2; border-radius: 16px;
-    padding: 18px 18px 46px; display: flex; flex-direction: column; gap: 10px;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  .eyebrow {
+    display: flex; align-items: center; gap: 12px;
+    margin: 8px 0 0;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: #9aa8c0;
   }
-  .pop-card:hover {
-    transform: translateY(-3px); border-color: #dbe2ea;
-    box-shadow: 0 16px 30px -18px rgba(15, 23, 42, 0.3);
+  .eyebrow span { width: 42px; height: 1px; background: #d5dbe6; }
+  .sol-copy h2 {
+    margin: 16px 0 18px;
+    font-size: clamp(36px, 3.1vw, 48px);
+    font-weight: 800; letter-spacing: -0.035em; line-height: 1.16; color: #151b26;
   }
-  .pop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .pop-icon {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: #f1f5f9; color: #0f172a;
-    display: flex; align-items: center; justify-content: center; flex: none;
+  .sol-line { display: block; white-space: nowrap; }
+  .sol-copy h2 .sol-line span { color: #8b97ab; font-weight: 700; }
+  .sol-copy p { margin: 0 0 28px; max-width: 380px; color: #5d6b80; font-size: 16px; line-height: 1.65; }
+  .explore {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 46px; padding: 0 18px; border: none; border-radius: 999px;
+    background: #151b24; color: #fff; cursor: pointer;
+    font-size: 14px; font-weight: 650; font-family: inherit;
   }
-  .pop-badge {
-    font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em;
-    background: #f1f5f9; color: #64748b; padding: 3px 7px; border-radius: 999px;
+  .explore:hover { background: #0e141b; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    margin: 6px 0 22px;
   }
-  .pop-badge.hot { background: #fef3c7; color: #92400e; }
-  .pop-title { font-size: 15px; font-weight: 800; letter-spacing: -0.2px; margin: 2px 0 0; }
-  .pop-desc { font-size: 12.5px; color: #64748b; line-height: 1.45; margin: 0; }
-  .pop-go {
-    position: absolute; right: 16px; bottom: 14px;
-    width: 30px; height: 30px; border-radius: 999px;
-    border: 1px solid #e5e7eb; color: #0f172a;
-    display: flex; align-items: center; justify-content: center;
-    transition: background 0.15s ease, transform 0.15s ease;
+  .stats div { padding: 0 16px; border-left: 1px solid #e3e7ee; }
+  .stats div:first-child { border-left: none; padding-left: 2px; }
+  .stats dt { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: #151b26; }
+  .stats dd { margin: 8px 0 0; font-size: 14px; line-height: 1.35; color: #8b95a6; }
+  .cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  .cat-card {
+    display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+    min-height: 208px; padding: 22px 18px 16px;
+    background: #fff; border: 1px solid #eef1f5; border-radius: 22px;
+    box-shadow: 0 10px 28px -18px rgba(16, 24, 40, 0.35);
+    cursor: pointer; font-family: inherit; color: inherit;
   }
-  .pop-card:hover .pop-go { background: #0f172a; color: #fff; transform: translateX(2px); }
+  .cat-card:hover { border-color: #e2e8f0; box-shadow: 0 16px 32px -20px rgba(16, 24, 40, 0.4); }
+  .cat-ico {
+    width: 46px; height: 46px; border-radius: 50%;
+    display: grid; place-items: center; margin-bottom: 20px;
+  }
+  .blue .cat-ico { background: #e7eefc; color: #3e4f78; }
+  .green .cat-ico { background: #e5f6ea; color: #3c8f5c; }
+  .violet .cat-ico { background: #f3e9fb; color: #8b5cf6; }
+  .peach .cat-ico { background: #fde8df; color: #d26a45; }
+  .cat-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; line-height: 1.25; }
+  .cat-desc { font-size: 14px; line-height: 1.5; color: #7b8798; }
+  .cat-go {
+    margin-top: auto; align-self: flex-end;
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid #e6e8ee; display: grid; place-items: center; color: #1c2430;
+  }
+  .green .cat-go { background: #e7f6ec; border-color: transparent; color: #3c8f5c; }
 
-  /* Filtros chips */
-  .filters { display: flex; flex-wrap: wrap; gap: 18px; margin: 18px 0 26px; }
-  .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .all { background: #f4f6f8; padding: 12px 32px 64px; }
+  .section-inner { max-width: 1500px; margin: 0 auto; border-top: 1px solid #e6e9ef; padding-top: 48px; }
+  .section-head h2 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.03em; }
+  .filters { display: flex; flex-wrap: wrap; gap: 14px 18px; margin: 18px 0 22px; }
+  .filter-group { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px;
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
-    padding: 8px 14px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer;
-    transition: all 0.12s ease;
+    min-height: 40px; padding: 0 14px; border-radius: 999px;
+    background: #fff; border: 1px solid #e5e7eb; color: #475569;
+    font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
   }
   .chip:hover { border-color: #cbd5e1; }
-  .chip.on { background: #0f172a; color: #fff; border-color: #0f172a; }
-
-  /* Grid completo */
-  .all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .chip.on { background: #151b24; color: #fff; border-color: #151b24; }
+  .empty { margin: 0 0 16px; color: #64748b; }
+  .all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
   .tpl-card {
-    background: #fff; border: 1px solid #ededf2; border-radius: 16px;
-    padding: 20px; display: flex; flex-direction: column; gap: 10px;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    background: #fff; border: 1px solid #e8edf2; border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column; gap: 10px;
   }
-  .tpl-card:hover {
-    transform: translateY(-3px); border-color: #dbe2ea;
-    box-shadow: 0 16px 30px -18px rgba(15, 23, 42, 0.3);
-  }
+  .tpl-card:hover { border-color: #dbe2ea; box-shadow: 0 14px 28px -20px rgba(15, 23, 42, 0.35); }
   .tpl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tpl-badge {
-    font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em;
-    background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+    background: #f3f0e8; color: #6b5b3e; padding: 3px 8px; border-radius: 999px;
   }
-  .tpl-badge.hot { background: #dbeafe; color: #1e40af; }
+  .tpl-badge.hot { background: #e7eefc; color: #31456f; }
   .tpl-surface { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #94a3b8; }
-  .tpl-title { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.3; margin: 2px 0 0; }
-  .tpl-desc { font-size: 13px; color: #64748b; line-height: 1.5; margin: 0; flex: 1; }
+  .tpl-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+  .tpl-desc { margin: 0; flex: 1; font-size: 13.5px; line-height: 1.5; color: #64748b; }
   .tpl-plan {
     display: flex; align-items: center; gap: 7px;
-    font-size: 11.5px; font-weight: 600; color: #475569;
+    font-size: 12px; font-weight: 600; color: #475569;
     background: #f8fafc; border: 1px solid #eef1f6; border-radius: 10px; padding: 8px 10px;
   }
-  .tpl-plan :global(svg) { color: #059669; flex: none; }
   .tpl-btn {
-    margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    background: #0f172a; color: #fff; border: none; border-radius: 12px;
-    padding: 11px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer;
-    transition: background 0.12s ease, transform 0.12s ease;
+    min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: #151b24; color: #fff; border: none; border-radius: 12px;
+    font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer;
   }
-  .tpl-btn:hover { background: #1e293b; transform: translateY(-1px); }
-
+  .tpl-btn:hover { background: #0e141b; }
   .site-foot {
-    max-width: 1280px; margin: 0 auto; padding: 24px 28px 40px;
+    max-width: 1500px; margin: 0 auto; padding: 8px 36px 36px;
     display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    border-top: 1px solid #eef1f6; font-size: 13px; color: #94a3b8;
+    color: #94a3b8; font-size: 13px;
   }
-  .foot-link { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 700; color: #0f172a; }
-  .foot-link:hover { color: #2563eb; }
+  .foot-link { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 700; color: #151b26; font-family: inherit; min-height: 44px; }
+  .foot-link:hover { color: #31456f; }
 
-  /* ---------- Responsive ---------- */
-  @media (max-width: 1100px) {
-    .pop-grid { grid-template-columns: repeat(3, 1fr); }
+  .nav-link:focus-visible, .btn-plan:focus-visible, .btn-pos:focus-visible,
+  .hs-go:focus-visible, .explore:focus-visible, .cat-card:focus-visible,
+  .chip:focus-visible, .tpl-btn:focus-visible, .foot-link:focus-visible {
+    outline: 2px solid #8eb4f5; outline-offset: 3px;
   }
-  @media (max-width: 960px) {
-    .hero-inner { grid-template-columns: 1fr; gap: 32px; }
-    .hero-visual { order: -1; }
-    .nav-links { display: none; }
+  .hero-search:focus-within { box-shadow: 0 0 0 3px rgba(255,255,255,0.28); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .landing { scroll-behavior: auto; }
+    .cat-card, .tpl-card, .btn-plan, .btn-pos, .hs-go, .explore, .tpl-btn { transition: none; }
+  }
+
+  @media (max-width: 1360px) {
+    .nav-links { position: static; transform: none; }
+  }
+  @media (max-width: 1180px) {
+    .nav-links { position: static; transform: none; flex-wrap: wrap; }
+    .nav-inner { flex-wrap: wrap; }
+    .nav-actions { margin-left: 0; }
+    .hero-inner, .solutions-inner { grid-template-columns: 1fr; }
+    .hero-inner { align-items: center; }
+    .stage { height: 500px; max-width: 720px; }
+    .laptop { width: calc(100% - 100px); bottom: 76px; }
+    .phone { width: 156px; right: 0; bottom: 66px; }
+    .laptop-screen { height: 360px; }
+    .d-main { padding-right: 48px; }
+    .sol-line { white-space: normal; }
+    .cat-grid { grid-template-columns: 1fr 1fr; }
+    .hero-features { max-width: none; }
   }
   @media (max-width: 720px) {
-    .nav-inner { flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
-    .nav-actions { width: 100%; }
-    .btn-plan, .btn-pos { flex: 1; justify-content: center; }
-    .hero, .popular, .all { padding-left: 16px; padding-right: 16px; }
-    .pop-grid { grid-template-columns: 1fr 1fr; }
-    .hero-features { gap: 18px; }
-  }
-  @media (max-width: 480px) {
-    .pop-grid { grid-template-columns: 1fr; }
-    .hero-title { letter-spacing: -1px; }
-    .hero-note-wrapper { top: -6px; right: 0; }
-    .hero-note-text { font-size: 16px; padding: 4px 10px; }
-    .hero-note-arrow { width: 48px; height: 36px; margin-right: 10px; }
+    .nav-inner, .hero-inner, .solutions, .all { padding-left: 16px; padding-right: 16px; }
+    .hero-copy h1 { font-size: 34px; line-height: 1.16; margin: 16px 0 14px; }
+    .hero-sub { font-size: 16px; line-height: 1.6; }
+    .hero-search input { font-size: 14px; }
+    .sol-copy h2 { font-size: 32px; }
+    .nav-actions, .btn-plan, .btn-pos { width: 100%; }
+    .nav-actions { flex-direction: column; }
+    .hero-features { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+    .hf { border-left: none; padding: 0; }
+    .stats { grid-template-columns: 1fr 1fr; gap: 16px 8px; }
+    .stats div { border-left: none; padding-left: 0; }
+    .cat-grid { grid-template-columns: 1fr; }
+    .stage { display: none; }
+    .sol-copy h2 br { display: none; }
   }
 </style>
