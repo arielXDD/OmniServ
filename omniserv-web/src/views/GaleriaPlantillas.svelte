@@ -11,10 +11,9 @@
   import GestorInventarioMovil from './GestorInventarioMovil.svelte';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import {
-    Sparkles, LayoutTemplate, ShoppingBag, Calendar, ArrowRight,
-    CheckCircle2, Search, ExternalLink, Shield, Layers, HelpCircle,
-    ArrowLeft, Laptop, Sliders, Store, Crown, Eye, Utensils, Building2,
-    Boxes, Smartphone, Monitor
+    Sparkles, ShoppingBag, ArrowRight, Search, ExternalLink, Shield,
+    Sliders, Store, Smartphone, Monitor, Zap, Users, FileText, Truck,
+    Headphones, ChevronRight, Flame
   } from 'lucide-svelte';
 
   interface Props {
@@ -204,6 +203,31 @@
       return matchSide && matchSurface && matchSearch;
     })
   );
+
+  // Selección destacada ("Más populares") mostrada en tarjetas limpias.
+  const featured = [
+    { id: 'tablero-dueno', title: 'Tablero del día', desc: 'Lo que el dueño mira al abrir: vendido hoy, tickets abiertos y lo que se está acabando.', icon: Store, badge: 'WEB' },
+    { id: 'compras-prov', title: 'Compras y proveedores', desc: 'Pedidos a proveedores, qué ya llegó y qué sigue en camino.', icon: Truck, badge: 'WEB' },
+    { id: 'personal-turnos', title: 'Personal y turnos', desc: 'Quién entra hoy, en qué horario y en qué lugar del negocio.', icon: Users, badge: 'WEB' },
+    { id: 'listas-precio', title: 'Listas de precios', desc: 'Precio de mostrador y de mayoreo en la misma hoja, para corregirlo sin salir del escritorio.', icon: FileText, badge: 'WEB' },
+    { id: 'conteo-escritorio', title: 'Conteos y mermas', desc: 'Lo que dice el sistema contra lo contado en anaquel, con la diferencia a la vista.', icon: Sliders, badge: 'WEB' },
+    { id: 'tienda-ecommerce', title: 'Tienda Online & Escaparate', desc: 'Catálogo de productos y servicios con carrito, cálculo de IVA y selección de envío y pago en línea.', icon: ShoppingBag, badge: 'MÁS POPULAR' },
+  ];
+
+  // Abre una plantilla por id: las de estudio (negocio) usan negocioId; el resto, su target.
+  function launch(t: { id: string; target?: ViewMode; studio?: boolean }) {
+    if ('studio' in t && (t as any).studio) negocioId = t.id;
+    else if (t.target) activeView = t.target;
+  }
+
+  function openCard(id: string) {
+    const t = templates.find((x) => x.id === id);
+    if (t) launch(t as any);
+  }
+
+  function scrollTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 </script>
 
 {#if negocioId}
@@ -229,753 +253,416 @@
 {:else if activeView === 'arma-tu-plan'}
   <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
 {:else}
-  <div class="gallery-layout">
-    <!-- Header -->
-    <header class="gallery-header">
-      <div class="header-container">
+  <div class="landing" id="inicio">
+    <!-- Barra de navegación -->
+    <header class="site-nav">
+      <div class="nav-inner">
         <div class="brand">
-          <div class="logo-box">
-            <img src="/logo_sinfondo.png" alt="OmniServ Logo" class="brand-logo-img" />
+          <div class="brand-logo"><img src="/logo_sinfondo.png" alt="OmniServ" /></div>
+          <div class="brand-text">
+            <span class="brand-name">OmniServ</span>
+            <span class="brand-sub">Servicios &amp; Plantillas</span>
           </div>
-          <div>
-            <div class="brand-title-row">
-              <h1>OmniServ Servicios & Plantillas</h1>
-              <span class="hub-pill">PORTAL DEDICADO</span>
-            </div>
-            <p>Explora y prueba las interfaces interactivas para clientes y negocios según tu plan.</p>
-          </div>
+          <span class="nav-tagline">Explora y prueba las interfaces interactivas para clientes y negocios según tu plan.</span>
         </div>
-        
-        <div class="header-actions">
-          <button type="button" class="btn-arma-plan" onclick={() => (activeView = 'arma-tu-plan')}>
+
+        <nav class="nav-links">
+          <button type="button" class="nav-link active" onclick={() => scrollTo('inicio')}>Inicio</button>
+          <button type="button" class="nav-link" onclick={() => scrollTo('populares')}>Planes</button>
+          <button type="button" class="nav-link" onclick={() => { filterSide = 'negocio'; scrollTo('todas'); }}>Negocios</button>
+          <button type="button" class="nav-link" onclick={() => scrollTo('todas')}>Dispositivos</button>
+        </nav>
+
+        <div class="nav-actions">
+          <button type="button" class="btn-plan" onclick={() => (activeView = 'arma-tu-plan')}>
             <Sliders size={16} />
             <span>Arma tu plan</span>
           </button>
           <a href="http://localhost:5173" target="_blank" rel="noreferrer" class="btn-pos">
-            <Laptop size={16} />
+            <ExternalLink size={15} />
             <span>Volver a OmniServ Web (POS)</span>
-            <ExternalLink size={14} />
           </a>
         </div>
       </div>
     </header>
 
-    <!-- Filter toolbar -->
-    <section class="toolbar-section">
-      <div class="toolbar-container">
-        <!-- Search bar -->
-        <div class="search-box">
-          <Search size={18} class="search-ico" />
-          <input
-            type="text"
-            bind:value={searchQuery}
-            placeholder="Buscar plantilla por nombre o características..."
-          />
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="hero-pill"><Sparkles size={14} /> +100 plantillas y servicios</span>
+          <h1 class="hero-title">Gestiona tu negocio<br />con soluciones <span class="accent">reales.</span></h1>
+          <p class="hero-sub">Encuentra plantillas y servicios listos para usar, diseñados para ayudarte a vender, organizar y hacer crecer tu negocio.</p>
+
+          <div class="hero-search">
+            <Search size={20} class="hs-ico" />
+            <input
+              type="text"
+              bind:value={searchQuery}
+              placeholder="Buscar plantilla por nombre o categoría..."
+              onkeydown={(e) => { if (e.key === 'Enter') scrollTo('todas'); }}
+            />
+            <button type="button" class="hs-go" aria-label="Buscar" onclick={() => scrollTo('todas')}>
+              <ArrowRight size={20} />
+            </button>
+          </div>
+
+          <div class="hero-features">
+            <div class="hf"><Zap size={18} /><span>Rápido y fácil<br />de implementar</span></div>
+            <div class="hf"><Shield size={18} /><span>Seguridad<br />garantizada</span></div>
+            <div class="hf"><Monitor size={18} /><span>Compatible en<br />todos tus dispositivos</span></div>
+            <div class="hf"><Headphones size={18} /><span>Soporte y<br />actualizaciones</span></div>
+          </div>
         </div>
 
-        <!-- Filter tabs: Lado y Formato -->
-        <div class="filter-toolbar-groups">
-          <div class="filter-group-block">
-            <span class="group-label">Destino:</span>
-            <div class="filter-tabs">
-              <button
-                type="button"
-                class="tab-btn"
-                class:active={filterSide === 'all'}
-                onclick={() => (filterSide = 'all')}
-              >
-                Todas ({templates.length})
-              </button>
-              <button
-                type="button"
-                class="tab-btn"
-                class:active={filterSide === 'consumidor'}
-                onclick={() => (filterSide = 'consumidor')}
-              >
-                Para Clientes ({templates.filter(t => t.side === 'consumidor').length})
-              </button>
-              <button
-                type="button"
-                class="tab-btn"
-                class:active={filterSide === 'negocio'}
-                onclick={() => (filterSide = 'negocio')}
-              >
-                Para el Negocio ({templates.filter(t => t.side === 'negocio').length})
-              </button>
-            </div>
-          </div>
-
-          <div class="filter-group-block">
-            <span class="group-label">Dispositivo:</span>
-            <div class="filter-tabs format-tabs">
-              <button
-                type="button"
-                class="tab-btn format-btn"
-                class:active={filterSurface === 'all'}
-                onclick={() => (filterSurface = 'all')}
-              >
-                <span>Todos</span>
-              </button>
-              <button
-                type="button"
-                class="tab-btn format-btn"
-                class:active={filterSurface === 'phone'}
-                onclick={() => (filterSurface = 'phone')}
-              >
-                <Smartphone size={14} />
-                <span>Teléfono ({templates.filter(t => t.surface === 'phone').length})</span>
-              </button>
-              <button
-                type="button"
-                class="tab-btn format-btn"
-                class:active={filterSurface === 'web'}
-                onclick={() => (filterSurface = 'web')}
-              >
-                <Monitor size={14} />
-                <span>Web / Escritorio ({templates.filter(t => t.surface === 'web').length})</span>
-              </button>
-            </div>
-          </div>
+        <div class="hero-visual">
+          <div class="hero-blob"></div>
+          <img class="hero-img" src="/hero_devices.png" alt="OmniServ en laptop y teléfono" />
+          <span class="hero-note">Tu negocio<br />en un solo lugar</span>
         </div>
       </div>
     </section>
 
-    <!-- Grid of Templates -->
-    <main class="gallery-main">
-      <div class="grid-container">
-        <div class="templates-grid">
-          {#each filteredTemplates as t}
-            <article class="template-card">
-              <!-- Header tag -->
-              <div class="card-head">
-                <div class="card-badges-row">
-                  <span class="badge-tag">{t.badge}</span>
-                  <span class="badge-surface-mini {t.surface}">
-                    {#if t.surface === 'phone'}
-                      <Smartphone size={11} />
-                      <span>TELÉFONO</span>
-                    {:else}
-                      <Monitor size={11} />
-                      <span>WEB</span>
-                    {/if}
-                  </span>
-                </div>
-                <span class="side-tag" class:consumer={t.side === 'consumidor'}>
-                  {t.side === 'consumidor' ? 'LADO CLIENTE' : 'LADO NEGOCIO'}
+    <!-- Más populares -->
+    <section class="popular" id="populares">
+      <div class="section-inner">
+        <span class="section-pill"><Flame size={14} /> Más populares</span>
+        <div class="section-head">
+          <h2>Planes y plantillas más populares</h2>
+          <button type="button" class="see-all" onclick={() => scrollTo('todas')}>
+            Ver todos los planes <ArrowRight size={16} />
+          </button>
+        </div>
+        <p class="section-sub">Las soluciones que más negocios están eligiendo.</p>
+
+        <div class="pop-grid">
+          {#each featured as card (card.id)}
+            {@const Icon = card.icon}
+            <button type="button" class="pop-card" onclick={() => openCard(card.id)}>
+              <div class="pop-top">
+                <span class="pop-icon"><Icon size={20} /></span>
+                <span class="pop-badge" class:hot={card.badge === 'MÁS POPULAR'}>{card.badge}</span>
+              </div>
+              <h3 class="pop-title">{card.title}</h3>
+              <p class="pop-desc">{card.desc}</p>
+              <span class="pop-go" aria-hidden="true"><ChevronRight size={18} /></span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <!-- Todas las plantillas (catálogo completo + filtros) -->
+    <section class="all" id="todas">
+      <div class="section-inner">
+        <div class="section-head">
+          <h2>Todas las plantillas y servicios</h2>
+        </div>
+
+        <div class="filters">
+          <div class="filter-group">
+            <button type="button" class="chip" class:on={filterSide === 'all'} onclick={() => (filterSide = 'all')}>Todas ({templates.length})</button>
+            <button type="button" class="chip" class:on={filterSide === 'consumidor'} onclick={() => (filterSide = 'consumidor')}>Para clientes ({templates.filter(t => t.side === 'consumidor').length})</button>
+            <button type="button" class="chip" class:on={filterSide === 'negocio'} onclick={() => (filterSide = 'negocio')}>Para el negocio ({templates.filter(t => t.side === 'negocio').length})</button>
+          </div>
+          <div class="filter-group">
+            <button type="button" class="chip" class:on={filterSurface === 'all'} onclick={() => (filterSurface = 'all')}>Todos</button>
+            <button type="button" class="chip" class:on={filterSurface === 'phone'} onclick={() => (filterSurface = 'phone')}><Smartphone size={14} /> Teléfono</button>
+            <button type="button" class="chip" class:on={filterSurface === 'web'} onclick={() => (filterSurface = 'web')}><Monitor size={14} /> Web</button>
+          </div>
+        </div>
+
+        <div class="all-grid">
+          {#each filteredTemplates as t (t.id)}
+            <article class="tpl-card">
+              <div class="tpl-top">
+                <span class="tpl-badge" class:hot={t.badge === 'MÁS POPULAR'}>{t.badge}</span>
+                <span class="tpl-surface">
+                  {#if t.surface === 'phone'}<Smartphone size={13} /> Teléfono{:else}<Monitor size={13} /> Web{/if}
                 </span>
               </div>
-
-              <!-- Content -->
-              <div class="card-content">
-                <h3 class="template-title">{t.name}</h3>
-                <p class="template-desc">{t.summary}</p>
-
-                <!-- Plan inclusion box -->
-                <div class="plan-box">
-                  <div class="plan-label">¿En qué plan está incluida?</div>
-                  <div class="plan-name">
-                    <Shield size={14} class="shield-ico" />
-                    <span>{t.planIncluded}</span>
-                  </div>
-                </div>
-
-                <!-- Features list -->
-                <ul class="features-list">
-                  {#each t.features as feat}
-                    <li>
-                      <CheckCircle2 size={14} class="check-ico" />
-                      <span>{feat}</span>
-                    </li>
-                  {/each}
-                </ul>
-              </div>
-
-              <!-- Footer action -->
-              <div class="card-action">
-                {#if 'studio' in t && t.studio}
-                  <button type="button" class="btn-launch primary" onclick={() => (negocioId = t.id)}>
-                    <span>Personalizar y probar</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'inventario-movil'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'inventario-movil-preview')}>
-                    <span>Probar App de Inventario Móvil</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'tienda-ecommerce'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tienda-preview')}>
-                    <span>Probar Tienda Online en Vivo</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'portal-citas'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'agendar-preview')}>
-                    <span>Probar Portal de Citas en Vivo</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'menu-qr'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'menu-preview')}>
-                    <span>Probar Menú Digital QR & Cocina</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'catalogo-b2b'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'b2b-preview')}>
-                    <span>Probar Catálogo Mayorista B2B</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'vitrina'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'vitrina-preview')}>
-                    <span>Probar Vitrina & Stock en Vivo</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'encargo'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'encargo-preview')}>
-                    <span>Probar Encargo & Pick-up en Caja</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'tu-cuenta'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'tu-cuenta-preview')}>
-                    <span>Probar Portal Cliente & Mi Cuenta</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else if t.id === 'taller-pos'}
-                  <button type="button" class="btn-launch primary" onclick={() => (activeView = 'taller-preview')}>
-                    <span>Probar Recepción de Vehículos Taller</span>
-                    <ArrowRight size={16} />
-                  </button>
-                {:else}
-                  <button type="button" class="btn-launch outline" onclick={() => (activeView = t.target)}>
-                    <span>Ver Demostración</span>
-                    <ExternalLink size={16} />
-                  </button>
-                {/if}
-              </div>
+              <h3 class="tpl-title">{t.name}</h3>
+              <p class="tpl-desc">{t.summary}</p>
+              <div class="tpl-plan"><Shield size={13} /> <span>{t.planIncluded}</span></div>
+              <button type="button" class="tpl-btn" onclick={() => launch(t as any)}>
+                <span>{('studio' in t && (t as any).studio) ? 'Personalizar y probar' : 'Probar en vivo'}</span>
+                <ArrowRight size={16} />
+              </button>
             </article>
           {/each}
         </div>
       </div>
-    </main>
+    </section>
+
+    <footer class="site-foot">
+      <span>OmniServ · Servicios &amp; Plantillas</span>
+      <button type="button" class="foot-link" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan →</button>
+    </footer>
   </div>
 {/if}
 
 <style>
-  .gallery-layout {
+  .landing {
     min-height: 100vh;
-    background: #f8fafc;
-    color: #0f172a;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
-    display: flex;
-    flex-direction: column;
-  }
-
-  .gallery-header {
     background: #ffffff;
-    border-bottom: 2px solid #0f172a;
-    padding: 20px 24px;
+    color: #0f172a;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+    scroll-behavior: smooth;
   }
-  .header-container {
-    max-width: 1240px;
+  .landing :global(*) { box-sizing: border-box; }
+
+  /* ---------- Nav ---------- */
+  .site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: saturate(180%) blur(8px);
+    border-bottom: 1px solid #eef1f6;
+  }
+  .nav-inner {
+    max-width: 1280px;
     margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .brand {
+    padding: 14px 28px;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 20px;
   }
-  .logo-box {
-    width: 44px;
-    height: 44px;
-    background: #0f172a;
-    color: #fff;
-    border-radius: 8px;
-    border: 2px solid #0f172a;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 2px 2px 0px #0f172a;
-    padding: 6px;
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-logo {
+    width: 44px; height: 44px; flex: none;
+    background: #0f172a; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; padding: 8px;
   }
-  .brand-logo-img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: brightness(0) invert(1);
-  }
-  .brand-title-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .brand h1 {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    margin: 0;
-  }
-  .hub-pill {
-    background: #0f172a;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 4px;
-    letter-spacing: 0.05em;
-  }
-  .brand p {
-    font-size: 13px;
-    color: #64748b;
-    margin: 3px 0 0;
+  .brand-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.3px; }
+  .brand-sub { font-size: 12px; color: #64748b; font-weight: 600; }
+  .nav-tagline {
+    max-width: 230px; margin-left: 6px; padding-left: 16px;
+    border-left: 1px solid #e5e7eb;
+    font-size: 11.5px; color: #94a3b8; line-height: 1.35;
   }
 
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .btn-arma-plan {
-    padding: 9px 16px;
-    background: #fef08a;
-    color: #0f172a;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-weight: 800;
-    font-size: 13.5px;
-    box-shadow: 2px 2px 0px #0f172a;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .btn-arma-plan:hover {
-    background: #fde047;
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
-  }
-
-  .btn-pos {
-    padding: 9px 16px;
-    background: #ffffff;
-    color: #0f172a;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-weight: 700;
-    font-size: 13.5px;
-    box-shadow: 2px 2px 0px #0f172a;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: all 0.15s ease;
-  }
-  .btn-pos:hover {
-    background: #f1f5f9;
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
-  }
-
-  /* Toolbar */
-  .toolbar-section {
-    background: #ffffff;
-    border-bottom: 2px solid #0f172a;
-    padding: 16px 24px;
-  }
-  .toolbar-container {
-    max-width: 1240px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .search-box {
+  .nav-links { display: flex; gap: 6px; margin-left: auto; }
+  .nav-link {
+    background: none; border: none; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: #475569;
+    padding: 6px 10px; border-radius: 8px;
     position: relative;
-    flex: 1;
-    max-width: 440px;
-    display: flex;
-    align-items: center;
   }
-  :global(.search-ico) {
-    position: absolute;
-    left: 12px;
-    color: #64748b;
-  }
-  .search-box input {
-    width: 100%;
-    padding: 10px 14px 10px 38px;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    font-size: 13.5px;
-    background: #f8fafc;
-  }
-  
-  .filter-toolbar-groups {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .filter-group-block {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .group-label {
-    font-size: 11px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
-  }
-  .format-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .card-badges-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .badge-surface-mini {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    padding: 2px 6px;
-    border: 1px solid #0f172a;
-    border-radius: 2px;
-  }
-  .badge-surface-mini.phone {
-    background: #e0f2fe;
-    color: #0369a1;
-  }
-  .badge-surface-mini.web {
-    background: #fef08a;
-    color: #854d0e;
+  .nav-link:hover { color: #0f172a; }
+  .nav-link.active { color: #0f172a; }
+  .nav-link.active::after {
+    content: ''; position: absolute; left: 10px; right: 10px; bottom: -2px;
+    height: 2px; background: #0f172a; border-radius: 2px;
   }
 
-  .filter-tabs {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+  .nav-actions { display: flex; align-items: center; gap: 10px; }
+  .btn-plan, .btn-pos {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+    padding: 10px 16px; border-radius: 10px; text-decoration: none;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
   }
-  .tab-btn {
-    padding: 8px 14px;
-    border: 2px solid #0f172a;
-    background: #ffffff;
-    font-weight: 700;
-    font-size: 13px;
-    border-radius: 2px;
-    box-shadow: 2px 2px 0px #0f172a;
-    cursor: pointer;
+  .btn-plan { background: #fde68a; color: #1f2937; border: 1px solid #fcd34d; }
+  .btn-plan:hover { background: #fcd34d; transform: translateY(-1px); }
+  .btn-pos { background: #0f172a; color: #fff; border: 1px solid #0f172a; }
+  .btn-pos:hover { background: #1e293b; transform: translateY(-1px); }
+
+  /* ---------- Hero ---------- */
+  .hero { background: #ffffff; padding: 40px 28px 64px; }
+  .hero-inner {
+    max-width: 1280px; margin: 0 auto;
+    display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center;
   }
-  .tab-btn.active {
-    background: #0f172a;
-    color: #ffffff;
+  .hero-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: #eef2ff; color: #4f46e5;
+    font-size: 12.5px; font-weight: 700;
+    padding: 6px 14px; border-radius: 999px; margin-bottom: 22px;
+  }
+  .hero-title {
+    font-size: clamp(38px, 5vw, 62px); font-weight: 800;
+    letter-spacing: -1.5px; line-height: 1.04; margin: 0 0 18px;
+  }
+  .hero-title .accent {
+    background: linear-gradient(90deg, #2563eb, #4f46e5);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-sub { font-size: 18px; color: #64748b; line-height: 1.5; margin: 0 0 28px; max-width: 520px; }
+
+  .hero-search {
+    display: flex; align-items: center; gap: 10px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 16px;
+    padding: 8px 8px 8px 16px; box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.18);
+    max-width: 560px;
+  }
+  :global(.hs-ico) { color: #94a3b8; flex: none; }
+  .hero-search input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-size: 15.5px; color: #0f172a; padding: 8px 4px;
+  }
+  .hero-search input::placeholder { color: #9aa6b6; }
+  .hs-go {
+    flex: none; width: 48px; height: 48px; border-radius: 12px;
+    background: #0f172a; color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s ease, transform 0.12s ease;
+  }
+  .hs-go:hover { background: #1e293b; transform: translateX(2px); }
+
+  .hero-features { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 30px; }
+  .hf { display: flex; align-items: center; gap: 10px; color: #0f172a; }
+  .hf :global(svg) { color: #0f172a; flex: none; }
+  .hf span { font-size: 12.5px; font-weight: 600; color: #475569; line-height: 1.3; }
+
+  .hero-visual { position: relative; display: flex; justify-content: center; align-items: center; }
+  .hero-blob {
+    position: absolute; inset: -6% 0 0 6%;
+    background: radial-gradient(60% 60% at 60% 40%, #eef2ff 0%, rgba(238, 242, 255, 0) 70%);
+    border-radius: 50%; z-index: 0;
+  }
+  .hero-img {
+    position: relative; z-index: 1; width: 100%; max-width: 620px;
+    display: block; filter: drop-shadow(0 20px 30px rgba(15, 23, 42, 0.15));
+  }
+  .hero-note {
+    position: absolute; top: 2%; right: 2%; z-index: 2;
+    font-family: 'Comic Sans MS', 'Segoe Print', cursive;
+    font-size: 15px; color: #475569; text-align: center; line-height: 1.3;
+    transform: rotate(-6deg);
   }
 
-  /* Grid */
-  .gallery-main {
-    flex: 1;
-    padding: 36px 24px 60px;
+  /* ---------- Secciones (populares / todas) ---------- */
+  .popular { background: #f8fafc; border-top: 1px solid #eef1f6; padding: 56px 28px; }
+  .all { background: #ffffff; padding: 56px 28px 72px; }
+  .section-inner { max-width: 1280px; margin: 0 auto; }
+  .section-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: #fef3c7; color: #92400e;
+    font-size: 12.5px; font-weight: 700;
+    padding: 6px 14px; border-radius: 999px; margin-bottom: 16px;
   }
-  .grid-container {
-    max-width: 1240px;
-    margin: 0 auto;
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .section-head h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.8px; margin: 0; }
+  .see-all {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: none; border: none; cursor: pointer;
+    font-size: 14px; font-weight: 700; color: #0f172a;
   }
-  .templates-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: 24px;
-  }
+  .see-all:hover { color: #2563eb; }
+  .section-sub { font-size: 15px; color: #64748b; margin: 8px 0 28px; }
 
-  .template-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    box-shadow: 5px 5px 0px #0f172a;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  .pop-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px;
   }
-  .template-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 7px 7px 0px #0f172a;
+  .pop-card {
+    position: relative; text-align: left; cursor: pointer;
+    background: #fff; border: 1px solid #ededf2; border-radius: 16px;
+    padding: 18px 18px 46px; display: flex; flex-direction: column; gap: 10px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
+  .pop-card:hover {
+    transform: translateY(-3px); border-color: #dbe2ea;
+    box-shadow: 0 16px 30px -18px rgba(15, 23, 42, 0.3);
+  }
+  .pop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pop-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: #f1f5f9; color: #0f172a;
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .pop-badge {
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em;
+    background: #f1f5f9; color: #64748b; padding: 3px 7px; border-radius: 999px;
+  }
+  .pop-badge.hot { background: #fef3c7; color: #92400e; }
+  .pop-title { font-size: 15px; font-weight: 800; letter-spacing: -0.2px; margin: 2px 0 0; }
+  .pop-desc { font-size: 12.5px; color: #64748b; line-height: 1.45; margin: 0; }
+  .pop-go {
+    position: absolute; right: 16px; bottom: 14px;
+    width: 30px; height: 30px; border-radius: 999px;
+    border: 1px solid #e5e7eb; color: #0f172a;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .pop-card:hover .pop-go { background: #0f172a; color: #fff; transform: translateX(2px); }
 
-  .card-head {
-    padding: 14px 16px;
-    border-bottom: 2px solid #0f172a;
-    background: #f8fafc;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  /* Filtros chips */
+  .filters { display: flex; flex-wrap: wrap; gap: 18px; margin: 18px 0 26px; }
+  .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer;
+    transition: all 0.12s ease;
   }
-  .badge-tag {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    background: #fef08a;
-    color: #854d0e;
-    border: 1.5px solid #0f172a;
-    padding: 2px 8px;
-    border-radius: 2px;
-  }
-  .side-tag {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #475569;
-  }
-  .side-tag.consumer {
-    color: #2563eb;
-  }
+  .chip:hover { border-color: #cbd5e1; }
+  .chip.on { background: #0f172a; color: #fff; border-color: #0f172a; }
 
-  .card-content {
-    padding: 20px;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
+  /* Grid completo */
+  .all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .tpl-card {
+    background: #fff; border: 1px solid #ededf2; border-radius: 16px;
+    padding: 20px; display: flex; flex-direction: column; gap: 10px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
-  .template-title {
-    font-size: 17px;
-    font-weight: 800;
-    line-height: 1.3;
-    margin-bottom: 8px;
-    color: #0f172a;
+  .tpl-card:hover {
+    transform: translateY(-3px); border-color: #dbe2ea;
+    box-shadow: 0 16px 30px -18px rgba(15, 23, 42, 0.3);
   }
-  .template-desc {
-    font-size: 13px;
-    color: #475569;
-    line-height: 1.45;
-    margin-bottom: 16px;
+  .tpl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tpl-badge {
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em;
+    background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 999px;
   }
+  .tpl-badge.hot { background: #dbeafe; color: #1e40af; }
+  .tpl-surface { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #94a3b8; }
+  .tpl-title { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.3; margin: 2px 0 0; }
+  .tpl-desc { font-size: 13px; color: #64748b; line-height: 1.5; margin: 0; flex: 1; }
+  .tpl-plan {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11.5px; font-weight: 600; color: #475569;
+    background: #f8fafc; border: 1px solid #eef1f6; border-radius: 10px; padding: 8px 10px;
+  }
+  .tpl-plan :global(svg) { color: #059669; flex: none; }
+  .tpl-btn {
+    margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: #0f172a; color: #fff; border: none; border-radius: 12px;
+    padding: 11px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    transition: background 0.12s ease, transform 0.12s ease;
+  }
+  .tpl-btn:hover { background: #1e293b; transform: translateY(-1px); }
 
-  .plan-box {
-    background: #f1f5f9;
-    border: 1.5px solid #0f172a;
-    padding: 10px 12px;
-    border-radius: 2px;
-    margin-bottom: 16px;
+  .site-foot {
+    max-width: 1280px; margin: 0 auto; padding: 24px 28px 40px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    border-top: 1px solid #eef1f6; font-size: 13px; color: #94a3b8;
   }
-  .plan-label {
-    font-size: 10.5px;
-    font-weight: 800;
-    text-transform: uppercase;
-    color: #64748b;
-    margin-bottom: 4px;
-  }
-  .plan-name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: #0f172a;
-  }
-  :global(.shield-ico) {
-    color: #047857;
-    flex-shrink: 0;
-  }
+  .foot-link { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 700; color: #0f172a; }
+  .foot-link:hover { color: #2563eb; }
 
-  .features-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: 10px;
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1100px) {
+    .nav-tagline { display: none; }
+    .pop-grid { grid-template-columns: repeat(3, 1fr); }
   }
-  .features-list li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #334155;
+  @media (max-width: 960px) {
+    .hero-inner { grid-template-columns: 1fr; gap: 32px; }
+    .hero-visual { order: -1; }
+    .nav-links { display: none; }
   }
-  :global(.check-ico) {
-    color: #0f172a;
-    flex-shrink: 0;
+  @media (max-width: 720px) {
+    .nav-inner { flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
+    .nav-actions { width: 100%; }
+    .btn-plan, .btn-pos { flex: 1; justify-content: center; }
+    .hero, .popular, .all { padding-left: 16px; padding-right: 16px; }
+    .pop-grid { grid-template-columns: 1fr 1fr; }
+    .hero-features { gap: 18px; }
   }
-
-  .card-action {
-    padding: 14px 20px 18px;
-    border-top: 1px dashed #cbd5e1;
-  }
-  .btn-launch {
-    width: 100%;
-    padding: 12px;
-    font-weight: 800;
-    font-size: 13.5px;
-    border: 2px solid #0f172a;
-    border-radius: 2px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-  .btn-launch.primary {
-    background: #0f172a;
-    color: #ffffff;
-    box-shadow: 3px 3px 0px #0f172a;
-  }
-  .btn-launch.primary:hover {
-    background: #1e293b;
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #0f172a;
-  }
-  .btn-launch.outline {
-    background: #ffffff;
-    color: #0f172a;
-  }
-  .btn-launch.outline:hover {
-    background: #f1f5f9;
-  }
-
-  @media (max-width: 900px) {
-    .gallery-header {
-      padding: 16px;
-    }
-    .header-container {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 14px;
-    }
-    .header-actions {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      gap: 8px;
-    }
-    .btn-arma-plan, .btn-pos {
-      width: 100%;
-      justify-content: center;
-      padding: 11px 16px;
-    }
-    .toolbar-section {
-      padding: 14px 16px;
-    }
-    .toolbar-container {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-    }
-    .search-box {
-      max-width: none;
-      width: 100%;
-    }
-    
-  .filter-toolbar-groups {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .filter-group-block {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .group-label {
-    font-size: 11px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
-  }
-  .format-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .card-badges-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .badge-surface-mini {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    padding: 2px 6px;
-    border: 1px solid #0f172a;
-    border-radius: 2px;
-  }
-  .badge-surface-mini.phone {
-    background: #e0f2fe;
-    color: #0369a1;
-  }
-  .badge-surface-mini.web {
-    background: #fef08a;
-    color: #854d0e;
-  }
-
-  .filter-tabs {
-      display: flex;
-      width: 100%;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .tab-btn {
-      white-space: normal;
-      text-align: center;
-    }
-    .gallery-main {
-      padding: 20px 16px 48px;
-    }
-    .templates-grid {
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .brand {
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .logo-box {
-      width: 38px;
-      height: 38px;
-      padding: 4px;
-    }
-    .brand-title-row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
-    }
-    .brand h1 {
-      font-size: 19px;
-    }
-    .brand p {
-      font-size: 12px;
-    }
-    .templates-grid {
-      grid-template-columns: 1fr;
-    }
-    .template-card {
-      box-shadow: 3px 3px 0px #0f172a;
-    }
-    .card-content {
-      padding: 16px;
-    }
+  @media (max-width: 480px) {
+    .pop-grid { grid-template-columns: 1fr; }
+    .hero-title { letter-spacing: -1px; }
   }
 </style>
