@@ -263,11 +263,7 @@
       <div class="nav-inner">
         <div class="brand">
           <div class="brand-logo"><img src="/logo_sinfondo.png" alt="OmniServ" /></div>
-          <div class="brand-text">
-            <span class="brand-name">OmniServ</span>
-            <span class="brand-sub">Servicios &amp; Plantillas</span>
-          </div>
-          <span class="nav-tagline">Explora y prueba las interfaces interactivas para clientes y negocios según tu plan.</span>
+          <span class="brand-title">OmniServ <span class="brand-sep">-</span> <span class="brand-sub-inline">servicios y plantillas</span></span>
         </div>
 
         <nav class="nav-links">
@@ -445,13 +441,24 @@
     display: flex; align-items: center; justify-content: center; padding: 8px;
   }
   .brand-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
-  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
-  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.3px; }
-  .brand-sub { font-size: 12px; color: #64748b; font-weight: 600; }
-  .nav-tagline {
-    max-width: 230px; margin-left: 6px; padding-left: 16px;
-    border-left: 1px solid #e5e7eb;
-    font-size: 11.5px; color: #94a3b8; line-height: 1.35;
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .brand-sep {
+    color: #94a3b8;
+    font-weight: 500;
+  }
+  .brand-sub-inline {
+    font-size: 14px;
+    font-weight: 600;
+    color: #475569;
   }
 
   .nav-links { display: flex; gap: 6px; margin-left: auto; }
@@ -687,7 +694,6 @@
 
   /* ---------- Responsive ---------- */
   @media (max-width: 1100px) {
-    .nav-tagline { display: none; }
     .pop-grid { grid-template-columns: repeat(3, 1fr); }
   }
   @media (max-width: 960px) {

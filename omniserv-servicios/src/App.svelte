@@ -229,10 +229,9 @@
           </div>
           <div>
             <div class="brand-title-row">
-              <h1>OmniServ Servicios & Plantillas</h1>
+              <h1>OmniServ - servicios y plantillas</h1>
               <span class="hub-pill">PORTAL DEDICADO</span>
             </div>
-            <p>Explora y prueba las interfaces interactivas para clientes y negocios según tu plan.</p>
           </div>
         </div>
         
@@ -955,9 +954,7 @@
     .brand h1 {
       font-size: 19px;
     }
-    .brand p {
-      font-size: 12px;
-    }
+
     .templates-grid {
       grid-template-columns: 1fr;
     }
