@@ -92,6 +92,8 @@ export function lookStyle(look: Look): string {
   const muted = 'color-mix(in srgb, var(--ink) 55%, var(--paper))';
   const line = 'color-mix(in srgb, var(--ink) 18%, var(--paper))';
   const accentInk = isDarkPaper(look.accent) ? '#ffffff' : '#0b1220';
+  // shortcut: la densidad se aplica escalando el font-size raíz (afecta tamaños en rem),
+  // no los paddings fijos en px; subir a tokens de espaciado si se quiere control fino.
   const fontScale = density === 'compacto' ? '14.5px' : density === 'amplio' ? '17.5px' : '16px';
   const shadowOffset = shadow === 'plano' ? '0px' : shadow === 'elevado' ? '5px' : '3px';
   const btnBg = buttons === 'contorno' ? 'transparent' : 'var(--accent)';

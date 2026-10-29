@@ -48,7 +48,7 @@
   ];
   const storageKey = 'omniserv.plantilla.vitrina-stock';
   const defaultLook: Look = {
-    font: 'sans', palette: 'omniserv', ink: 'var(--ink)', paper: '#f8fafc', accent: '#0284c7',
+    font: 'sans', palette: 'omniserv', ink: '#0f172a', paper: '#f8fafc', accent: '#0284c7',
     radius: 6, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
     businessName: tenantName, tagline: 'Consulta de inventario físico en tiempo real por sucursal y pasillo',
     logo: '', cover: '',

@@ -52,7 +52,7 @@
   ];
   const storageKey = 'omniserv.plantilla.portal-cliente';
   const defaultLook: Look = {
-    font: 'sans', palette: 'indigo', ink: 'var(--ink)', paper: '#f8fafc', accent: 'var(--accent)',
+    font: 'sans', palette: 'indigo', ink: '#0f172a', paper: '#f8fafc', accent: '#6366f1',
     radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
     businessName: tenantName, tagline: 'Portal de autogestión de compras, facturas electrónicas y monedero de lealtad',
     logo: '', cover: '',

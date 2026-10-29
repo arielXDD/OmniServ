@@ -19,12 +19,34 @@
     Send,
     Eye
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     onBack?: () => void;
   }
 
   let { onBack }: Props = $props();
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'categorias', label: 'Barra de categorías' },
+    { id: 'mesero', label: 'Botón "Llamar al mesero"' },
+    { id: 'detalle', label: 'Ficha detallada del platillo' },
+  ];
+  const storageKey = 'omniserv.plantilla.menu-restaurante';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'graphite', ink: '#1c1917', paper: '#fafaf9', accent: '#ea580c',
+    radius: 6, mode: 'tablero', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: 'Bistró & Grill Omni',
+    tagline: 'Menú Digital Visual & Pedidos Directos a Cocina',
+    logo: '', cover: '',
+    features: { categorias: true, mesero: true, detalle: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   interface MenuItem {
     id: string;
@@ -224,7 +246,8 @@
   }
 </script>
 
-<div class="menu-layout">
+<div class="menu-layout" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar menú digital" />
   <!-- Top Bar -->
   <header class="menu-header">
     <div class="header-inner">
@@ -237,14 +260,14 @@
         {/if}
         <div class="rest-brand">
           <div class="rest-logo">
-            <Utensils size={20} color="#ffffff" />
+            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Utensils size={20} />{/if}
           </div>
           <div>
             <div class="rest-title-row">
-              <span class="rest-name">BISTRÓ & GRILL OMNI</span>
+              <span class="rest-name">{look.businessName || 'Bistró & Grill Omni'}</span>
               <span class="badge-starter">PLAN STARTER / QR</span>
             </div>
-            <p class="rest-sub">Menú Digital Visual & Pedidos Directos a Cocina</p>
+            <p class="rest-sub">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -257,6 +280,7 @@
         </div>
 
         <!-- Call Waiter Button -->
+        {#if on('mesero')}
         <button
           type="button"
           class="btn-call-waiter"
@@ -266,6 +290,7 @@
           <Bell size={16} />
           <span>{waiterCalled ? 'Mesero Notificado' : 'Llamar al Mesero'}</span>
         </button>
+        {/if}
 
         <!-- View Order / Cart Button -->
         <button
@@ -294,7 +319,7 @@
     <div class="order-success-screen">
       <div class="success-card">
         <div class="chef-icon">
-          <ChefHat size={48} color="#0f172a" />
+          <ChefHat size={48} color="var(--ink)" />
         </div>
         <span class="badge-cooking">ORDEN ENVIADA A COCINA</span>
         <h2>Ticket #{orderFolio}</h2>
@@ -335,6 +360,7 @@
     </div>
   {:else}
     <!-- Categories Navigation -->
+    {#if on('categorias')}
     <nav class="categories-bar">
       <div class="categories-inner">
         <button
@@ -379,6 +405,7 @@
         </button>
       </div>
     </nav>
+    {/if}
 
     <!-- Visual Menu Grid: Full-bleed Picture Cards -->
     <main class="menu-main">
@@ -389,8 +416,8 @@
             class="food-visual-card"
             role="button"
             tabindex="0"
-            onclick={() => openDetailModal(item)}
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') openDetailModal(item); }}
+            onclick={() => { if (on('detalle')) openDetailModal(item); }}
+            onkeydown={(e) => { if (on('detalle') && (e.key === 'Enter' || e.key === ' ')) openDetailModal(item); }}
           >
             <!-- Background Full-bleed Food Image -->
             <div
@@ -415,10 +442,12 @@
                 <span class="val">{item.price}</span>
               </div>
 
+              {#if on('detalle')}
               <div class="card-hint">
                 <Eye size={13} />
                 <span>Ver detalles</span>
               </div>
+              {/if}
 
               <button
                 type="button"
@@ -436,7 +465,7 @@
   {/if}
 
   <!-- Food Item Detail Modal (Open on Click / Touch) -->
-  {#if selectedModalItem}
+  {#if on('detalle') && selectedModalItem}
     <div class="modal-overlay" role="presentation" onclick={() => (selectedModalItem = null)}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <div class="detail-modal" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
@@ -553,7 +582,7 @@
         {#if cart.length === 0}
           <div class="empty-cart">
             <div class="empty-icon-box">
-              <Utensils size={36} color="#64748b" />
+              <Utensils size={36} color="var(--muted)" />
             </div>
             <h4>Tu comanda está vacía</h4>
             <p>Selecciona platillos del menú para agregarlos a tu orden.</p>
@@ -650,15 +679,16 @@
 <style>
   .menu-layout {
     min-height: 100vh;
-    background: #f8fafc;
-    color: #0f172a;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   /* Header */
   .menu-header {
-    background: #ffffff;
-    border-bottom: 2px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
     padding: 14px 20px;
     position: sticky;
     top: 0;
@@ -680,8 +710,8 @@
   }
   .btn-back {
     padding: 8px 14px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 700;
     font-size: 13px;
@@ -689,10 +719,10 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .btn-back:hover {
-    background: #f1f5f9;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
   .rest-brand {
@@ -703,15 +733,16 @@
   .rest-logo {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     flex: none;
+    overflow: hidden;
   }
   .rest-title-row {
     display: flex;
@@ -728,13 +759,13 @@
     font-weight: 800;
     background: #ffedd5;
     color: #c2410c;
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     padding: 2px 6px;
     border-radius: 4px;
   }
   .rest-sub {
     font-size: 12px;
-    color: #64748b;
+    color: var(--muted);
     margin: 2px 0 0;
   }
 
@@ -750,7 +781,7 @@
     gap: 6px;
     padding: 8px 12px;
     background: #e0f2fe;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13px;
@@ -758,8 +789,8 @@
   }
   .btn-call-waiter {
     padding: 8px 14px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 700;
     font-size: 13px;
@@ -767,7 +798,7 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
   .btn-call-waiter:hover {
@@ -781,9 +812,9 @@
 
   .btn-cart {
     padding: 8px 16px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13.5px;
@@ -791,10 +822,10 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #64748b;
+    box-shadow: 2px 2px 0px var(--muted);
   }
   .btn-cart:hover {
-    background: #1e293b;
+    background: var(--ink);
   }
   .cart-pill {
     background: #ef4444;
@@ -807,7 +838,7 @@
 
   .waiter-alert {
     background: #fef9c3;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     padding: 10px 20px;
     font-size: 13px;
     text-align: center;
@@ -817,8 +848,8 @@
 
   /* Categories Bar */
   .categories-bar {
-    background: #ffffff;
-    border-bottom: 2px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
     padding: 12px 20px;
     overflow-x: auto;
   }
@@ -830,8 +861,8 @@
   }
   .cat-chip {
     padding: 8px 16px;
-    background: #f8fafc;
-    border: 2px solid #cbd5e1;
+    background: var(--paper);
+    border: 2px solid var(--line);
     border-radius: 20px;
     font-weight: 800;
     font-size: 13px;
@@ -840,14 +871,14 @@
     transition: all 0.15s ease;
   }
   .cat-chip:hover {
-    border-color: #0f172a;
-    background: #ffffff;
+    border-color: var(--ink);
+    background: var(--surface);
   }
   .cat-chip.active {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-    box-shadow: 2px 2px 0px #64748b;
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0px var(--muted);
   }
 
   /* Menu Main Grid */
@@ -866,10 +897,10 @@
   .food-visual-card {
     position: relative;
     height: 340px;
-    background: #0f172a;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    border: 2px solid var(--ink);
     border-radius: 6px;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
     overflow: hidden;
     cursor: pointer;
     display: flex;
@@ -880,7 +911,7 @@
   }
   .food-visual-card:hover {
     transform: translateY(-3px);
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
   }
 
   .food-bg-img {
@@ -948,16 +979,16 @@
     gap: 8px;
   }
   .price-chip {
-    background: #ffffff;
-    color: #0f172a;
-    border: 1.5px solid #0f172a;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 4px 10px;
     font-weight: 900;
     display: flex;
     align-items: baseline;
     gap: 2px;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .price-chip .curr {
     font-size: 12px;
@@ -972,7 +1003,7 @@
     align-items: center;
     gap: 4px;
     font-size: 11.5px;
-    color: #f1f5f9;
+    color: color-mix(in srgb, var(--ink) 6%, var(--surface));
     font-weight: 700;
     background: rgba(0,0,0,0.4);
     padding: 4px 8px;
@@ -984,14 +1015,14 @@
     width: 36px;
     height: 36px;
     background: #fef08a;
-    color: #0f172a;
-    border: 2px solid #0f172a;
+    color: var(--ink);
+    border: 2px solid var(--ink);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: transform 0.15s ease;
   }
   .btn-quick-add:hover {
@@ -1015,10 +1046,10 @@
     width: 100%;
     max-width: 520px;
     max-height: 90vh;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 6px;
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -1028,7 +1059,7 @@
     background-size: cover;
     background-position: center;
     position: relative;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
   }
   .btn-modal-close {
     position: absolute;
@@ -1036,14 +1067,14 @@
     right: 12px;
     width: 34px;
     height: 34px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .modal-img-badges {
     position: absolute;
@@ -1081,8 +1112,8 @@
     gap: 4px;
     font-size: 11.5px;
     font-weight: 700;
-    color: #475569;
-    background: #f1f5f9;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
     padding: 3px 8px;
     border-radius: 4px;
   }
@@ -1099,18 +1130,18 @@
   .m-curr {
     font-size: 11px;
     font-weight: 800;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .modal-food-desc {
     font-size: 13.5px;
-    color: #475569;
+    color: var(--muted);
     line-height: 1.5;
   }
 
   .ingredients-box {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     border-radius: 4px;
     padding: 12px 14px;
   }
@@ -1118,7 +1149,7 @@
     display: block;
     font-size: 11.5px;
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ink);
     margin-bottom: 6px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1129,8 +1160,8 @@
     gap: 6px;
   }
   .ing-tag {
-    background: #ffffff;
-    border: 1px solid #94a3b8;
+    background: var(--surface);
+    border: 1px solid var(--line);
     padding: 2px 8px;
     border-radius: 4px;
     font-size: 12px;
@@ -1145,7 +1176,7 @@
   .modal-text-input {
     width: 100%;
     padding: 10px 12px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-size: 13.5px;
   }
@@ -1154,17 +1185,17 @@
     display: flex;
     gap: 12px;
     padding-top: 12px;
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
     align-items: center;
   }
   .modal-qty-control {
     display: flex;
     align-items: center;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
-    background: #ffffff;
+    background: var(--surface);
     padding: 2px 4px;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .btn-m-qty {
     width: 32px;
@@ -1184,9 +1215,9 @@
   .btn-add-to-order {
     flex: 1;
     padding: 12px 16px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
@@ -1194,13 +1225,13 @@
     justify-content: space-between;
     align-items: center;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #64748b;
+    box-shadow: 3px 3px 0px var(--muted);
     transition: all 0.15s ease;
   }
   .btn-add-to-order:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
   }
   .btn-total-sum {
     font-family: var(--font-mono, monospace);
@@ -1220,15 +1251,15 @@
     width: 100%;
     max-width: 440px;
     height: 100%;
-    background: #ffffff;
-    border-left: 2px solid #0f172a;
+    background: var(--surface);
+    border-left: 2px solid var(--ink);
     display: flex;
     flex-direction: column;
-    box-shadow: -4px 0px 0px #0f172a;
+    box-shadow: -4px 0px 0px var(--ink);
   }
   .drawer-head {
     padding: 18px 20px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1245,13 +1276,13 @@
   .btn-close {
     width: 32px;
     height: 32px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .empty-cart {
@@ -1270,7 +1301,7 @@
   }
   .empty-cart p {
     font-size: 13px;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .drawer-body {
@@ -1287,8 +1318,8 @@
     margin-bottom: 20px;
   }
   .cart-line-card {
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 12px;
   }
@@ -1303,7 +1334,7 @@
     height: 44px;
     object-fit: cover;
     border-radius: 4px;
-    border: 1px solid #0f172a;
+    border: 1px solid var(--ink);
   }
   .line-name-group {
     flex: 1;
@@ -1316,7 +1347,7 @@
   }
   .line-unit {
     font-size: 11.5px;
-    color: #64748b;
+    color: var(--muted);
   }
   .line-custom-notes {
     font-size: 11px;
@@ -1341,8 +1372,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    background: #ffffff;
-    border: 1.5px solid #0f172a;
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 2px 6px;
   }
@@ -1369,7 +1400,7 @@
   .order-notes-section {
     margin-top: auto;
     padding-top: 16px;
-    border-top: 2px dashed #cbd5e1;
+    border-top: 2px dashed var(--line);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1377,12 +1408,12 @@
   .input-label {
     font-size: 12px;
     font-weight: 800;
-    color: #334155;
+    color: var(--ink);
   }
   .text-input, .textarea-input {
     width: 100%;
     padding: 8px 10px;
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     font-size: 13px;
   }
@@ -1390,7 +1421,7 @@
   .drawer-foot {
     margin-top: 20px;
     padding-top: 16px;
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
   }
   .total-row {
     display: flex;
@@ -1409,16 +1440,16 @@
   }
   .order-pay-note {
     font-size: 11.5px;
-    color: #64748b;
+    color: var(--muted);
     margin-bottom: 14px;
   }
 
   .btn-send-kitchen {
     width: 100%;
     padding: 12px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
@@ -1427,12 +1458,12 @@
     justify-content: center;
     gap: 8px;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #64748b;
+    box-shadow: 3px 3px 0px var(--muted);
   }
   .btn-send-kitchen:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
   }
 
   /* Order Success View */
@@ -1442,10 +1473,10 @@
     padding: 0 20px;
   }
   .success-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 4px;
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
     padding: 32px 24px;
     text-align: center;
   }
@@ -1453,13 +1484,13 @@
     width: 72px;
     height: 72px;
     background: #fed7aa;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto 16px;
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
   .badge-cooking {
     display: inline-block;
@@ -1485,13 +1516,13 @@
   }
   .cook-desc {
     font-size: 13px;
-    color: #64748b;
+    color: var(--muted);
     margin-bottom: 24px;
   }
 
   .ticket-receipt {
     background: #fffdf7;
-    border: 2px dashed #0f172a;
+    border: 2px dashed var(--ink);
     border-radius: 4px;
     padding: 16px;
     text-align: left;
@@ -1502,8 +1533,8 @@
     justify-content: space-between;
     font-size: 11px;
     font-weight: 900;
-    color: #64748b;
-    border-bottom: 1px solid #cbd5e1;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 6px;
     margin-bottom: 10px;
   }
@@ -1531,7 +1562,7 @@
     font-family: var(--font-mono, monospace);
   }
   .ticket-total-row {
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
     padding-top: 10px;
     display: flex;
     justify-content: space-between;
@@ -1551,25 +1582,25 @@
   }
   .btn-primary {
     padding: 12px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #64748b;
+    box-shadow: 2px 2px 0px var(--muted);
   }
   .btn-outline {
     padding: 12px;
-    background: #ffffff;
-    color: #0f172a;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   @media (max-width: 900px) {

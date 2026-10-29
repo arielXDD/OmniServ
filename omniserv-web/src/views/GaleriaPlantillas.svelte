@@ -230,6 +230,10 @@
   }
 </script>
 
+<svelte:head>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" />
+</svelte:head>
+
 {#if negocioId}
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
 {:else if activeView === 'tienda-preview'}
@@ -318,7 +322,13 @@
         <div class="hero-visual">
           <div class="hero-blob"></div>
           <img class="hero-img" src="/hero_devices.png" alt="OmniServ en laptop y teléfono" />
-          <span class="hero-note">Tu negocio<br />en un solo lugar</span>
+          <div class="hero-note-wrapper">
+            <span class="hero-note-text">¡Tu negocio en un solo lugar!</span>
+            <svg class="hero-note-arrow" viewBox="0 0 70 50" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M 58 6 C 48 18, 30 28, 12 38" stroke="#dc2626" stroke-width="3" stroke-linecap="round" fill="none" />
+              <path d="M 24 28 L 10 38 L 20 46" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            </svg>
+          </div>
         </div>
       </div>
     </section>
@@ -525,13 +535,45 @@
   }
   .hero-img {
     position: relative; z-index: 1; width: 100%; max-width: 620px;
-    display: block; filter: drop-shadow(0 20px 30px rgba(15, 23, 42, 0.15));
+    display: block;
+    filter: drop-shadow(0 26px 36px rgba(15, 23, 42, 0.28)) drop-shadow(0 10px 14px rgba(15, 23, 42, 0.18));
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .hero-note {
-    position: absolute; top: 2%; right: 2%; z-index: 2;
-    font-family: 'Comic Sans MS', 'Segoe Print', cursive;
-    font-size: 15px; color: #475569; text-align: center; line-height: 1.3;
-    transform: rotate(-6deg);
+  .hero-img:hover {
+    transform: translateY(-4px);
+  }
+  .hero-note-wrapper {
+    position: absolute;
+    top: -12px;
+    right: -10px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .hero-note-text {
+    background: #ffffff;
+    color: #0f172a;
+    border: 2px solid #0f172a;
+    border-radius: 8px;
+    box-shadow: 3px 3px 0px #0f172a;
+    padding: 6px 14px;
+    font-family: 'Caveat', 'Segoe Print', cursive, sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    transform: rotate(3deg);
+    white-space: nowrap;
+  }
+  .hero-note-arrow {
+    width: 62px;
+    height: 44px;
+    margin-top: -4px;
+    margin-right: 18px;
+    transform: rotate(5deg);
+    filter: drop-shadow(1px 2px 0px rgba(15, 23, 42, 0.2));
   }
 
   /* ---------- Secciones (populares / todas) ---------- */
@@ -664,5 +706,8 @@
   @media (max-width: 480px) {
     .pop-grid { grid-template-columns: 1fr; }
     .hero-title { letter-spacing: -1px; }
+    .hero-note-wrapper { top: -6px; right: 0; }
+    .hero-note-text { font-size: 16px; padding: 4px 10px; }
+    .hero-note-arrow { width: 48px; height: 36px; margin-right: 10px; }
   }
 </style>

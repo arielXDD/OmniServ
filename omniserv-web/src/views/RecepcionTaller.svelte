@@ -53,7 +53,7 @@
   ];
   const storageKey = 'omniserv.plantilla.recepcion-taller';
   const defaultLook: Look = {
-    font: 'sans', palette: 'graphite', ink: '#1c1917', paper: '#fafaf9', accent: 'var(--accent)',
+    font: 'sans', palette: 'graphite', ink: '#1c1917', paper: '#fafaf9', accent: '#ea580c',
     radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
     businessName: tenantName, tagline: 'Hoja de inspección vehicular, diagnóstico técnico y asignación de refacciones',
     logo: '', cover: '',

@@ -25,6 +25,8 @@
     DollarSign,
     Lock
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     tenantName?: string;
@@ -38,6 +40,25 @@
     if (onBack) onBack();
     else if (onClosePortal) onClosePortal();
   }
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'buscador', label: 'Buscador y categorías' },
+    { id: 'sucursal', label: 'Selección de sucursal de retiro' },
+    { id: 'vigencia', label: 'Vigencia de reserva de stock' },
+  ];
+  const storageKey = 'omniserv.plantilla.encargo-pickup';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'amber', ink: '#1c1917', paper: '#fffbeb', accent: '#f59e0b',
+    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: tenantName, tagline: 'Aparta tus artículos en línea y retíralos sin filas pagando en caja',
+    logo: '', cover: '',
+    features: { buscador: true, sucursal: true, vigencia: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   // Sucursales disponibles para recoger
   const branches = [
@@ -240,7 +261,8 @@
   );
 </script>
 
-<div class="pickup-root">
+<div class="pickup-root" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar apartado / pick-up" />
   <!-- Header / Navigation Bar -->
   <header class="pickup-header">
     <div class="pickup-container header-inner">
@@ -251,17 +273,17 @@
         </button>
         <div class="tenant-branding">
           <div class="brand-badge">
-            <Store size={20} color="#ffffff" />
+            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Store size={20} />{/if}
           </div>
           <div>
             <div class="badge-title-row">
-              <h1 class="store-title">{tenantName}</h1>
+              <h1 class="store-title">{look.businessName || tenantName}</h1>
               <span class="pickup-pill">
                 <Timer size={13} />
                 APARTADO & PICK-UP EXPRESS
               </span>
             </div>
-            <p class="store-subtitle">Aparta tus artículos en línea y retíralos sin filas pagando en caja</p>
+            <p class="store-subtitle">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -360,6 +382,7 @@
       <!-- Columna Izquierda: Catálogo de Selección -->
       <section class="catalog-column">
         <!-- Search & Filter Bar -->
+        {#if on('buscador')}
         <div class="catalog-filters-card">
           <div class="search-input-box">
             <Search size={18} />
@@ -383,6 +406,7 @@
             {/each}
           </div>
         </div>
+        {/if}
 
         <!-- Product Cards Grid -->
         <div class="products-grid">
@@ -466,6 +490,7 @@
           </div>
 
           <!-- Selección de Sucursal de Retiro -->
+          {#if on('sucursal')}
           <div class="form-section">
             <label class="section-label" for="branch-select">
               <Store size={15} />
@@ -488,8 +513,10 @@
               {/each}
             </div>
           </div>
+          {/if}
 
           <!-- Tiempo de Apartado / Vigencia -->
+          {#if on('vigencia')}
           <div class="form-section">
             <label class="section-label" for="hold-time">
               <Timer size={15} />
@@ -525,6 +552,7 @@
               </button>
             </div>
           </div>
+          {/if}
 
           <!-- Datos de Contacto del Cliente -->
           <div class="form-section">
@@ -600,11 +628,12 @@
 <style>
   .pickup-root {
     min-height: 100vh;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
     padding-bottom: 60px;
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   .pickup-container {
     max-width: 1320px;
@@ -614,8 +643,8 @@
 
   /* Header */
   .pickup-header {
-    background: #ffffff;
-    border-bottom: 3px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 3px solid var(--ink);
     padding: 16px 0;
     box-shadow: 0 4px 0px rgba(15, 23, 42, 0.05);
   }
@@ -638,20 +667,20 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 8px 14px;
     font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
 
   .btn-back:hover {
-    background: #e2e8f0;
+    background: var(--line);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   .tenant-branding {
@@ -663,15 +692,16 @@
   .brand-badge {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 2px 2px 0px #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     display: flex;
     align-items: center;
     justify-content: center;
     flex: none;
+    overflow: hidden;
   }
 
   .badge-title-row {
@@ -693,7 +723,7 @@
     gap: 5px;
     background: #fef3c7;
     color: #92400e;
-    border: 1.5px solid #d97706;
+    border: 1.5px solid var(--accent);
     padding: 2px 8px;
     font-size: 0.7rem;
     font-weight: 800;
@@ -703,20 +733,20 @@
   .store-subtitle {
     margin: 3px 0 0 0;
     font-size: 0.82rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .cart-summary-badge {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     padding: 8px 16px;
     font-size: 0.85rem;
     font-weight: 700;
-    border: 2px solid #000000;
-    box-shadow: 3px 3px 0px #f59e0b;
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0px var(--accent);
   }
 
   /* Main Grid */
@@ -736,9 +766,9 @@
 
   /* Catalog Column */
   .catalog-filters-card {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 16px;
     margin-bottom: 20px;
     display: flex;
@@ -750,8 +780,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 10px 14px;
   }
 
@@ -772,8 +802,8 @@
   }
 
   .chip-btn {
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 6px 12px;
     font-size: 0.78rem;
     font-weight: 700;
@@ -783,9 +813,9 @@
   }
 
   .chip-btn.active {
-    background: #0f172a;
-    color: #ffffff;
-    box-shadow: 2px 2px 0px #f59e0b;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 2px 2px 0px var(--accent);
   }
 
   /* Products Grid */
@@ -796,9 +826,9 @@
   }
 
   .product-card {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 4px 4px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0px var(--ink);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -807,8 +837,8 @@
   .card-img-wrap {
     position: relative;
     height: 160px;
-    background: #e2e8f0;
-    border-bottom: 2px solid #0f172a;
+    background: var(--line);
+    border-bottom: 2px solid var(--ink);
   }
 
   .card-img-wrap img {
@@ -821,8 +851,8 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-size: 0.65rem;
     font-weight: 800;
     padding: 3px 6px;
@@ -833,12 +863,12 @@
     position: absolute;
     bottom: 8px;
     right: 8px;
-    background: #ffffff;
-    border: 1px solid #0f172a;
+    background: var(--surface);
+    border: 1px solid var(--ink);
     font-size: 0.68rem;
     font-weight: 800;
     padding: 2px 6px;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    box-shadow: 1.5px 1.5px 0px var(--ink);
   }
 
   .card-info {
@@ -852,7 +882,7 @@
   .sku-tag {
     font-size: 0.7rem;
     font-family: monospace;
-    color: #64748b;
+    color: var(--muted);
     font-weight: 700;
   }
 
@@ -866,7 +896,7 @@
   .product-desc {
     margin: 0;
     font-size: 0.78rem;
-    color: #475569;
+    color: var(--muted);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -877,8 +907,8 @@
 
   .card-bottom {
     padding: 12px 14px;
-    background: #f8fafc;
-    border-top: 2px solid #0f172a;
+    background: var(--paper);
+    border-top: 2px solid var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -893,7 +923,7 @@
   .label-price {
     font-size: 0.65rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .val-price {
@@ -906,28 +936,28 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: #f59e0b;
-    color: #000000;
-    border: 2px solid #0f172a;
+    background: var(--accent);
+    color: var(--ink);
+    border: 2px solid var(--ink);
     padding: 7px 12px;
     font-size: 0.8rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
 
   .btn-add-apartado:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   .qty-pill {
     display: flex;
     align-items: center;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     font-size: 0.75rem;
     font-weight: 700;
   }
@@ -935,7 +965,7 @@
   .qty-pill button {
     background: transparent;
     border: none;
-    color: #ffffff;
+    color: var(--paper);
     padding: 6px 8px;
     cursor: pointer;
     display: flex;
@@ -949,9 +979,9 @@
 
   /* Checkout Column */
   .checkout-card {
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 5px 5px 0px #0f172a;
+    background: var(--surface);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0px var(--ink);
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -962,7 +992,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     padding-bottom: 12px;
   }
 
@@ -973,8 +1003,8 @@
   }
 
   .counter-badge {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-size: 0.75rem;
     font-weight: 800;
     padding: 3px 8px;
@@ -982,8 +1012,8 @@
 
   /* Cart List in Drawer */
   .cart-items-box {
-    background: #f8fafc;
-    border: 2px solid #e2e8f0;
+    background: var(--paper);
+    border: 2px solid var(--line);
     padding: 12px;
     max-height: 200px;
     overflow-y: auto;
@@ -992,7 +1022,7 @@
   .empty-cart {
     text-align: center;
     padding: 20px 0;
-    color: #64748b;
+    color: var(--muted);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1003,7 +1033,7 @@
     margin: 0;
     font-weight: 700;
     font-size: 0.85rem;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .empty-cart span {
@@ -1020,8 +1050,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--surface);
+    border: 1px solid var(--line);
     padding: 8px 10px;
     font-size: 0.8rem;
   }
@@ -1039,8 +1069,8 @@
   }
 
   .btn-micro {
-    background: #e2e8f0;
-    border: 1px solid #0f172a;
+    background: var(--line);
+    border: 1px solid var(--ink);
     width: 22px;
     height: 22px;
     display: flex;
@@ -1081,7 +1111,7 @@
     gap: 6px;
     font-size: 0.82rem;
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ink);
     text-transform: uppercase;
   }
 
@@ -1095,8 +1125,8 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    background: #f8fafc;
-    border: 2px solid #cbd5e1;
+    background: var(--paper);
+    border: 2px solid var(--line);
     padding: 10px;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -1115,7 +1145,7 @@
   }
 
   .branch-info-text span {
-    color: #64748b;
+    color: var(--muted);
     margin-top: 2px;
   }
 
@@ -1126,8 +1156,8 @@
   }
 
   .time-chip {
-    background: #f8fafc;
-    border: 2px solid #cbd5e1;
+    background: var(--paper);
+    border: 2px solid var(--line);
     padding: 8px 6px;
     display: flex;
     flex-direction: column;
@@ -1138,10 +1168,10 @@
   }
 
   .time-chip.active {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-    box-shadow: 2px 2px 0px #f59e0b;
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0px var(--accent);
   }
 
   .time-chip strong {
@@ -1168,12 +1198,12 @@
   .input-field label {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
   }
 
   .input-field input {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     padding: 9px 12px;
     font-size: 0.85rem;
     font-weight: 600;
@@ -1181,13 +1211,13 @@
   }
 
   .input-field input:focus {
-    background: #ffffff;
+    background: var(--surface);
     border-color: #3b82f6;
   }
 
   /* Checkout Footer */
   .checkout-footer {
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
     padding-top: 16px;
     display: flex;
     flex-direction: column;
@@ -1203,7 +1233,7 @@
   .total-text span {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .total-text p {
@@ -1224,21 +1254,21 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     padding: 14px;
     font-size: 0.95rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #f59e0b;
+    box-shadow: 3px 3px 0px var(--accent);
     transition: all 0.15s ease;
   }
 
   .btn-submit-order:hover:not(:disabled) {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #f59e0b;
+    box-shadow: 4px 4px 0px var(--accent);
   }
 
   .btn-submit-order:disabled {
@@ -1250,7 +1280,7 @@
   .disclaimer-text {
     margin: 0;
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--muted);
     line-height: 1.4;
     display: flex;
     gap: 6px;
@@ -1263,9 +1293,9 @@
   }
 
   .confirmed-card {
-    background: #ffffff;
-    border: 4px solid #0f172a;
-    box-shadow: 8px 8px 0px #0f172a;
+    background: var(--surface);
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0px var(--ink);
     padding: 32px;
     display: flex;
     flex-direction: column;
@@ -1276,7 +1306,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     padding-bottom: 20px;
   }
 
@@ -1311,13 +1341,13 @@
   .confirmed-title-group p {
     margin: 0;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--muted);
   }
 
   /* Voucher Box */
   .voucher-box {
-    background: #f8fafc;
-    border: 2px dashed #0f172a;
+    background: var(--paper);
+    border: 2px dashed var(--ink);
     padding: 24px;
     display: flex;
     flex-direction: column;
@@ -1328,14 +1358,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--line);
     padding-bottom: 16px;
   }
 
   .voucher-label {
     font-size: 0.8rem;
     font-weight: 800;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .voucher-folio {
@@ -1343,13 +1373,13 @@
     font-size: 2rem;
     font-family: monospace;
     font-weight: 900;
-    color: #0f172a;
+    color: var(--ink);
     letter-spacing: 0.05em;
   }
 
   .qr-placeholder {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     padding: 10px;
     display: flex;
     flex-direction: column;
@@ -1366,8 +1396,8 @@
   }
 
   .meta-block {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
     padding: 12px;
     display: flex;
     flex-direction: column;
@@ -1380,23 +1410,23 @@
     gap: 5px;
     font-size: 0.72rem;
     font-weight: 800;
-    color: #64748b;
+    color: var(--muted);
     text-transform: uppercase;
   }
 
   .meta-block strong {
     font-size: 0.9rem;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .meta-block p {
     margin: 0;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .time-highlight {
-    color: #d97706 !important;
+    color: var(--accent) !important;
   }
 
   .total-highlight {
@@ -1410,7 +1440,7 @@
     font-size: 0.9rem;
     font-weight: 800;
     text-transform: uppercase;
-    color: #475569;
+    color: var(--muted);
   }
 
   .items-table {
@@ -1420,8 +1450,8 @@
   }
 
   .voucher-item-row {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--surface);
+    border: 1px solid var(--line);
     padding: 8px 12px;
     display: flex;
     justify-content: space-between;
@@ -1436,7 +1466,7 @@
 
   .item-info span {
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .item-subtotal {
@@ -1454,27 +1484,27 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #000000;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     padding: 12px 20px;
     font-weight: 700;
     font-size: 0.88rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #f59e0b;
+    box-shadow: 3px 3px 0px var(--accent);
   }
 
   .btn-secondary-action {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 2px solid var(--ink);
     padding: 12px 20px;
     font-weight: 700;
     font-size: 0.88rem;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   @media (max-width: 1024px) {

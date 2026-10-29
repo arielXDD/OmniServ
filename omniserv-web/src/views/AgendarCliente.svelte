@@ -14,6 +14,8 @@
     ArrowLeft,
     Star
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     catalog?: any[];
@@ -29,6 +31,26 @@
     if (onBack) onBack();
     else if (onClosePortal) onClosePortal();
   };
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'especialista', label: 'Paso: elegir especialista' },
+    { id: 'instrucciones', label: 'Campo de instrucciones especiales' },
+    { id: 'garantia', label: 'Sello de garantía / cancelación' },
+  ];
+  const storageKey = 'omniserv.plantilla.agendar-cliente';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'omniserv', ink: '#0f172a', paper: '#f8fafc', accent: '#0ea5e9',
+    radius: 10, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: 'Studio Barber & Spa',
+    tagline: 'Reserva tu cita en línea en segundos',
+    logo: '', cover: '',
+    features: { especialista: true, instrucciones: true, garantia: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   interface Service {
     id: string;
@@ -116,7 +138,8 @@
   }
 </script>
 
-<div class="booking-portal">
+<div class="booking-portal" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar agenda de citas" />
   <!-- Header -->
   <header class="top-nav">
     <div class="nav-content">
@@ -128,10 +151,10 @@
       {/if}
       <div class="brand">
         <div class="brand-logo">
-          <Scissors size={20} color="#ffffff" />
+          {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Scissors size={20} />{/if}
         </div>
         <div>
-          <span class="brand-name">STUDIO BARBER & SPA</span>
+          <span class="brand-name">{look.businessName || 'Studio Barber & Spa'}</span>
           <span class="badge-tech">PLANTILLA SERVICIOS / CITAS</span>
         </div>
       </div>
@@ -245,6 +268,7 @@
           </section>
 
           <!-- Step 2: Select Specialist -->
+          {#if on('especialista')}
           <section class="step-card">
             <div class="step-header">
               <span class="step-number">2</span>
@@ -277,6 +301,7 @@
               {/each}
             </div>
           </section>
+          {/if}
 
           <!-- Step 3: Select Date & Time -->
           <section class="step-card">
@@ -391,6 +416,7 @@
                 </div>
               </div>
 
+              {#if on('instrucciones')}
               <div class="field-group">
                 <label for="c-notes" class="field-label">Instrucciones Especiales</label>
                 <textarea
@@ -400,15 +426,18 @@
                   bind:value={clientNotes}
                 ></textarea>
               </div>
+              {/if}
 
               <button type="submit" class="btn-submit-booking">
                 Confirmar y Agendar Cita
               </button>
 
+              {#if on('garantia')}
               <div class="guarantee-badge">
                 <ShieldCheck size={16} color="#16a34a" />
                 <span>Sin cargos anticipados · Cancela gratis hasta 2h antes</span>
               </div>
+              {/if}
             </div>
           </form>
         </aside>
@@ -420,13 +449,15 @@
 <style>
   .booking-portal {
     min-height: 100vh;
-    background-color: var(--bg-main, #f8fafc);
-    color: var(--text-main, #0f172a);
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   .top-nav {
-    background: #ffffff;
-    border-bottom: 2px solid var(--border-color, #0f172a);
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
     padding: 1rem 1.5rem;
     position: sticky;
     top: 0;
@@ -447,19 +478,19 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.85rem;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 8px;
     font-weight: 700;
     font-size: 0.85rem;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
     transition: all 0.15s ease;
   }
   .btn-back:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
-    background: #f1f5f9;
+    box-shadow: 3px 3px 0px var(--ink);
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
   .brand {
@@ -468,17 +499,18 @@
     gap: 0.75rem;
   }
   .brand-logo {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     width: 42px;
     height: 42px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
-    box-shadow: 2px 2px 0px #0f172a;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     flex: none;
+    overflow: hidden;
   }
   .brand-name {
     display: block;
@@ -488,12 +520,12 @@
   }
   .badge-tech {
     display: inline-block;
-    background: #e0e7ff;
-    color: #3730a3;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
     font-size: 0.65rem;
     font-weight: 800;
     padding: 0.15rem 0.4rem;
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     letter-spacing: 0.04em;
   }
@@ -504,11 +536,11 @@
     gap: 0.5rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #475569;
-    background: #f8fafc;
+    color: var(--muted);
+    background: var(--paper);
     padding: 0.4rem 0.75rem;
     border-radius: 20px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--line);
   }
   .status-dot {
     width: 8px;
@@ -544,10 +576,10 @@
   }
 
   .step-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 12px;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 1.5rem;
   }
 
@@ -560,8 +592,8 @@
   .step-number {
     width: 34px;
     height: 34px;
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-weight: 900;
     border-radius: 8px;
     display: flex;
@@ -577,7 +609,7 @@
   .step-subtitle {
     margin: 0.15rem 0 0;
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--muted);
   }
 
   /* Services List */
@@ -591,21 +623,21 @@
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.25rem;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
+    background: var(--surface);
+    border: 2px solid var(--line);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
     transition: all 0.15s ease;
   }
   .service-item:hover {
-    border-color: #0f172a;
-    background: #f8fafc;
+    border-color: var(--ink);
+    background: var(--paper);
   }
   .service-item.active {
-    border-color: #0f172a;
-    background: #fefce8;
-    box-shadow: 3px 3px 0px #0f172a;
+    border-color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    box-shadow: 3px 3px 0px var(--ink);
   }
   .srv-left {
     display: flex;
@@ -615,8 +647,8 @@
   .srv-icon-box {
     width: 40px;
     height: 40px;
-    background: #f1f5f9;
-    border: 1.5px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 1.5px solid var(--ink);
     border-radius: 8px;
     display: flex;
     align-items: center;
@@ -624,7 +656,7 @@
     flex-shrink: 0;
   }
   .service-item.active .srv-icon-box {
-    background: #fde047;
+    background: color-mix(in srgb, var(--accent) 30%, var(--surface));
   }
   .srv-title-row {
     display: flex;
@@ -648,7 +680,7 @@
   .srv-desc {
     margin: 0 0 0.4rem;
     font-size: 0.8rem;
-    color: #64748b;
+    color: var(--muted);
     line-height: 1.35;
   }
   .srv-meta {
@@ -657,7 +689,7 @@
     gap: 0.35rem;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
   }
   .srv-price {
     text-align: right;
@@ -668,12 +700,12 @@
     display: block;
     font-size: 1.25rem;
     font-weight: 900;
-    color: #0f172a;
+    color: var(--ink);
   }
   .price-curr {
     font-size: 0.7rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
 
   /* Specialists */
@@ -687,26 +719,26 @@
     align-items: center;
     gap: 0.85rem;
     padding: 0.85rem;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
+    background: var(--surface);
+    border: 2px solid var(--line);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
     transition: all 0.15s ease;
   }
   .specialist-card:hover {
-    border-color: #0f172a;
+    border-color: var(--ink);
   }
   .specialist-card.active {
-    border-color: #0f172a;
-    background: #e0f2fe;
-    box-shadow: 3px 3px 0px #0f172a;
+    border-color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    box-shadow: 3px 3px 0px var(--ink);
   }
   .esp-avatar {
     width: 44px;
     height: 44px;
-    background: #f1f5f9;
-    border: 1.5px solid #0f172a;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 1.5px solid var(--ink);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -714,8 +746,8 @@
     flex-shrink: 0;
   }
   .specialist-card.active .esp-avatar {
-    background: #38bdf8;
-    color: #0f172a;
+    background: var(--accent);
+    color: var(--ink);
   }
   .esp-name {
     display: block;
@@ -725,7 +757,7 @@
   .esp-role {
     display: block;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--muted);
   }
   .esp-rating {
     display: flex;
@@ -752,11 +784,11 @@
     width: 100%;
     max-width: 280px;
     padding: 0.75rem 1rem;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 8px;
     font-weight: 700;
     font-size: 0.95rem;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .time-slots {
     display: grid;
@@ -765,8 +797,8 @@
   }
   .time-btn {
     padding: 0.6rem 0.5rem;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
+    background: var(--surface);
+    border: 2px solid var(--line);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.85rem;
@@ -774,22 +806,22 @@
     transition: all 0.15s ease;
   }
   .time-btn:hover {
-    border-color: #0f172a;
-    background: #f8fafc;
+    border-color: var(--ink);
+    background: var(--paper);
   }
   .time-btn.active {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-    box-shadow: 2px 2px 0px #64748b;
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0px var(--muted);
   }
 
   /* Sidebar */
   .summary-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 12px;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
     padding: 1.5rem;
     position: sticky;
     top: 5rem;
@@ -798,12 +830,12 @@
     margin: 0 0 1rem;
     font-size: 1.1rem;
     font-weight: 900;
-    border-bottom: 2px dashed #cbd5e1;
+    border-bottom: 2px dashed var(--line);
     padding-bottom: 0.75rem;
   }
   .summary-breakdown {
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     border-radius: 8px;
     padding: 1rem;
     display: flex;
@@ -817,7 +849,7 @@
     font-size: 0.85rem;
   }
   .s-label {
-    color: #64748b;
+    color: var(--muted);
     font-weight: 600;
   }
   .s-value {
@@ -826,7 +858,7 @@
   }
   .divider {
     height: 1px;
-    background: #cbd5e1;
+    background: var(--line);
     margin: 0.4rem 0;
   }
   .summary-total {
@@ -838,7 +870,7 @@
   }
   .total-price {
     font-size: 1.3rem;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   .customer-form-section h4 {
@@ -854,21 +886,21 @@
     font-size: 0.8rem;
     font-weight: 700;
     margin-bottom: 0.35rem;
-    color: #334155;
+    color: var(--ink);
   }
   .input-wrapper {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
+    background: var(--surface);
+    border: 2px solid var(--line);
     border-radius: 8px;
     padding: 0.5rem 0.75rem;
     transition: border-color 0.15s;
   }
   .input-wrapper:focus-within {
-    border-color: #0f172a;
-    box-shadow: 2px 2px 0px #0f172a;
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .input-wrapper input {
     border: none;
@@ -879,7 +911,7 @@
   }
   textarea {
     width: 100%;
-    border: 2px solid #cbd5e1;
+    border: 2px solid var(--line);
     border-radius: 8px;
     padding: 0.5rem 0.75rem;
     font-size: 0.85rem;
@@ -888,29 +920,29 @@
     box-sizing: border-box;
   }
   textarea:focus {
-    border-color: #0f172a;
+    border-color: var(--ink);
     outline: none;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
 
   .btn-submit-booking {
     width: 100%;
     margin-top: 0.75rem;
     padding: 0.85rem;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #64748b;
+    box-shadow: 3px 3px 0px var(--muted);
     transition: all 0.15s ease;
   }
   .btn-submit-booking:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
   }
 
   .guarantee-badge {
@@ -920,7 +952,7 @@
     margin-top: 0.85rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--muted);
     justify-content: center;
     text-align: center;
   }
@@ -929,10 +961,10 @@
   .confirmation-card {
     max-width: 620px;
     margin: 2rem auto;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 16px;
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
     padding: 2.5rem 2rem;
     text-align: center;
   }
@@ -957,13 +989,13 @@
     font-weight: 900;
   }
   .confirm-desc {
-    color: #64748b;
+    color: var(--muted);
     font-size: 0.95rem;
     margin: 0 0 1.75rem;
   }
   .ticket-box {
-    background: #f8fafc;
-    border: 2px dashed #94a3b8;
+    background: var(--paper);
+    border: 2px dashed var(--line);
     border-radius: 12px;
     padding: 1.25rem 1.5rem;
     margin-bottom: 1.5rem;
@@ -978,17 +1010,17 @@
     font-size: 0.9rem;
   }
   .ticket-label {
-    color: #64748b;
+    color: var(--muted);
     font-weight: 600;
   }
   .ticket-val {
     font-weight: 700;
-    color: #0f172a;
+    color: var(--ink);
   }
   .ticket-val.mono {
     font-family: var(--font-mono, monospace);
     font-weight: 900;
-    background: #e2e8f0;
+    background: var(--line);
     padding: 0.1rem 0.4rem;
     border-radius: 4px;
   }
@@ -1003,7 +1035,7 @@
     justify-content: center;
     gap: 0.5rem;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--muted);
     font-weight: 600;
     margin-bottom: 1.75rem;
   }
@@ -1014,25 +1046,25 @@
   }
   .btn-primary {
     padding: 0.85rem;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #64748b;
+    box-shadow: 3px 3px 0px var(--muted);
   }
   .btn-outline {
     padding: 0.85rem;
-    background: #ffffff;
-    color: #0f172a;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--ink);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   @media (max-width: 960px) {
@@ -1073,7 +1105,7 @@
       text-align: left;
       margin-left: 0;
       padding-top: 0.5rem;
-      border-top: 1px dashed #e2e8f0;
+      border-top: 1px dashed var(--line);
       display: flex;
       justify-content: space-between;
       align-items: center;

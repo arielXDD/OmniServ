@@ -25,12 +25,34 @@
     Eye,
     X
   } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
   interface Props {
     onBack?: () => void;
   }
 
   let { onBack }: Props = $props();
+
+  // --- Personalización de plantilla ---
+  const featureCatalog = [
+    { id: 'buscador', label: 'Buscador y filtros por categoría' },
+    { id: 'escala', label: 'Escala de precios por volumen' },
+    { id: 'ficha', label: 'Ficha técnica de productos' },
+  ];
+  const storageKey = 'omniserv.plantilla.catalogo-b2b';
+  const defaultLook: Look = {
+    font: 'sans', palette: 'violet', ink: '#1e1b2e', paper: '#f8fafc', accent: '#7c3aed',
+    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    businessName: 'OmniServ B2B Distribución',
+    tagline: 'Catálogo de Mayoreo con Escala de Descuentos por Volumen',
+    logo: '', cover: '',
+    features: { buscador: true, escala: true, ficha: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
   interface PriceTier {
     minQty: number;
@@ -254,7 +276,8 @@
   }
 </script>
 
-<div class="b2b-layout">
+<div class="b2b-layout" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar catálogo B2B" />
   <!-- Top Navigation -->
   <header class="b2b-header">
     <div class="header-inner">
@@ -267,14 +290,14 @@
         {/if}
         <div class="b2b-brand">
           <div class="b2b-logo">
-            <Building2 size={22} color="#ffffff" />
+            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Building2 size={22} />{/if}
           </div>
           <div>
             <div class="brand-row">
-              <span class="brand-name">OMNISERV B2B DISTRIBUCIÓN</span>
+              <span class="brand-name">{look.businessName || 'OmniServ B2B Distribución'}</span>
               <span class="badge-enterprise">PLAN EMPRESARIAL / MAYORISTA</span>
             </div>
-            <p class="brand-sub">Catálogo de Mayoreo con Escala de Descuentos por Volumen</p>
+            <p class="brand-sub">{look.tagline}</p>
           </div>
         </div>
       </div>
@@ -362,6 +385,7 @@
     </div>
   {:else}
     <!-- Search & Category Filters -->
+    {#if on('buscador')}
     <section class="toolbar-section">
       <div class="toolbar-inner">
         <!-- Search bar -->
@@ -419,6 +443,7 @@
         </div>
       </div>
     </section>
+    {/if}
 
     <!-- Main B2B Products Grid -->
     <main class="b2b-main">
@@ -447,6 +472,7 @@
               </div>
 
               <!-- Price Tiers Matrix -->
+              {#if on('escala')}
               <div class="tiers-matrix">
                 <div class="matrix-head">ESCALA DE PRECIOS POR VOLUMEN</div>
                 <div class="tiers-row">
@@ -459,10 +485,12 @@
                   {/each}
                 </div>
               </div>
+              {/if}
             </div>
 
             <!-- Card Actions -->
             <div class="card-footer">
+              {#if on('ficha')}
               <button
                 type="button"
                 class="btn-spec-sheet"
@@ -471,6 +499,7 @@
                 <FileSpreadsheet size={15} />
                 <span>Ficha Técnica</span>
               </button>
+              {/if}
 
               <button
                 type="button"
@@ -488,7 +517,7 @@
   {/if}
 
   <!-- Modal Ficha Técnica -->
-  {#if selectedDetailProduct}
+  {#if on('ficha') && selectedDetailProduct}
     <div class="modal-overlay" role="presentation" onclick={() => (selectedDetailProduct = null)}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <div class="spec-modal" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
@@ -569,7 +598,7 @@
 
         {#if quoteLines.length === 0}
           <div class="empty-drawer">
-            <Boxes size={40} color="#64748b" />
+            <Boxes size={40} color="var(--muted)" />
             <h4>Tu lista de cotización está vacía</h4>
             <p>Selecciona productos del catálogo para armar tu pedido mayorista con precios por volumen.</p>
           </div>
@@ -742,15 +771,16 @@
 <style>
   .b2b-layout {
     min-height: 100vh;
-    background: #f8fafc;
-    color: #0f172a;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
   }
+  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
   /* Header */
   .b2b-header {
-    background: #ffffff;
-    border-bottom: 2px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
     padding: 14px 24px;
     position: sticky;
     top: 0;
@@ -772,8 +802,8 @@
   }
   .btn-back {
     padding: 8px 14px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 700;
     font-size: 13px;
@@ -781,10 +811,10 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: 2px 2px 0px var(--ink);
   }
   .btn-back:hover {
-    background: #f1f5f9;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
   .b2b-brand {
@@ -795,15 +825,16 @@
   .b2b-logo {
     width: 42px;
     height: 42px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
     flex: none;
+    overflow: hidden;
   }
   .brand-row {
     display: flex;
@@ -818,23 +849,23 @@
   .badge-enterprise {
     font-size: 9.5px;
     font-weight: 800;
-    background: #f3e8ff;
-    color: #7e22ce;
-    border: 1.5px solid #0f172a;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+    border: 1.5px solid var(--ink);
     padding: 2px 6px;
     border-radius: 4px;
   }
   .brand-sub {
     font-size: 12px;
-    color: #64748b;
+    color: var(--muted);
     margin: 2px 0 0;
   }
 
   .btn-quote-cart {
     padding: 9px 18px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13.5px;
@@ -842,14 +873,14 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #64748b;
+    box-shadow: 2px 2px 0px var(--muted);
   }
   .btn-quote-cart:hover {
-    background: #1e293b;
+    background: var(--ink);
   }
   .quote-pill {
     background: #fde047;
-    color: #0f172a;
+    color: var(--ink);
     font-size: 12px;
     font-weight: 900;
     font-family: var(--font-mono, monospace);
@@ -859,8 +890,8 @@
 
   /* Toolbar */
   .toolbar-section {
-    background: #ffffff;
-    border-bottom: 2px solid #0f172a;
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
     padding: 16px 24px;
   }
   .toolbar-inner {
@@ -882,15 +913,15 @@
   :global(.search-ico) {
     position: absolute;
     left: 12px;
-    color: #64748b;
+    color: var(--muted);
   }
   .search-wrap input {
     width: 100%;
     padding: 10px 14px 10px 38px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-size: 13.5px;
-    background: #f8fafc;
+    background: var(--paper);
   }
   .filter-chips {
     display: flex;
@@ -899,8 +930,8 @@
   }
   .chip-btn {
     padding: 8px 14px;
-    background: #ffffff;
-    border: 2px solid #cbd5e1;
+    background: var(--surface);
+    border: 2px solid var(--line);
     border-radius: 4px;
     font-weight: 800;
     font-size: 12.5px;
@@ -908,13 +939,13 @@
     transition: all 0.15s ease;
   }
   .chip-btn:hover {
-    border-color: #0f172a;
+    border-color: var(--ink);
   }
   .chip-btn.active {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-    box-shadow: 2px 2px 0px #64748b;
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0px var(--muted);
   }
 
   /* Main Grid */
@@ -931,10 +962,10 @@
 
   /* Card */
   .b2b-card {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 6px;
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -942,14 +973,14 @@
   }
   .b2b-card:hover {
     transform: translateY(-2px);
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
   }
 
   .card-visual {
     height: 180px;
     background-size: cover;
     background-position: center;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     position: relative;
   }
   .visual-glass-header {
@@ -972,7 +1003,7 @@
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: #ffffff;
+    color: var(--paper);
     font-weight: 700;
   }
 
@@ -987,19 +1018,19 @@
     font-weight: 800;
     line-height: 1.35;
     margin-bottom: 8px;
-    color: #0f172a;
+    color: var(--ink);
   }
   .prod-desc {
     font-size: 12.5px;
-    color: #475569;
+    color: var(--muted);
     line-height: 1.45;
     margin-bottom: 14px;
     flex: 1;
   }
 
   .packaging-row {
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 6px 10px;
     font-size: 11.5px;
@@ -1009,23 +1040,23 @@
   }
   .pkg-label {
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
   .pkg-val {
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ink);
   }
 
   /* Matrix */
   .tiers-matrix {
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
-    background: #fbfcfe;
+    background: var(--surface);
     overflow: hidden;
   }
   .matrix-head {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     font-size: 10px;
     font-weight: 900;
     letter-spacing: 0.06em;
@@ -1042,21 +1073,21 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    border-right: 1px solid #cbd5e1;
+    border-right: 1px solid var(--line);
   }
   .tier-cell:last-child {
     border-right: none;
   }
   .t-min {
     font-size: 10.5px;
-    color: #64748b;
+    color: var(--muted);
     font-weight: 700;
   }
   .t-price {
     font-size: 13.5px;
     font-weight: 900;
     font-family: var(--font-mono, monospace);
-    color: #0f172a;
+    color: var(--ink);
     margin: 2px 0;
   }
   .t-disc {
@@ -1070,14 +1101,14 @@
 
   .card-footer {
     padding: 12px 20px 16px;
-    border-top: 1px dashed #cbd5e1;
+    border-top: 1px dashed var(--line);
     display: flex;
     gap: 8px;
   }
   .btn-spec-sheet {
     padding: 9px 12px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 700;
     font-size: 12.5px;
@@ -1087,14 +1118,14 @@
     cursor: pointer;
   }
   .btn-spec-sheet:hover {
-    background: #f1f5f9;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
   .btn-add-quote {
     flex: 1;
     padding: 9px 14px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13px;
@@ -1103,12 +1134,12 @@
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #64748b;
+    box-shadow: 2px 2px 0px var(--muted);
   }
   .btn-add-quote:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: 3px 3px 0px var(--ink);
   }
 
   /* Spec Modal */
@@ -1126,10 +1157,10 @@
   .spec-modal {
     width: 100%;
     max-width: 580px;
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 6px;
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
     display: flex;
     flex-direction: column;
     max-height: 90vh;
@@ -1137,7 +1168,7 @@
   }
   .modal-head {
     padding: 16px 20px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -1146,11 +1177,11 @@
     font-family: var(--font-mono, monospace);
     font-size: 12px;
     font-weight: 800;
-    color: #2563eb;
-    background: #eff6ff;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     padding: 2px 6px;
     border-radius: 4px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--surface));
   }
   .modal-title {
     font-size: 17px;
@@ -1160,7 +1191,7 @@
   .btn-close-modal {
     width: 32px;
     height: 32px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     display: flex;
     align-items: center;
@@ -1178,12 +1209,12 @@
     height: 180px;
     background-size: cover;
     background-position: center;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
   }
   .specs-table-box {
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 14px;
   }
@@ -1204,11 +1235,11 @@
   }
   .s-k {
     font-weight: 700;
-    color: #64748b;
+    color: var(--muted);
   }
   .s-v {
     font-weight: 800;
-    color: #0f172a;
+    color: var(--ink);
   }
   .modal-order-min {
     display: flex;
@@ -1222,14 +1253,14 @@
 
   .modal-foot {
     padding: 16px 20px;
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
   }
   .btn-modal-add {
     width: 100%;
     padding: 12px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13.5px;
@@ -1253,15 +1284,15 @@
     width: 100%;
     max-width: 480px;
     height: 100%;
-    background: #ffffff;
-    border-left: 2px solid #0f172a;
+    background: var(--surface);
+    border-left: 2px solid var(--ink);
     display: flex;
     flex-direction: column;
-    box-shadow: -4px 0px 0px #0f172a;
+    box-shadow: -4px 0px 0px var(--ink);
   }
   .drawer-head {
     padding: 16px 20px;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 2px solid var(--ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1278,7 +1309,7 @@
   .btn-close {
     width: 32px;
     height: 32px;
-    border: 2px solid #0f172a;
+    border: 2px solid var(--ink);
     border-radius: 4px;
     display: flex;
     align-items: center;
@@ -1302,7 +1333,7 @@
   }
   .empty-drawer p {
     font-size: 13px;
-    color: #64748b;
+    color: var(--muted);
   }
 
   .drawer-body {
@@ -1319,8 +1350,8 @@
     gap: 12px;
   }
   .quote-item-card {
-    background: #f8fafc;
-    border: 1.5px solid #0f172a;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     padding: 12px;
   }
@@ -1335,7 +1366,7 @@
     font-family: var(--font-mono, monospace);
     font-size: 11px;
     font-weight: 800;
-    color: #2563eb;
+    color: var(--accent);
   }
   .item-name {
     font-size: 13px;
@@ -1350,8 +1381,8 @@
     display: flex;
     justify-content: space-between;
     font-size: 12px;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--surface);
+    border: 1px solid var(--line);
     padding: 6px 8px;
     border-radius: 4px;
     margin-bottom: 10px;
@@ -1368,9 +1399,9 @@
   .qty-stepper {
     display: flex;
     align-items: center;
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
-    background: #ffffff;
+    background: var(--surface);
   }
   .btn-step {
     width: 28px;
@@ -1391,7 +1422,7 @@
 
   /* Form */
   .company-form {
-    border-top: 2px dashed #cbd5e1;
+    border-top: 2px dashed var(--line);
     padding-top: 16px;
     display: flex;
     flex-direction: column;
@@ -1414,22 +1445,22 @@
   .label {
     font-size: 11px;
     font-weight: 700;
-    color: #475569;
+    color: var(--muted);
   }
   .field input, .field textarea {
     padding: 8px 10px;
-    border: 1.5px solid #0f172a;
+    border: 1.5px solid var(--ink);
     border-radius: 4px;
     font-size: 12.5px;
   }
 
   .drawer-foot {
-    border-top: 2px solid #0f172a;
+    border-top: 2px solid var(--ink);
     padding-top: 16px;
   }
   .totals-box {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--paper);
+    border: 1.5px solid var(--line);
     border-radius: 4px;
     padding: 10px 12px;
     display: flex;
@@ -1443,7 +1474,7 @@
     font-size: 12.5px;
   }
   .totals-box .row.grand {
-    border-top: 1px solid #cbd5e1;
+    border-top: 1px solid var(--line);
     padding-top: 6px;
     margin-top: 2px;
     font-size: 15px;
@@ -1452,9 +1483,9 @@
   .btn-submit-b2b {
     width: 100%;
     padding: 12px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 13.5px;
@@ -1463,12 +1494,12 @@
     justify-content: center;
     gap: 8px;
     cursor: pointer;
-    box-shadow: 3px 3px 0px #64748b;
+    box-shadow: 3px 3px 0px var(--muted);
   }
   .btn-submit-b2b:hover {
-    background: #1e293b;
+    background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px #0f172a;
+    box-shadow: 4px 4px 0px var(--ink);
   }
 
   /* Success Screen */
@@ -1478,10 +1509,10 @@
     padding: 0 24px;
   }
   .success-box {
-    background: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    border: 2px solid var(--ink);
     border-radius: 6px;
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 6px 6px 0px var(--ink);
     padding: 32px 24px;
     text-align: center;
   }
@@ -1506,26 +1537,26 @@
   }
   .co-info {
     font-size: 13px;
-    color: #334155;
+    color: var(--ink);
     margin-bottom: 8px;
   }
   .desc {
     font-size: 13px;
-    color: #64748b;
+    color: var(--muted);
     margin-bottom: 24px;
   }
 
   .quote-table-summary {
-    background: #f8fafc;
-    border: 2px solid #0f172a;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     text-align: left;
     margin-bottom: 24px;
     overflow: hidden;
   }
   .table-head-row {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--ink);
+    color: var(--paper);
     display: grid;
     grid-template-columns: 2fr 1fr 1fr 1fr;
     padding: 8px 12px;
@@ -1540,7 +1571,7 @@
     display: grid;
     grid-template-columns: 2fr 1fr 1fr 1fr;
     padding: 10px 12px;
-    border-bottom: 1px dashed #cbd5e1;
+    border-bottom: 1px dashed var(--line);
     font-size: 12px;
     align-items: center;
   }
@@ -1562,8 +1593,8 @@
 
   .table-foot-totals {
     padding: 12px;
-    background: #ffffff;
-    border-top: 2px solid #0f172a;
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1576,7 +1607,7 @@
   .foot-row.grand {
     font-size: 15px;
     font-weight: 900;
-    border-top: 1px solid #cbd5e1;
+    border-top: 1px solid var(--line);
     padding-top: 6px;
     margin-top: 2px;
   }
@@ -1588,9 +1619,9 @@
   }
   .btn-primary {
     padding: 12px;
-    background: #0f172a;
-    color: #ffffff;
-    border: 2px solid #0f172a;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
@@ -1598,9 +1629,9 @@
   }
   .btn-outline {
     padding: 12px;
-    background: #ffffff;
-    color: #0f172a;
-    border: 2px solid #0f172a;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--ink);
     border-radius: 4px;
     font-weight: 800;
     font-size: 14px;
