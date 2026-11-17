@@ -32,6 +32,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🟡 | 1 / 5 (PA.2 🟡: falta revisión en navegador) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -163,6 +164,22 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | PA.4 | Corte inmediato al quitar módulos o suspender: hoy aplica al renovar el token de acceso (hasta `JWT_ACCESS_EXPIRY_MINUTES`, 10 min) | ❌ |
 | PA.5 | Servir el panel web en producción: `Caddyfile` y `docker-compose.prod.yml` solo publican la API | ❌ |
 
+### QA: Hallazgos del ensayo con datos de práctica (2026-11-17)
+
+Detalle y evidencia en `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (casos P01–P37).
+
+| ID | Tarea | Gravedad | Estado |
+| -- | ----- | -------- | ------ |
+| QA.1 | Recibir una orden de compra falla con 500: `inventory.go` usa el tipo `purchase_receive` (la tabla solo acepta `purchase`) e ignora el error con `_, _ =` | Alta | ❌ |
+| QA.2 | Anular una venta no devuelve las existencias (`handleVoidSale`) | Alta | ❌ |
+| QA.3 | Vender más de lo que hay: la venta pasa y la existencia no cambia ni avisa (`pos.go`, `quantity >= $1`) | Media | ❌ |
+| QA.4 | Las 28 etiquetas `validate:"..."` no se ejecutan (no hay validador en Echo); p. ej. anular con motivo de 1 letra | Media | ❌ |
+| QA.5 | Estado de cita inválido responde 404 con el mensaje de PostgreSQL (`appointments.go:215`; parte de F2.7) | Media | ❌ |
+| QA.6 | `ticket_number_seq` es global: los folios saltan entre negocios y revelan su volumen | Media | ❌ |
+| QA.7 | `/device/sync/batch` cuenta los duplicados como `applied` | Baja | ❌ |
+| QA.8 | Las ventas no registran movimiento en `inventory_movements` (sin historial de salidas) | Baja | ❌ |
+| QA.9 | Mago de Oz con clientes reales: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía | — | ❌ |
+
 ---
 
 ## 5. Correcciones al documento `doc/estado-implementacion.md`
@@ -209,6 +226,16 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - `CLAUDE.md`: la siguiente migración libre es la **022**.
 
 **Commit:** feat(platform): panel del superadmin para administrar los planes de cada negocio
+
+**Hecho (bloque 2: PMV, Mago de Oz y pruebas con datos de práctica)**
+- Documento "OmniServ — Producción y justificación del PMV" (Claude Docs) con capturas: piloto conserje (H1) + prueba de humo con cobro real (H2), métricas sobre las tablas reales.
+- Ensayo de **Mago de Oz** de la reserva pública (M5 sin construir): 5 reservas ficticias desde "Portal de Reservas"; el mago registró 4 en la agenda real y 1 requirió llamada (servicio sin equivalente). La agenda rechaza empalmes del mismo profesional (409).
+- Pruebas de todo el sistema con "Barbería El Ensayo" (datos ficticios): **31/37** casos; 6 fallas son errores reales → tareas QA.1–QA.8. App Flutter: 80 pruebas OK, 8 omitidas.
+- Entregable: `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (20 páginas, 19 capturas). Scripts para repetirlo en `doc/pruebas/`.
+
+**Pendiente / notas**
+- En la base local quedan la barbería de práctica y 5 copias de corridas anteriores marcadas con `deleted_at`.
+- Las corridas repetidas disparan los límites de intentos (5 activaciones / 15 min, 20 logins / 5 min por IP); para repetir el ensayo hay que esperar o borrar las claves `rl:*` del Redis local.
 
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
