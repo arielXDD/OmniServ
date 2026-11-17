@@ -1,5 +1,8 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
+import Plataforma from './views/Plataforma.svelte';
 import './lib/app.css';
 
-mount(App, { target: document.getElementById('app')! });
+// El panel del superadmin (PA.2) es una app aparte: no carga la sesión ni los datos del negocio.
+const isPlatform = location.pathname.replace(/\/+$/, '') === '/plataforma';
+mount(isPlatform ? Plataforma : App, { target: document.getElementById('app')! });

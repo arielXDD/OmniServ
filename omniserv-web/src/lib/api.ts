@@ -123,6 +123,25 @@ export async function loginMFAActivate(mfaToken: string, code: string): Promise<
   return data;
 }
 
+/**
+ * Login del superadmin (panel /plataforma). Con MFA activo la API responde 401 con
+ * mfa_required y hay que reenviar con el código. Usa fetch directo: un 401 aquí no
+ * debe disparar el refresh de una sesión de negocio guardada en la cookie.
+ */
+export async function platformLogin(email: string, password: string, code = ''): Promise<LoginResponse> {
+  const res = await fetch(`${API}/auth/platform/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ email, password, code }),
+  });
+  const data = (await res.json().catch(() => ({}))) as LoginResponse & { message?: string };
+  if (res.status === 401 && data.mfa_required) return data;
+  if (!res.ok) throw new ApiError(res.status, data.message || res.statusText);
+  if (data.access_token) setSession(data.access_token, data.user);
+  return data;
+}
+
 export async function logout(): Promise<void> {
   try {
     await api('/auth/logout', 'POST');

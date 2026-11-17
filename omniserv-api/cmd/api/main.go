@@ -199,6 +199,8 @@ func main() {
 		Log:           log,
 		Mail:          billing.MailerFromEnv(),
 	}).RegisterRoutes(api, limiter)
+	// Panel de la plataforma (PA.1): planes de cada negocio, solo superadmin.
+	billing.NewPlatform(pool, log).RegisterRoutes(api, platformMW)
 	if gateway == nil && !cfg.App.IsDevelopment() {
 		log.Warn("MP_ACCESS_TOKEN vacío: el checkout público responderá que los pagos no están configurados")
 	}

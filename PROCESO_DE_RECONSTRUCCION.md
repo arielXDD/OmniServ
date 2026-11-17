@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-10-28 (cobro y alta de negocio; el conteo de las fases de reconstrucción no cambió).
+Última actualización: 2026-11-17 (panel de la plataforma PA.1–PA.2; el conteo de las fases de reconstrucción no cambió).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -31,6 +31,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
+| **PA** | Panel de administración de la plataforma (planes por negocio) | 🟡 | 1 / 5 (PA.2 🟡: falta revisión en navegador) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -152,6 +153,16 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | M6.2 | Piloto con 1 o 2 negocios reales | ❌ |
 | M6.3 | Repetir la auditoría con pruebas dinámicas (OWASP ZAP, MobSF) | ❌ |
 
+### PA: Panel de administración de la plataforma (superadmin)
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| PA.1 | API: listar negocios que compraron con su plan completo, ver el detalle (usuarios, compras) y editar el plan de cada negocio (nivel, servicios, usuarios, sucursales, periodo, estado), con auditoría | ✅ |
+| PA.2 | Panel web `/plataforma`: login del superadmin y pantalla para administrar los planes por negocio — compila y se sirve; falta revisarlo en el navegador | 🟡 |
+| PA.3 | Hacer cumplir el número de usuarios y sucursales del plan (hoy solo se registra; ninguna ruta lo limita) | ❌ |
+| PA.4 | Corte inmediato al quitar módulos o suspender: hoy aplica al renovar el token de acceso (hasta `JWT_ACCESS_EXPIRY_MINUTES`, 10 min) | ❌ |
+| PA.5 | Servir el panel web en producción: `Caddyfile` y `docker-compose.prod.yml` solo publican la API | ❌ |
+
 ---
 
 ## 5. Correcciones al documento `doc/estado-implementacion.md`
@@ -178,6 +189,26 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 ## 6. Bitácora de sesiones
 
 > Formato de cada entrada: **fecha — título**, luego *Plan de la sesión*, *Hecho*, *Pendiente / notas* y *Commit*.
+
+### 2026-11-17: Sesión · Análisis general y panel de la plataforma
+
+**Plan de la sesión**
+- Análisis completo del proyecto (seguridad, calidad, métricas): solo lectura.
+- PA.1 y PA.2 (pedido del usuario): panel del superadmin para ver los negocios que compraron, su plan completo y editarlo por negocio.
+
+**Hecho**
+- Análisis: `go build/vet/test` en verde, `pnpm check` 0 errores, `flutter analyze` sin problemas. Hallazgos nuevos sin tarea todavía: las 28 etiquetas `validate:"..."` no se ejecutan (no hay validador en Echo), anular una venta no devuelve existencias, el CI no corre `go test`, 7 vulnerabilidades altas en dependencias web (herramientas de build). En F2.7 la parte del `FOR UPDATE` ya está cubierta por el `UPDATE ... WHERE revoked_at IS NULL` de `rotateRefreshToken`.
+- ✅ **PA.1** Migración **021** (`platform_list_subscriptions`, `platform_tenant_orders`, `SECURITY DEFINER`, sin secretos ni claim). `billing/platform.go`: `GET /platform/subscriptions`, `GET/PATCH /platform/subscriptions/:tenant_id`, solo token de superadmin. El plan se valida con el mismo `buildQuote` del checkout; los módulos se recalculan desde los servicios; suspender/cancelar revoca los refresh del negocio; auditoría `critical` con antes/después **en la misma transacción**. Probada `down` → `up`. Prueba de punta a punta **33/33**: compra real en modo dev, token de dueño y basura rechazados, token de superadmin no sirve en rutas de negocio, validaciones (UUID, 404, plan/servicio/usuarios inválidos), agregar servicios → módulos `pos, agenda, crm, inventory`, quitar → solo `pos` (aplica al renovar el token), suspender → refresh y login 401, reactivar → vuelve a entrar.
+- 🟡 **PA.2** `views/Plataforma.svelte` montado en `/plataforma` desde `main.ts` (app aparte): login del superadmin con MFA, indicadores (negocios, activos, ingreso mensual estimado), buscador y filtro, tabla de planes, y por negocio: estado, editor del plan (periodo, nivel, usuarios, sucursales, giro, servicios con sus requisitos) con precio actual vs. nuevo, usuarios y compras. `pnpm check` 0 errores; Vite lo sirve. No se revisó en el navegador (extensión de Chrome no conectada).
+
+**Pendiente / notas**
+- Revisar `/plataforma` en el navegador. La sesión del superadmin no se renueva: al recargar o tras 10 min hay que volver a entrar.
+- Nuevas tareas PA.3 (límites de usuarios/sucursales), PA.4 (corte inmediato) y PA.5 (servir la web en producción).
+- Cambiar el plan desde el panel no cobra; solo ajusta lo habilitado.
+- La contraseña de `SUPERADMIN_PASSWORD` del `.env` no coincide con la base local; para probar se creó y luego se borró un superadmin temporal. Quedaron dos negocios de prueba "Negocio Panel PA" en la base local.
+- `CLAUDE.md`: la siguiente migración libre es la **022**.
+
+**Commit:** feat(platform): panel del superadmin para administrar los planes de cada negocio
 
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 

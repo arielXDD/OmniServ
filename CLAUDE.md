@@ -38,7 +38,7 @@ Este repositorio está en proceso de reconstrucción de seguridad y de la nueva 
 | Carpeta                    | Qué es                                                                 | Comandos útiles                                       |
 | -------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
 | `omniserv-api/`            | API Go 1.26 (Echo v4, pgx v5), monolito modular en `internal/modules/*` | `go build ./... && go vet ./...` · `go run ./cmd/api` |
-| `omniserv-api/migrations/` | Migraciones SQL numeradas (`NNN_nombre.up.sql` / `.down.sql`)          | la siguiente libre es la **019**                       |
+| `omniserv-api/migrations/` | Migraciones SQL numeradas (`NNN_nombre.up.sql` / `.down.sql`)          | la siguiente libre es la **022**                       |
 | `omniserv-web/`            | Panel web Svelte 5 + TS (pnpm) y POS Tauri 2 (`src-tauri/`)            | `pnpm dev` · `pnpm check`                             |
 | `omniserv-servicios/`      | Vistas públicas de servicios / plantillas (Svelte)                     | `npm run dev`                                         |
 | `omniserv-mobile/`         | App Flutter                                                            | `flutter analyze` · `flutter run -d <id>`             |
