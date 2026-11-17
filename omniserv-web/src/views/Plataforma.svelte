@@ -229,7 +229,7 @@
 {:else}
   <div class="page plat">
     <header class="page-head">
-      <div class="brand"><ShieldCheck size={20} /> <h1>Plataforma · Planes contratados</h1></div>
+      <div class="brand"><ShieldCheck size={20} /> <h1>Plataforma<span class="h1-sub"> · Planes contratados</span></h1></div>
       <button class="btn-outline" onclick={onLogout}><LogOut size={15} /> Salir</button>
     </header>
 
@@ -240,7 +240,7 @@
       <section class="kpis">
         <div><span class="muted">Negocios</span><strong>{list.length}</strong></div>
         <div><span class="muted">Activos</span><strong>{totals.active}</strong></div>
-        <div><span class="muted">Ingreso mensual estimado (activos, IVA incl.)</span><strong>{cents(totals.monthly)}</strong></div>
+        <div class="kpi-wide"><span class="muted">Ingreso mensual estimado (activos, IVA incl.)</span><strong>{cents(totals.monthly)}</strong></div>
       </section>
 
       <div class="filters">
@@ -251,25 +251,25 @@
         </select>
       </div>
 
-      <table class="ui-table">
+      <table class="ui-table stack">
         <thead>
           <tr><th>Negocio</th><th>Dueño</th><th>Plan</th><th>Servicios</th><th>Usuarios</th><th>Disp.</th><th>Cobro por periodo</th><th>Último pago</th><th>Estado</th></tr>
         </thead>
         <tbody>
           {#each filtered as s (s.id)}
             <tr class="row" onclick={() => openDetail(s.id)}>
-              <td><button class="link" onclick={(e) => { e.stopPropagation(); openDetail(s.id); }}>{s.name}</button><div class="muted small">{s.slug}</div></td>
-              <td>{s.owner_name || '—'}<div class="muted small">{s.owner_email}</div></td>
-              <td>{s.contents ? scaleTierById(s.contents.scale_tier).name : 'Sin compra'}<div class="muted small">{s.contents?.billing === 'annual' ? 'Anual' : s.contents ? 'Mensual' : s.plan}</div></td>
-              <td>{s.contents?.service_ids.length ?? 0}</td>
-              <td>{s.active_users}{s.contents ? ` / ${s.contents.users}` : ''}</td>
-              <td>{s.active_devices}</td>
-              <td class="money">{cents(s.period_cents)}</td>
-              <td>{date(s.last_paid_at)}<div class="muted small">{cents(s.last_amount_cents)}</div></td>
-              <td><span class="status-pill st-{s.status}">{STATUS_LABEL[s.status] ?? s.status}</span></td>
+              <td class="lead"><span class="lead-row"><button class="link" onclick={(e) => { e.stopPropagation(); openDetail(s.id); }}>{s.name}</button><span class="status-pill st-{s.status} only-stack">{STATUS_LABEL[s.status] ?? s.status}</span></span><div class="muted small">{s.slug}</div></td>
+              <td data-label="Dueño"><span>{s.owner_name || '—'}<div class="muted small">{s.owner_email}</div></span></td>
+              <td data-label="Plan"><span>{s.contents ? scaleTierById(s.contents.scale_tier).name : 'Sin compra'}<div class="muted small">{s.contents?.billing === 'annual' ? 'Anual' : s.contents ? 'Mensual' : s.plan}</div></span></td>
+              <td data-label="Servicios">{s.contents?.service_ids.length ?? 0}</td>
+              <td data-label="Usuarios activos / contratados">{s.active_users}{s.contents ? ` / ${s.contents.users}` : ''}</td>
+              <td data-label="Dispositivos">{s.active_devices}</td>
+              <td class="money" data-label="Cobro por periodo">{cents(s.period_cents)}</td>
+              <td data-label="Último pago"><span>{date(s.last_paid_at)}<div class="muted small">{cents(s.last_amount_cents)}</div></span></td>
+              <td class="hide-stack"><span class="status-pill st-{s.status}">{STATUS_LABEL[s.status] ?? s.status}</span></td>
             </tr>
           {:else}
-            <tr><td colspan="9" class="empty-state">No hay negocios que coincidan.</td></tr>
+            <tr><td colspan="9" class="empty-state lead">No hay negocios que coincidan.</td></tr>
           {/each}
         </tbody>
       </table>
@@ -346,13 +346,13 @@
 
       <section class="card">
         <h3>Usuarios ({detail.users.length})</h3>
-        <table class="ui-table">
+        <table class="ui-table stack">
           <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Último acceso</th></tr></thead>
           <tbody>
             {#each detail.users as u (u.id)}
-              <tr><td>{u.full_name}</td><td>{u.email}</td><td>{u.role}</td><td>{u.status}</td><td>{date(u.last_login_at)}</td></tr>
+              <tr><td class="lead stack-only-cell"><strong>{u.full_name}</strong><div class="muted small">{u.email}</div></td><td class="hide-stack">{u.full_name}</td><td class="hide-stack">{u.email}</td><td data-label="Rol">{u.role}</td><td data-label="Estado">{u.status}</td><td data-label="Último acceso">{date(u.last_login_at)}</td></tr>
             {:else}
-              <tr><td colspan="5" class="empty-state">Sin usuarios.</td></tr>
+              <tr><td colspan="5" class="empty-state lead">Sin usuarios.</td></tr>
             {/each}
           </tbody>
         </table>
@@ -360,17 +360,17 @@
 
       <section class="card">
         <h3>Compras ({detail.orders.length})</h3>
-        <table class="ui-table">
+        <table class="ui-table stack">
           <thead><tr><th>Fecha</th><th>Pagado</th><th>Nivel</th><th>Periodo</th><th>Servicios</th><th>Monto</th><th>Estado</th></tr></thead>
           <tbody>
             {#each detail.orders as o (o.id)}
               <tr>
-                <td>{date(o.created_at)}</td><td>{date(o.paid_at)}</td><td>{scaleTierById(o.scale_tier).name}</td>
-                <td>{o.billing === 'annual' ? 'Anual' : 'Mensual'}</td><td>{o.service_ids.length}</td>
-                <td class="money">{cents(o.amount_cents)}</td><td>{o.status}</td>
+                <td data-label="Fecha">{date(o.created_at)}</td><td data-label="Pagado">{date(o.paid_at)}</td><td data-label="Nivel">{scaleTierById(o.scale_tier).name}</td>
+                <td data-label="Periodo">{o.billing === 'annual' ? 'Anual' : 'Mensual'}</td><td data-label="Servicios">{o.service_ids.length}</td>
+                <td class="money" data-label="Monto">{cents(o.amount_cents)}</td><td data-label="Estado">{o.status}</td>
               </tr>
             {:else}
-              <tr><td colspan="7" class="empty-state">Sin compras registradas (negocio creado a mano o de demo).</td></tr>
+              <tr><td colspan="7" class="empty-state lead">Sin compras registradas (negocio creado a mano o de demo).</td></tr>
             {/each}
           </tbody>
         </table>
@@ -414,4 +414,50 @@
   .st-suspended { background: #fef3c7; color: #92400e; }
   .st-cancelled { background: #fee2e2; color: #991b1b; }
   button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+  .ui-table td { overflow-wrap: anywhere; }
+  .status-pill { white-space: nowrap; overflow-wrap: normal; }
+  .st-active { background: #ecfdf5; color: #047857; }
+  .lead-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .only-stack, .stack-only-cell { display: none; }
+
+  /* Tablet y celular: las tablas pasan a tarjetas y "Guardar plan" queda siempre a la mano. */
+  @media (max-width: 1023px) {
+    .plat { padding: 16px; }
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+    table.stack thead, table.stack .hide-stack { display: none; }
+    table.stack tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+    table.stack tr { background: #fff; border: 1px solid var(--divider-line); border-radius: var(--radius-sm); padding: 10px 14px; }
+    table.stack td { border: 0; padding: 5px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: right; }
+    table.stack td::before { content: attr(data-label); color: var(--text-secondary); font-family: var(--font-sans); font-weight: 400; font-size: 0.8rem; text-align: left; flex-shrink: 0; }
+    table.stack tr:hover td, table.stack td { background: transparent; }
+    table.stack td.lead { display: block; text-align: left; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--divider-line); }
+    table.stack td.lead::before { content: none; }
+    table.stack td.empty-state { border-bottom: 0; text-align: center; }
+    .only-stack { display: inline-block; flex-shrink: 0; }
+    .row:hover { background: #fff; }
+    .row:active { background: var(--bg-hover); }
+    .services { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+    .summary { position: sticky; bottom: 0; z-index: 2; background: #fff; margin: 0 -14px; padding: 12px 14px; box-shadow: 0 -6px 14px rgba(15, 23, 42, 0.08); }
+  }
+
+  @media (max-width: 639px) {
+    .plat { padding: 12px; gap: 12px; }
+    .h1-sub { display: none; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi-wide { grid-column: 1 / -1; }
+    .kpis div { padding: 10px 12px; gap: 2px; }
+    .kpis strong { font-size: 1.25rem; }
+    .search { flex: 1 1 100%; min-width: 0; }
+    .filters select { flex: 1 1 100%; }
+    input, select { font-size: 16px; min-height: 44px; }
+    .btn-outline, .btn-solid { min-height: 44px; }
+    .back { align-self: stretch; }
+    .card-head .inline, .card-head select { width: 100%; }
+    .grid { grid-template-columns: 1fr 1fr; }
+    .grid label:last-child { grid-column: 1 / -1; }
+    .services { grid-template-columns: 1fr; }
+    .svc { min-height: 48px; }
+    .summary { gap: 10px 16px; }
+    .summary button { flex: 1 1 140px; }
+  }
 </style>

@@ -31,7 +31,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
-| **PA** | Panel de administración de la plataforma (planes por negocio) | 🟡 | 1 / 5 (PA.2 🟡: falta revisión en navegador) |
+| **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 2 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
@@ -159,7 +159,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
 | PA.1 | API: listar negocios que compraron con su plan completo, ver el detalle (usuarios, compras) y editar el plan de cada negocio (nivel, servicios, usuarios, sucursales, periodo, estado), con auditoría | ✅ |
-| PA.2 | Panel web `/plataforma`: login del superadmin y pantalla para administrar los planes por negocio — compila y se sirve; falta revisarlo en el navegador | 🟡 |
+| PA.2 | Panel web `/plataforma`: login del superadmin y pantalla para administrar los planes por negocio; responsivo para celular y tablet (revisado en Chrome a 390, 820, 1180 y 1366 px) | ✅ |
 | PA.3 | Hacer cumplir el número de usuarios y sucursales del plan (hoy solo se registra; ninguna ruta lo limita) | ❌ |
 | PA.4 | Corte inmediato al quitar módulos o suspender: hoy aplica al renovar el token de acceso (hasta `JWT_ACCESS_EXPIRY_MINUTES`, 10 min) | ❌ |
 | PA.5 | Servir el panel web en producción: `Caddyfile` y `docker-compose.prod.yml` solo publican la API | ❌ |
@@ -236,6 +236,9 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - En la base local quedan la barbería de práctica y 5 copias de corridas anteriores marcadas con `deleted_at`.
 - Las corridas repetidas disparan los límites de intentos (5 activaciones / 15 min, 20 logins / 5 min por IP); para repetir el ensayo hay que esperar o borrar las claves `rl:*` del Redis local.
+
+**Hecho (bloque 3: panel de la plataforma responsivo)**
+- ✅ **PA.2** `/plataforma` en celular y tablet: debajo de 1024 px las tablas (negocios, usuarios, compras) pasan a tarjetas con etiqueta por dato (2 columnas en tablet, 1 en celular); indicadores compactos; buscador y filtro a todo el ancho; barra de "Guardar plan" fija abajo mientras se edita; controles de 44 px y letra de 16 px (sin zoom en iPhone); estado en verde sin cortarse. Verificado con capturas en Chrome a 390, 820, 1180 y 1366 px: sin desbordamiento horizontal y escritorio sin cambios. `pnpm check` 0 errores.
 
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
