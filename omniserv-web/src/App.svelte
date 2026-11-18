@@ -23,7 +23,11 @@
   const loadContratar = () => import('./views/Contratar.svelte');
   const loadTienda = () => import('./views/TiendaCliente.svelte');
   const loadGaleria = () => import('./views/GaleriaPlantillas.svelte');
+  // La galería se muestra con sus fuentes listas (máximo 1 s): evita el salto de texto al cambiar de fuente.
+  const fontsReady = () => Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1000))]);
+  const openGaleria = () => Promise.all([loadGaleria(), fontsReady()]).then(([m]) => m);
   import SectionSkeleton from './views/SectionSkeleton.svelte';
+  import GaleriaSkeleton from './views/GaleriaSkeleton.svelte';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
@@ -563,7 +567,7 @@
 {:else if showPlan}
   {#await loadContratar()}<SectionSkeleton kind="inicio" frame />{:then { default: Contratar }}<Contratar onBack={() => (showPlan = false)} />{/await}
 {:else if showGallery}
-  {#await loadGaleria()}<SectionSkeleton kind="inicio" frame />{:then { default: GaleriaPlantillas }}
+  {#await openGaleria()}<GaleriaSkeleton />{:then { default: GaleriaPlantillas }}
     <GaleriaPlantillas
       {catalog}
       {staff}

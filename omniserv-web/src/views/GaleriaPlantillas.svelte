@@ -5,7 +5,7 @@
   import { mdiStorefrontOutline, mdiAccountGroupOutline, mdiShapeOutline } from '@mdi/js';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import {
-    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Pause, Play, Sun, Moon,
+    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon,
   } from 'lucide-svelte';
 
   interface Props {
@@ -326,7 +326,7 @@
     };
   }
 
-  // Categorías: una raya pequeña marca la elegida y se desliza a la que está bajo el cursor.
+  // Categorías: una raya pequeña marca la elegida y se desliza solo al hacer clic en otra.
   let segEl = $state<HTMLElement | null>(null);
   let lineX = $state(0);
   let lineOn = $state(false);
@@ -348,8 +348,7 @@
     return () => ro.disconnect();
   });
 
-  // El desfile se pausa con el botón o cuando el inicio no está en pantalla (ahorra CPU y batería).
-  let paused = $state(false);
+  // El desfile se pausa cuando el inicio no está en pantalla (ahorra CPU y batería).
   let heroInView = $state(true);
   let heroEl = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -408,7 +407,7 @@
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
 {:else if activeView !== 'catalog'}
   {#await previews[activeView]()}
-    <div class="loading" aria-busy="true"></div>
+    <div class="loading" role="status" aria-label="Cargando plantilla"><span></span></div>
   {:then { default: Preview }}
     <Preview onBack={() => (activeView = 'catalog')} />
   {/await}
@@ -436,7 +435,7 @@
     <section class="hero" bind:this={heroEl}>
       <!-- Las plantillas reales desfilan en un plano 3D; cada tarjeta abre su plantilla.
            Se ocultan al lector de pantalla y al teclado: el catálogo de abajo tiene las mismas acciones. -->
-      <div class="stage" class:paused={paused || !heroInView} aria-hidden="true">
+      <div class="stage" class:paused={!heroInView} aria-hidden="true">
         <div class="plane">
           {#each columns as col, i (i)}
             <div class="col" class:rev={i % 2 === 1} style="--dur:{durations[i]}s">
@@ -468,12 +467,6 @@
         </ul>
       </div>
 
-      {#if !reduceMotion}
-        <button type="button" class="pause" aria-pressed={paused} onclick={() => (paused = !paused)}>
-          {#if paused}<Play size={14} /> Reanudar{:else}<Pause size={14} /> Pausar{/if}
-          <span class="sr-only">el desfile de plantillas</span>
-        </button>
-      {/if}
     </section>
 
     <section class="catalog" id="catalogo" aria-labelledby="catalogo-title">
@@ -489,12 +482,10 @@
             <span class="sr-only">Buscar plantilla</span>
             <input type="search" bind:value={searchQuery} placeholder="Buscar: agenda, tienda, inventario…" />
           </label>
-          <div class="seg" role="group" aria-label="Categoría" bind:this={segEl} onpointerleave={lineToSelected}>
-            <button type="button" aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}
-              onpointerenter={(e) => lineTo(e.currentTarget)} onfocus={(e) => lineTo(e.currentTarget)} onblur={lineToSelected}>Todas</button>
+          <div class="seg" role="group" aria-label="Categoría" bind:this={segEl}>
+            <button type="button" aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}>Todas</button>
             {#each categories as c (c.id)}
-              <button type="button" aria-pressed={filterCategory === c.id} onclick={() => (filterCategory = c.id)}
-                onpointerenter={(e) => lineTo(e.currentTarget)} onfocus={(e) => lineTo(e.currentTarget)} onblur={lineToSelected}>{c.title}</button>
+              <button type="button" aria-pressed={filterCategory === c.id} onclick={() => (filterCategory = c.id)}>{c.title}</button>
             {/each}
             <span class="seg-line" class:on={lineOn} style="transform: translateX({lineX}px)" aria-hidden="true"></span>
           </div>
@@ -616,6 +607,9 @@
   }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
   .loading { min-height: 100vh; }
+  .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
+  @keyframes load-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .loading span { animation: none; width: 100%; opacity: 0.5; } }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   .gal :global(svg) { flex-shrink: 0; }
 
@@ -649,7 +643,7 @@
   .btn.ghost { background: transparent; color: var(--ink-2); }
   .btn.ghost:hover { color: var(--ink); background: var(--hover); }
   .btn:active { transform: translateY(0) scale(0.98); }
-  .btn:focus-visible, .card:focus-visible, .seg button:focus-visible, .nav-links button:focus-visible, .link:focus-visible, .clear:focus-visible, .pause:focus-visible {
+  .btn:focus-visible, .card:focus-visible, .seg button:focus-visible, .nav-links button:focus-visible, .link:focus-visible, .clear:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
   }
 
@@ -683,7 +677,7 @@
   .theme .ico.on { opacity: 1; transform: none; }
 
   /* Inicio: texto a la izquierda, plantillas desfilando detrás en 3D. */
-  .hero { position: relative; overflow: hidden; min-height: calc(100svh - 64px); display: grid; align-items: center; isolation: isolate; }
+  .hero { position: relative; overflow: hidden; min-height: min(calc(100svh - 64px), 760px); display: grid; align-items: center; isolation: isolate; }
   .stage {
     position: absolute; inset: 0; z-index: 0; perspective: 1100px; perspective-origin: 70% 40%;
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
@@ -720,7 +714,7 @@
       linear-gradient(90deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0.94) 34%, rgb(var(--ground-rgb) / 0.55) 52%, rgb(var(--ground-rgb) / 0) 72%),
       linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0) 22%);
   }
-  .hero-copy { position: relative; z-index: 2; padding: clamp(48px, 8vh, 96px) 0; pointer-events: none; }
+  .hero-copy { position: relative; z-index: 2; padding: clamp(40px, 6vh, 72px) 0 clamp(24px, 4vh, 40px); pointer-events: none; }
   .hero-copy > * { pointer-events: auto; max-width: 36rem; }
   .kicker { margin: 0 0 18px; font-size: 0.85rem; font-weight: 600; color: var(--accent); letter-spacing: 0.01em; }
   h1 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.7rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 750; text-wrap: balance; }
@@ -730,14 +724,6 @@
   .facts li { display: inline-flex; align-items: center; gap: 10px; padding: 0 22px; border-left: 1px solid var(--line-2); font-size: 0.9rem; color: var(--ink-2); }
   .facts li:first-child { padding-left: 0; border-left: 0; }
   .facts svg { width: 24px; height: 24px; fill: var(--accent); }
-  .pause {
-    position: absolute; right: 24px; bottom: 20px; z-index: 3;
-    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
-    font-family: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ink-2);
-    background: var(--surface); border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer;
-    transition: color 150ms, border-color 150ms;
-  }
-  .pause:hover { color: var(--ink); border-color: var(--ink-3); }
 
   /* Entrada única al cargar: solo opacidad y desplazamiento (GPU). */
   .enter { animation: rise 640ms var(--ease) both; animation-delay: var(--d, 0ms); }
@@ -746,7 +732,7 @@
   @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 
   /* Catálogo */
-  .catalog { padding: clamp(48px, 7vw, 88px) 0 clamp(56px, 8vw, 104px); border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+  .catalog { padding: clamp(8px, 1.5vw, 20px) 0 clamp(56px, 8vw, 104px); scroll-margin-top: 64px; }
   .cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
   h2 { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.2rem); letter-spacing: -0.03em; font-weight: 720; }
   .count { margin: 0; color: var(--ink-3); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
@@ -855,7 +841,7 @@
     .nav-actions .ghost { padding: 0 10px; }
     .nav-actions .btn { min-height: 44px; }
     .theme { width: 44px; height: 44px; }
-    .hero { min-height: calc(100svh - 58px); align-items: end; }
+    .hero { min-height: min(calc(100svh - 58px), 720px); align-items: end; }
     .plane { left: -62%; top: -6%; gap: 12px; }
     .col { width: 190px; }
     .scrim {
@@ -866,7 +852,6 @@
     .facts { display: grid; grid-template-columns: repeat(3, 1fr); }
     .facts li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 12px; font-size: 0.82rem; line-height: 1.3; }
     .facts li svg { width: 22px; height: 22px; }
-    .pause { top: 12px; bottom: auto; right: 16px; min-height: 44px; }
     .toolbar { top: 58px; }
     .seg { width: 100%; display: grid; grid-template-columns: repeat(5, auto); }
     .seg button { min-height: 44px; padding: 0 6px; font-size: 0.84rem; }
