@@ -240,6 +240,10 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Hecho (bloque 3: panel de la plataforma responsivo)**
 - ✅ **PA.2** `/plataforma` en celular y tablet: debajo de 1024 px las tablas (negocios, usuarios, compras) pasan a tarjetas con etiqueta por dato (2 columnas en tablet, 1 en celular); indicadores compactos; buscador y filtro a todo el ancho; barra de "Guardar plan" fija abajo mientras se edita; controles de 44 px y letra de 16 px (sin zoom en iPhone); estado en verde sin cortarse. Verificado con capturas en Chrome a 390, 820, 1180 y 1366 px: sin desbordamiento horizontal y escritorio sin cambios. `pnpm check` 0 errores.
 
+**Hecho (bloque 4: rediseño de la galería de plantillas)**
+- `omniserv-web/src/views/GaleriaPlantillas.svelte`: tema oscuro, inicio con las 19 plantillas reales desfilando en un plano 3D (cada tarjeta abre su plantilla), catálogo con barra de filtros fija (búsqueda, categoría, para quién, dispositivo) y tarjetas sobrias. Se quitaron cifras que no eran reales (+100 plantillas, 6 categorías, 99.9 %, 24/7). Sin dependencias nuevas: el efecto de 21st.dev se portó a CSS (no se agregó React, Tailwind ni shadcn). Animaciones solo con `transform`/`opacity`, pausa con botón y al salir de pantalla, todo quieto con "reducir movimiento". Verificado: sin desbordamiento a 320, 390, 820, 1024 y 1440 px; clic en una tarjeta del fondo abre su plantilla; la pausa detiene el desfile.
+- Pendiente: `omniserv-servicios/src/App.svelte` tiene su propia galería y no se cambió.
+
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
 **Plan de la sesión**
