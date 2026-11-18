@@ -276,35 +276,37 @@
     return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   let theme = $state<'light' | 'dark'>(initialTheme());
-  // Cambio de tema como una gota semitransparente del color del tema nuevo: nace en el botón, cubre la
-  // pantalla sin ocultar el contenido, se aplica el tema y se desvanece. Dura menos de 0.7 s.
-  // Solo anima transform y opacity: no hay capturas de página ni repintados cuadro por cuadro.
+  // Cambio de tema como gota: dentro de un círculo que nace del botón ya se ve la página con el tema
+  // nuevo y fuera sigue la anterior (View Transitions). Sin capas de color encima: nunca hay gris ni vacío.
+  // Durante el cambio el desfile se pausa y se apagan las transiciones de color: menos trabajo por cuadro.
   let switching = $state(false);
-  let drop = $state<{ x: number; y: number; r: number; color: string; out: boolean } | null>(null);
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   async function toggleTheme(e: MouseEvent) {
-    if (drop) return;
+    if (switching) return;
     const next = theme === 'light' ? 'dark' : 'light';
     const apply = async () => {
       theme = next;
       try { localStorage.setItem(THEME_KEY, next); } catch { /* sin almacenamiento: dura la sesión */ }
       await tick();
     };
-    if (reduceMotion) { await apply(); return; }
+    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } };
+    if (!doc.startViewTransition || reduceMotion) { await apply(); return; }
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = b.left + b.width / 2;
     const y = b.top + b.height / 2;
     const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
-    drop = { x, y, r, color: next === 'dark' ? '#0a0c10' : '#f6f6f3', out: false };
-    await wait(420);
     switching = true;
-    await apply();
-    await frames(1);
-    drop = { ...drop, out: true };
-    await wait(260);
-    drop = null;
-    switching = false;
+    await tick();
+    try {
+      const vt = doc.startViewTransition(apply);
+      await vt.ready;
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 600, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+      );
+      await vt.finished;
+    } catch { /* si falla, el tema ya quedó aplicado */ } finally {
+      switching = false;
+    }
   }
 
   // Botón "origin": un círculo crece desde donde entra el puntero hasta cubrir el botón.
@@ -438,7 +440,6 @@
   {/await}
 {:else}
   <div class="gal" class:switching data-theme={theme}>
-    {#if drop}<span class="drop" class:out={drop.out} style="--x:{drop.x}px;--y:{drop.y}px;--r:{drop.r}px;--c:{drop.color}" aria-hidden="true"></span>{/if}
     <header class="nav">
       <div class="wrap nav-row">
         <span class="brand"><span class="mark">{@render brandMark()}</span><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
@@ -461,7 +462,7 @@
     <section class="hero" bind:this={heroEl}>
       <!-- Las plantillas reales desfilan en un plano 3D; cada tarjeta abre su plantilla.
            Se ocultan al lector de pantalla y al teclado: el catálogo de abajo tiene las mismas acciones. -->
-      <div class="stage" class:paused={!heroInView} aria-hidden="true">
+      <div class="stage" class:paused={!heroInView || switching} aria-hidden="true">
         <div class="plane">
           {#each columns as col, i (i)}
             <div class="col" class:rev={i % 2 === 1} style="--dur:{durations[i]}s">
@@ -633,16 +634,6 @@
   }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
   .gal.switching :global(*:not(.ico)) { transition: none !important; }
-  .drop {
-    position: fixed; z-index: 100; pointer-events: none;
-    left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r));
-    width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%;
-    background: var(--c); will-change: transform, opacity;
-    opacity: 0.85; animation: drop-grow 420ms cubic-bezier(0.5, 0, 0.3, 1) both;
-  }
-  .drop.out { animation: drop-fade 260ms ease-out both; }
-  @keyframes drop-grow { from { transform: scale(0); } to { transform: scale(1); } }
-  @keyframes drop-fade { from { opacity: 0.85; transform: scale(1); } to { opacity: 0; transform: scale(1); } }
   .loading { min-height: 100vh; }
   .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
   @keyframes load-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
@@ -860,19 +851,21 @@
   .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .foot .link { margin-top: 0; min-height: 44px; }
 
-  /* Tablet y celular (vertical): el desfile es una franja arriba que se desvanece y el texto va debajo,
-     sobre fondo limpio; así nunca se enciman tarjetas y título. */
+  /* Tablet y celular (vertical): el desfile cubre todo el inicio y el texto va encima, abajo.
+     El velo deja ver el desfile arriba y se vuelve sólido donde está el texto, para leerlo bien. */
   @media (max-width: 1023px) {
     .nav-links { display: none; }
-    .hero { display: block; min-height: 0; }
-    .stage {
-      position: relative; inset: auto; height: clamp(230px, 40vw, 380px);
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
+    .hero { align-items: end; min-height: min(calc(100svh - 64px), 880px); }
+    .plane { left: 50%; top: -12%; margin-left: -500px; }
+    .scrim { background: linear-gradient(180deg, rgb(var(--ground-rgb) / 0) 0%, rgb(var(--ground-rgb) / 0.25) 100%); }
+    /* El velo sigue al texto: se desvanece 96 px arriba de él y es sólido detrás, en cualquier alto de pantalla.
+       La franja superior reservada asegura que el desfile siempre se vea arriba. */
+    .hero-copy { padding: clamp(110px, 24vh, 260px) 0 clamp(28px, 5vw, 48px); }
+    .hero-copy::before {
+      content: ''; position: absolute; z-index: -1; pointer-events: none;
+      top: calc(clamp(110px, 24vh, 260px) - 96px); bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw);
+      background: linear-gradient(180deg, rgb(var(--ground-rgb) / 0) 0px, rgb(var(--ground-rgb) / 0.9) 96px, var(--ground) 100%);
     }
-    .plane { left: 50%; top: -55%; margin-left: -500px; }
-    .scrim { display: none; }
-    .hero-copy { padding: 4px 0 clamp(28px, 5vw, 48px); }
     .hero-copy > * { max-width: 40rem; }
   }
 
@@ -884,8 +877,8 @@
     .nav-actions .ghost { padding: 0 10px; min-width: 44px; }
     .nav-actions .btn { min-height: 44px; }
     .theme { width: 44px; height: 44px; }
-    .stage { height: 220px; }
-    .plane { gap: 12px; margin-left: -400px; top: -70%; }
+    .hero { min-height: min(calc(100svh - 58px), 800px); }
+    .plane { gap: 12px; margin-left: -470px; top: -22%; }
     .col { width: 190px; }
     .copy { gap: 12px; padding-bottom: 12px; }
     .hero-actions .btn { flex: 1 1 100%; }

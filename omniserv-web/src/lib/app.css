@@ -154,3 +154,10 @@ input:focus, select:focus, textarea:focus {
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 2px; }
+
+/* Cambio de tema de la galería: la revelación en círculo (clip-path) reemplaza el fundido por defecto. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
