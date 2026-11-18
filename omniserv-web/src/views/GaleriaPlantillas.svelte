@@ -326,6 +326,28 @@
     };
   }
 
+  // Categorías: una raya pequeña marca la elegida y se desliza a la que está bajo el cursor.
+  let segEl = $state<HTMLElement | null>(null);
+  let lineX = $state(0);
+  let lineOn = $state(false);
+  function lineTo(btn: Element | null | undefined) {
+    if (!(btn instanceof HTMLElement)) return;
+    lineX = btn.offsetLeft + btn.offsetWidth / 2;
+    lineOn = true;
+  }
+  const lineToSelected = () => lineTo(segEl?.querySelector('button[aria-pressed="true"]'));
+  $effect(() => {
+    void filterCategory;
+    tick().then(lineToSelected);
+  });
+  $effect(() => {
+    if (!segEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(lineToSelected);
+    ro.observe(segEl);
+    document.fonts?.ready.then(lineToSelected).catch(() => {});
+    return () => ro.disconnect();
+  });
+
   // El desfile se pausa con el botón o cuando el inicio no está en pantalla (ahorra CPU y batería).
   let paused = $state(false);
   let heroInView = $state(true);
@@ -467,11 +489,14 @@
             <span class="sr-only">Buscar plantilla</span>
             <input type="search" bind:value={searchQuery} placeholder="Buscar: agenda, tienda, inventario…" />
           </label>
-          <div class="seg" role="group" aria-label="Categoría">
-            <button type="button" aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}>Todas</button>
+          <div class="seg" role="group" aria-label="Categoría" bind:this={segEl} onpointerleave={lineToSelected}>
+            <button type="button" aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}
+              onpointerenter={(e) => lineTo(e.currentTarget)} onfocus={(e) => lineTo(e.currentTarget)} onblur={lineToSelected}>Todas</button>
             {#each categories as c (c.id)}
-              <button type="button" aria-pressed={filterCategory === c.id} onclick={() => (filterCategory = c.id)}>{c.title}</button>
+              <button type="button" aria-pressed={filterCategory === c.id} onclick={() => (filterCategory = c.id)}
+                onpointerenter={(e) => lineTo(e.currentTarget)} onfocus={(e) => lineTo(e.currentTarget)} onblur={lineToSelected}>{c.title}</button>
             {/each}
+            <span class="seg-line" class:on={lineOn} style="transform: translateX({lineX}px)" aria-hidden="true"></span>
           </div>
           <label class="pick">
             <span class="sr-only">Para quién</span>
@@ -731,27 +756,40 @@
     margin: 22px 0 26px; padding: 12px 0; background: var(--ground); border-bottom: 1px solid var(--line);
   }
   .search {
-    flex: 1 1 260px; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px;
-    border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink-3); background: var(--surface);
-    transition: border-color 150ms, box-shadow 150ms;
+    position: relative; flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 2px;
+    color: var(--ink-3); transition: color 150ms;
   }
-  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76, 141, 255, 0.2); }
+  /* Sin recuadro: al escribir, una línea fina debajo indica el foco. */
+  .search::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 1px; background: var(--accent);
+    transform: scaleX(0); transform-origin: left; transition: transform 260ms var(--ease);
+  }
+  .search:focus-within { color: var(--accent); }
+  .search:focus-within::after { transform: scaleX(1); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
   .search input::placeholder { color: var(--ink-3); }
-  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; }
+  /* app.css da a todo input/select fondo, borde y sombra; aquí van sin cuadro. */
+  .search input, .search input:focus, .pick select, .pick select:focus { box-shadow: none; border: 0; -webkit-appearance: none; appearance: none; }
+  .seg { position: relative; display: inline-flex; gap: 2px; }
   .seg button {
-    border: 0; background: transparent; min-height: 34px; padding: 0 13px; border-radius: 8px; cursor: pointer;
-    font-family: inherit; font-weight: 500; font-size: 0.88rem; white-space: nowrap; color: var(--ink-2);
-    transition: background-color 160ms, color 160ms;
+    border: 0; background: transparent; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-weight: 500; font-size: 0.9rem; white-space: nowrap; color: var(--ink-3);
+    transition: color 200ms;
   }
-  .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed='true'] { background: var(--solid-bg); color: var(--solid-ink); font-weight: 600; }
+  .seg button:hover, .seg button[aria-pressed='true'] { color: var(--ink); }
+  .seg-line {
+    position: absolute; left: -10px; bottom: 3px; width: 20px; height: 2px; border-radius: 2px;
+    background: var(--accent); pointer-events: none; opacity: 0;
+    transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 200ms;
+  }
+  .seg-line.on { opacity: 1; }
   .pick select {
-    min-height: 42px; padding: 0 34px 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background-color: var(--surface);
+    min-height: 42px; padding: 0 26px 0 6px; border: 0; border-radius: 8px; background-color: transparent; transition: color 150ms;
     font-family: inherit; font-weight: 500; font-size: 0.9rem; color: var(--ink); cursor: pointer; appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
-    background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat;
+    background-position: right 13px center, right 8px center; background-size: 5px 5px; background-repeat: no-repeat;
   }
+  .pick select:hover { color: var(--accent); }
   .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
@@ -848,7 +886,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .enter, .stage, .track { animation: none; }
-    .btn, .card, .mini, .go :global(svg), .seg button, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
+    .btn, .card, .mini, .go :global(svg), .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
     .card:hover, .btn:hover, .mini:hover { transform: none; }
   }
 </style>
