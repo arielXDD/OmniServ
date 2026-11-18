@@ -276,17 +276,35 @@
     return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   let theme = $state<'light' | 'dark'>(initialTheme());
-  function toggleTheme() {
+  // Cambio de tema como una gota semitransparente del color del tema nuevo: nace en el botón, cubre la
+  // pantalla sin ocultar el contenido, se aplica el tema y se desvanece. Dura menos de 0.7 s.
+  // Solo anima transform y opacity: no hay capturas de página ni repintados cuadro por cuadro.
+  let switching = $state(false);
+  let drop = $state<{ x: number; y: number; r: number; color: string; out: boolean } | null>(null);
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+  async function toggleTheme(e: MouseEvent) {
+    if (drop) return;
     const next = theme === 'light' ? 'dark' : 'light';
     const apply = async () => {
       theme = next;
       try { localStorage.setItem(THEME_KEY, next); } catch { /* sin almacenamiento: dura la sesión */ }
       await tick();
     };
-    // Fundido del navegador entre temas (una sola captura, sin animar cada elemento).
-    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
-    if (doc.startViewTransition && !reduceMotion) doc.startViewTransition(apply);
-    else apply();
+    if (reduceMotion) { await apply(); return; }
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = b.left + b.width / 2;
+    const y = b.top + b.height / 2;
+    const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    drop = { x, y, r, color: next === 'dark' ? '#0a0c10' : '#f6f6f3', out: false };
+    await wait(420);
+    switching = true;
+    await apply();
+    await frames(1);
+    drop = { ...drop, out: true };
+    await wait(260);
+    drop = null;
+    switching = false;
   }
 
   // Botón "origin": un círculo crece desde donde entra el puntero hasta cubrir el botón.
@@ -299,6 +317,8 @@
       node.style.setProperty('--cover', `${d}px`);
     };
     const fromPointer = (e: PointerEvent) => {
+      // En táctil solo al presionar: "pointerenter" sin dedo encima dejaba el botón relleno.
+      if (e.type === 'pointerenter' && e.pointerType === 'touch') return;
       const r = node.getBoundingClientRect();
       setOrigin(e.clientX - r.left, e.clientY - r.top);
       node.dataset.fill = '';
@@ -310,6 +330,9 @@
       node.dataset.fill = '';
     };
     const clear = () => delete node.dataset.fill;
+    const clearTouch = (e: PointerEvent) => { if (e.pointerType === 'touch') clear(); };
+    node.addEventListener('pointerup', clearTouch);
+    node.addEventListener('pointercancel', clear);
     node.addEventListener('pointerenter', fromPointer);
     node.addEventListener('pointerdown', fromPointer);
     node.addEventListener('pointerleave', clear);
@@ -317,6 +340,8 @@
     node.addEventListener('blur', clear);
     return {
       destroy() {
+        node.removeEventListener('pointerup', clearTouch);
+        node.removeEventListener('pointercancel', clear);
         node.removeEventListener('pointerenter', fromPointer);
         node.removeEventListener('pointerdown', fromPointer);
         node.removeEventListener('pointerleave', clear);
@@ -412,10 +437,11 @@
     <Preview onBack={() => (activeView = 'catalog')} />
   {/await}
 {:else}
-  <div class="gal" data-theme={theme}>
+  <div class="gal" class:switching data-theme={theme}>
+    {#if drop}<span class="drop" class:out={drop.out} style="--x:{drop.x}px;--y:{drop.y}px;--r:{drop.r}px;--c:{drop.color}" aria-hidden="true"></span>{/if}
     <header class="nav">
       <div class="wrap nav-row">
-        <span class="brand"><span class="mark">{@render brandMark()}</span>OmniServ <span class="brand-sub">Plantillas</span></span>
+        <span class="brand"><span class="mark">{@render brandMark()}</span><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
         <nav class="nav-links" aria-label="Plantillas">
           <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
           <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
@@ -480,7 +506,7 @@
           <label class="search">
             <Search size={17} aria-hidden="true" />
             <span class="sr-only">Buscar plantilla</span>
-            <input type="search" bind:value={searchQuery} placeholder="Buscar: agenda, tienda, inventario…" />
+            <input type="search" bind:value={searchQuery} placeholder="Buscar plantillas…" />
           </label>
           <div class="seg" role="group" aria-label="Categoría" bind:this={segEl}>
             <button type="button" aria-pressed={filterCategory === 'all'} onclick={() => (filterCategory = 'all')}>Todas</button>
@@ -606,6 +632,17 @@
     color-scheme: light;
   }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+  .gal.switching :global(*:not(.ico)) { transition: none !important; }
+  .drop {
+    position: fixed; z-index: 100; pointer-events: none;
+    left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r));
+    width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%;
+    background: var(--c); will-change: transform, opacity;
+    opacity: 0.85; animation: drop-grow 420ms cubic-bezier(0.5, 0, 0.3, 1) both;
+  }
+  .drop.out { animation: drop-fade 260ms ease-out both; }
+  @keyframes drop-grow { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes drop-fade { from { opacity: 0.85; transform: scale(1); } to { opacity: 0; transform: scale(1); } }
   .loading { min-height: 100vh; }
   .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
   @keyframes load-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
@@ -656,17 +693,18 @@
   .mark :global(svg) { width: 17px; height: 17px; fill: var(--solid-ink); }
   .nav-links { display: flex; gap: 4px; margin-left: 8px; }
   .nav-links button {
-    background: none; border: 0; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    background: none; border: 0; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer;
     font-family: inherit; font-weight: 500; font-size: 0.92rem; color: var(--ink-2); transition: color 150ms, background-color 150ms;
   }
   .nav-links button:hover { color: var(--ink); background: var(--hover); }
   .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  /* Solo el ícono; el área táctil sigue siendo de 40 px. */
   .theme {
     position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; overflow: hidden;
-    border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer;
-    transition: border-color 150ms, background-color 150ms;
+    border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); cursor: pointer;
+    transition: color 150ms;
   }
-  .theme:hover { border-color: var(--ink-3); }
+  .theme:hover { color: var(--ink); }
   .theme:active { transform: scale(0.95); }
   .theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .theme .ico {
@@ -735,7 +773,7 @@
   .catalog { padding: clamp(8px, 1.5vw, 20px) 0 clamp(56px, 8vw, 104px); scroll-margin-top: 64px; }
   .cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
   h2 { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.2rem); letter-spacing: -0.03em; font-weight: 720; }
-  .count { margin: 0; color: var(--ink-3); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  .count { margin: 0; white-space: nowrap; color: var(--ink-3); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 
   .toolbar {
     position: sticky; top: 64px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
@@ -752,7 +790,7 @@
   }
   .search:focus-within { color: var(--accent); }
   .search:focus-within::after { transform: scaleX(1); }
-  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
+  .search input { flex: 1; align-self: stretch; min-height: 42px; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
   .search input::placeholder { color: var(--ink-3); }
   /* app.css da a todo input/select fondo, borde y sombra; aquí van sin cuadro. */
   .search input, .search input:focus, .pick select, .pick select:focus { box-shadow: none; border: 0; -webkit-appearance: none; appearance: none; }
@@ -820,17 +858,22 @@
 
   .foot { padding: 28px 0; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--ink-3); }
   .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .foot .link { margin-top: 0; }
+  .foot .link { margin-top: 0; min-height: 44px; }
 
-  /* Tablet: el desfile queda detrás de todo el texto, más tenue. */
+  /* Tablet y celular (vertical): el desfile es una franja arriba que se desvanece y el texto va debajo,
+     sobre fondo limpio; así nunca se enciman tarjetas y título. */
   @media (max-width: 1023px) {
     .nav-links { display: none; }
-    .plane { left: 18%; top: -20%; }
-    .scrim {
-      background:
-        linear-gradient(90deg, rgb(var(--ground-rgb) / 0.94) 0%, rgb(var(--ground-rgb) / 0.7) 50%, rgb(var(--ground-rgb) / 0.15) 100%),
-        linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0) 30%);
+    .hero { display: block; min-height: 0; }
+    .stage {
+      position: relative; inset: auto; height: clamp(230px, 40vw, 380px);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
     }
+    .plane { left: 50%; top: -55%; margin-left: -500px; }
+    .scrim { display: none; }
+    .hero-copy { padding: 4px 0 clamp(28px, 5vw, 48px); }
+    .hero-copy > * { max-width: 40rem; }
   }
 
   /* Celular */
@@ -838,16 +881,13 @@
     .wrap { width: calc(100% - 32px); }
     .nav-row { min-height: 58px; gap: 12px; }
     .brand-sub, .hide-sm { display: none; }
-    .nav-actions .ghost { padding: 0 10px; }
+    .nav-actions .ghost { padding: 0 10px; min-width: 44px; }
     .nav-actions .btn { min-height: 44px; }
     .theme { width: 44px; height: 44px; }
-    .hero { min-height: min(calc(100svh - 58px), 720px); align-items: end; }
-    .plane { left: -62%; top: -6%; gap: 12px; }
+    .stage { height: 220px; }
+    .plane { gap: 12px; margin-left: -400px; top: -70%; }
     .col { width: 190px; }
-    .scrim {
-      background:
-        linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0.96) 52%, rgb(var(--ground-rgb) / 0.35) 76%, rgb(var(--ground-rgb) / 0) 100%);
-    }
+    .copy { gap: 12px; padding-bottom: 12px; }
     .hero-actions .btn { flex: 1 1 100%; }
     .facts { display: grid; grid-template-columns: repeat(3, 1fr); }
     .facts li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 12px; font-size: 0.82rem; line-height: 1.3; }
@@ -864,8 +904,19 @@
     .clear, .link { min-height: 44px; }
   }
 
+  /* Celulares angostos: solo el logo en la barra, título un poco menor, categorías en una fila
+     y filtros apilados a lo ancho. */
+  @media (max-width: 400px) {
+    .seg button { padding: 0 2px; font-size: 0.8rem; }
+    .pick { flex: 1 1 100%; }
+    .brand-name { display: none; }
+    .nav-actions { gap: 4px; }
+    .nav-actions .btn.solid { padding: 0 14px; }
+    h1 { font-size: 1.9rem; }
+  }
+
   @media (max-width: 359px) {
-    .seg { grid-template-columns: repeat(3, 1fr); }
+    .seg button { font-size: 0.74rem; }
     .facts li { padding: 0 10px; }
   }
 

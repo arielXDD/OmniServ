@@ -249,6 +249,10 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Carga: la galería, el cotizador, la tienda y cada plantilla se descargan al abrirse (la galería se precarga cuando el navegador está libre). JS inicial 555 → 211 KB (171 → 73 KB gzip); CSS inicial 268 → 32 KB. Favicon 617 KB → 3 KB; logo del cotizador 424 → 5 KB; fuentes como un archivo variable por familia; se quitaron `hero_devices.*` (4.1 MB, sin uso).
 - Vite usaba un `postcss.config.js`/`tailwind.config.js` de la carpeta personal del usuario (fuera del proyecto) y procesaba todo el CSS con Tailwind; `css.postcss: {}` en `omniserv-web` y `omniserv-servicios` lo evita. Compilación 24 → 18 s.
 
+**Hecho (bloque 6: cambio de tema y responsivo de la galería)**
+- Cambio de tema como gota semitransparente que nace del botón (solo `transform`/`opacity`, < 0.7 s, el contenido se ve todo el tiempo). Se descartó View Transitions: capturar el desfile 3D causaba congelones de hasta 868 ms. Las transiciones de color se apagan durante el cambio para no repintar el desfile cuadro por cuadro; del segundo cambio en adelante, 0 cuadros > 34 ms (el primero de cada visita tiene una pausa de ~300 ms al pintar la otra paleta).
+- Botón de tema solo con el ícono. Responsivo: debajo de 1024 px el desfile es una franja arriba y el texto va debajo (ya no se enciman); barra compacta en celulares angostos; categorías en una fila; filtros apilados; áreas táctiles ≥ 40 px; relleno de "Arma tu plan" solo al presionar en táctil. Verificado a 320, 360, 390, 430, 600, 768, 820, 1024 (ambas orientaciones) y 1180 px en ambos temas: sin desbordamiento, textos cortados ni controles chicos.
+
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
 **Plan de la sesión**
