@@ -49,10 +49,9 @@
     <div class="sk-grid">
       {#each cards as _, i (i)}
         <div class="sk-card">
-          <span class="sk b" style="width:34px;height:34px;border-radius:10px"></span>
-          <span class="sk" style="width:70%;height:16px"></span>
-          <span class="sk" style="width:100%"></span>
-          <span class="sk" style="width:85%"></span>
+          <span class="sk b sk-stage"></span>
+          <span class="sk" style="width:72%;height:15px"></span>
+          <span class="sk" style="width:42%;height:11px"></span>
         </div>
       {/each}
     </div>
@@ -91,8 +90,9 @@
   .sk-tiles .tile { height: 96px; border-radius: 14px; background: var(--s); border: 1px solid var(--line); }
 
   .sk-cat { display: grid; gap: 26px; padding: 64px 0; border-top: 1px solid var(--line); }
-  .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
-  .sk-card { display: grid; gap: 12px; padding: 20px; border-radius: 14px; background: var(--s); border: 1px solid var(--line); }
+  .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 36px 26px; }
+  .sk-card { display: grid; justify-items: center; gap: 10px; }
+  .sk-stage { width: 82%; height: 196px; border-radius: 14px; background: var(--s); }
 
   @media (max-width: 1023px) {
     .hide-md { display: none; }

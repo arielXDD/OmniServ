@@ -4,6 +4,7 @@
   import { tick } from 'svelte';
   import { mdiStorefrontOutline, mdiAccountGroupOutline, mdiShapeOutline } from '@mdi/js';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
+  import TemplateMockup from './TemplateMockup.svelte';
   import {
     ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon,
   } from 'lucide-svelte';
@@ -232,8 +233,6 @@
     { id: 'digital', title: 'Digital', icon: Monitor },
   ];
   const categoryOf = (id: string) => categories.find((c) => c.id === categoryById[id]) ?? categories[3];
-  // Solo dos etiquetas aportan información; las demás repetían plan o dispositivo.
-  const highlight: Record<string, string> = { 'MÁS POPULAR': 'Más popular', NUEVO: 'Nuevo' };
 
   const counts = {
     total: templates.length,
@@ -483,15 +482,15 @@
         <p class="kicker enter" style="--d:0ms">{counts.total} plantillas · web y teléfono</p>
         <h1 class="enter" style="--d:60ms">Plantillas listas para tu negocio.</h1>
         <p class="lede enter" style="--d:120ms">Pruébalas con datos de ejemplo y actívalas con tu plan.</p>
-        <div class="hero-actions enter" style="--d:180ms">
-          <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
-          <button type="button" class="btn origin lg" use:originFill onclick={() => (activeView = 'arma-tu-plan')}><span>Arma tu plan <ArrowRight size={18} /></span></button>
-        </div>
-        <ul class="facts enter" style="--d:240ms">
+        <ul class="facts enter" style="--d:180ms">
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiStorefrontOutline} /></svg>Para tu negocio</li>
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiAccountGroupOutline} /></svg>Para tus clientes</li>
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiShapeOutline} /></svg>Por categorías</li>
         </ul>
+        <div class="hero-actions enter" style="--d:240ms">
+          <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
+          <button type="button" class="btn origin lg" use:originFill onclick={() => (activeView = 'arma-tu-plan')}><span>Arma tu plan <ArrowRight size={18} /></span></button>
+        </div>
       </div>
 
     </section>
@@ -543,19 +542,17 @@
           <ul class="grid">
             {#each filteredTemplates as t (t.id)}
               {@const cat = categoryOf(t.id)}
-              {@const Icon = cat.icon}
               <li animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
                 <button type="button" class="card" onclick={() => launch(t as any)}>
-                  <span class="card-top">
-                    <span class="tile {cat.id}"><Icon size={18} /></span>
-                    <span class="meta">{cat.title} · {#if t.surface === 'phone'}<Smartphone size={13} /> Teléfono{:else}<Monitor size={13} /> Web{/if}</span>
-                    {#if highlight[t.badge]}<span class="tag">{highlight[t.badge]}</span>{/if}
+                  <span class="card-stage">
+                    <TemplateMockup id={t.id} surface={t.surface} />
                   </span>
-                  <span class="card-title">{t.name}</span>
-                  <span class="card-desc">{t.summary}</span>
-                  <span class="card-foot">
-                    <span class="plan">{t.planIncluded}</span>
-                    <span class="go">{('studio' in t && (t as any).studio) ? 'Personalizar' : 'Probar'} <ArrowRight size={16} /></span>
+                  <span class="card-info">
+                    <span class="card-title">{t.name}</span>
+                    <span class="card-type">
+                      {#if t.surface === 'phone'}<Smartphone size={13} aria-hidden="true" /> Teléfono{:else}<Monitor size={13} aria-hidden="true" /> Web{/if}
+                      · {cat.title}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -594,7 +591,8 @@
     --solid-ink: #0a0c10;
     --solid-hover: #e6e9ee;
     --solid-glow: rgba(255, 255, 255, 0.35);
-    --card-shadow: none;
+    --device-glow: rgba(76, 141, 255, 0.34);
+    --device-ring: rgba(147, 197, 253, 0.52);
     --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
     --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
     --t-amber-bg: rgba(245, 158, 11, 0.14); --t-amber: #fbbf4b;
@@ -624,7 +622,8 @@
     --solid-ink: #ffffff;
     --solid-hover: #1e293b;
     --solid-glow: rgba(15, 23, 42, 0.45);
-    --card-shadow: 0 14px 30px -18px rgba(15, 23, 42, 0.28);
+    --device-glow: rgba(37, 99, 235, 0.22);
+    --device-ring: rgba(37, 99, 235, 0.42);
     --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
     --t-green-bg: #ecfdf5; --t-green: #047857;
     --t-amber-bg: #fffbeb; --t-amber: #b45309;
@@ -705,8 +704,8 @@
   }
   .theme .ico.on { opacity: 1; transform: none; }
 
-  /* Inicio: texto a la izquierda, plantillas desfilando detrás en 3D. */
-  .hero { position: relative; overflow: hidden; min-height: min(calc(100svh - 64px), 760px); display: grid; align-items: center; isolation: isolate; }
+  /* Inicio: texto a la izquierda, plantillas desfilando detrás en 3D y botones al final. */
+  .hero { position: relative; overflow: hidden; min-height: min(calc(100svh - 64px), 760px); display: flex; flex-direction: column; isolation: isolate; }
   .stage {
     position: absolute; inset: 0; z-index: 0; perspective: 1100px; perspective-origin: 70% 40%;
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
@@ -743,16 +742,19 @@
       linear-gradient(90deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0.94) 34%, rgb(var(--ground-rgb) / 0.55) 52%, rgb(var(--ground-rgb) / 0) 72%),
       linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0) 22%);
   }
-  .hero-copy { position: relative; z-index: 2; padding: clamp(40px, 6vh, 72px) 0 clamp(24px, 4vh, 40px); pointer-events: none; }
+  .hero-copy {
+    position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column;
+    padding: clamp(56px, 10vh, 104px) 0 clamp(28px, 4.5vh, 44px); pointer-events: none;
+  }
   .hero-copy > * { pointer-events: auto; max-width: 36rem; }
   .kicker { margin: 0 0 18px; font-size: 0.85rem; font-weight: 600; color: var(--accent); letter-spacing: 0.01em; }
   h1 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.7rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 750; text-wrap: balance; }
   .lede { margin: 20px 0 0; font-size: 1.08rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-  .facts { display: flex; flex-wrap: wrap; margin: 40px 0 0; padding: 0; list-style: none; }
+  .facts { display: flex; flex-wrap: wrap; margin: 30px 0 0; padding: 0; list-style: none; }
   .facts li { display: inline-flex; align-items: center; gap: 10px; padding: 0 22px; border-left: 1px solid var(--line-2); font-size: 0.9rem; color: var(--ink-2); }
   .facts li:first-child { padding-left: 0; border-left: 0; }
   .facts svg { width: 24px; height: 24px; fill: var(--accent); }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: clamp(44px, 8vh, 84px); }
 
   /* Entrada única al cargar: solo opacidad y desplazamiento (GPU). */
   .enter { animation: rise 640ms var(--ease) both; animation-delay: var(--d, 0ms); }
@@ -807,35 +809,67 @@
   .pick select:hover { color: var(--accent); }
   .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 36px 26px; }
   .grid li { display: flex; min-width: 0; }
   .card {
-    display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; text-align: left;
-    padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-width: 0; text-align: center;
+    padding: 4px 0 0; background: transparent; border: 0; border-radius: var(--r);
     font: inherit; color: inherit; cursor: pointer;
-    transition: transform 200ms var(--ease), border-color 200ms, background-color 200ms;
   }
-  .card:hover { transform: translateY(-2px); border-color: var(--line-2); background: var(--surface-2); box-shadow: var(--card-shadow); }
-  .card:active { transform: translateY(0); }
-  .card-top { display: flex; align-items: center; gap: 10px; }
+  .card-stage {
+    position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 224px; background: transparent; border: 0;
+  }
+  /* Halo de luz que se enciende detrás del dispositivo al pasar el cursor. */
+  .card-stage::before {
+    content: ''; position: absolute; inset: 12% 14%; z-index: -1; border-radius: 50%;
+    background: radial-gradient(circle, var(--device-glow) 0%, transparent 72%);
+    filter: blur(22px); opacity: 0; transform: scale(0.84);
+    transition: opacity 280ms var(--ease), transform 320ms var(--ease);
+    pointer-events: none;
+  }
+  .card:hover .card-stage::before,
+  .card:focus-visible .card-stage::before {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  .card-stage :global(.laptop-lid),
+  .card-stage :global(.phone) {
+    transition: border-color 260ms var(--ease), box-shadow 280ms var(--ease), transform 280ms var(--ease);
+  }
+  .card:hover .card-stage :global(.laptop),
+  .card:focus-visible .card-stage :global(.laptop),
+  .card:hover .card-stage :global(.phone),
+  .card:focus-visible .card-stage :global(.phone) {
+    transform: translateY(-6px) scale(1.03);
+  }
+  .card:hover .card-stage :global(.laptop-lid),
+  .card:focus-visible .card-stage :global(.laptop-lid),
+  .card:hover .card-stage :global(.phone),
+  .card:focus-visible .card-stage :global(.phone) {
+    border-color: var(--device-ring);
+    box-shadow: 0 22px 46px -14px var(--device-glow), 0 0 26px -4px var(--device-glow);
+  }
+  .card:active .card-stage :global(.laptop),
+  .card:active .card-stage :global(.phone) {
+    transform: translateY(-2px) scale(1.01);
+  }
+  .card-info { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 8px; min-width: 0; }
+  .card-title {
+    font-size: 1.02rem; font-weight: 650; letter-spacing: -0.015em; line-height: 1.3; color: var(--ink);
+    transition: color 180ms var(--ease);
+  }
+  .card:hover .card-title { color: var(--accent); }
+  .card-type {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.82rem; font-weight: 500; color: var(--ink-3);
+  }
   .tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
   .mini .tile { width: 28px; height: 28px; border-radius: 8px; }
   .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
   .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
   .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
   .tile.digital { background: var(--t-gray-bg); color: var(--t-gray); }
-  .meta { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; font-size: 0.8rem; color: var(--ink-3); }
-  .tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: var(--tag); background: var(--t-blue-bg); padding: 3px 8px; border-radius: 999px; }
-  .card-title { font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; margin-top: 4px; }
-  .card-desc {
-    font-size: 0.9rem; line-height: 1.55; color: var(--ink-2);
-    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .card-foot { margin-top: auto; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); }
-  .plan { min-width: 0; font-size: 0.78rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .go { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 0.88rem; font-weight: 600; color: var(--ink); }
-  .go :global(svg) { transition: transform 200ms var(--ease); }
-  .card:hover .go :global(svg) { transform: translateX(3px); }
 
   .empty { display: grid; justify-items: start; gap: 12px; padding: 32px 0; color: var(--ink-2); }
   .empty p { margin: 0; }
@@ -851,20 +885,54 @@
   .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .foot .link { margin-top: 0; min-height: 44px; }
 
-  /* Tablet y celular (vertical): el texto va arriba, justo bajo la barra, encima del desfile.
-     El velo deja ver las tarjetas detrás del título y es sólido antes de botones y separadores. */
+  /* Tablet y celular (vertical): título arriba, ventana abierta al centro para apreciar el desfile 3D,
+     indicadores y los dos botones empujados hasta el final del hero. */
   @media (max-width: 1023px) {
     .nav-links { display: none; }
-    .hero { align-items: start; min-height: 0; }
-    .plane { left: 50%; top: -8%; margin-left: -500px; }
-    .scrim {
-      background: linear-gradient(180deg,
-        rgb(var(--ground-rgb) / 0.5) 0%, rgb(var(--ground-rgb) / 0.68) 30%,
-        rgb(var(--ground-rgb) / 0.93) 52%, var(--ground) 70%);
+    .hero { min-height: min(calc(100svh - 58px), 740px); }
+    .stage { perspective-origin: 50% 48%; }
+    .plane {
+      left: 50%; top: -18%;
+      transform: translateX(-50%) rotateX(20deg) rotateY(0deg) rotateZ(0deg);
     }
-    .hero-copy { padding: clamp(32px, 7vw, 56px) 0 clamp(32px, 6vw, 48px); }
+    .scrim {
+      background:
+        linear-gradient(180deg,
+          rgb(var(--ground-rgb) / 0.94) 0%,
+          rgb(var(--ground-rgb) / 0.86) 24%,
+          rgb(var(--ground-rgb) / 0.34) 38%,
+          rgb(var(--ground-rgb) / 0.06) 50%,
+          rgb(var(--ground-rgb) / 0.42) 66%,
+          rgb(var(--ground-rgb) / 0.88) 79%,
+          var(--ground) 90%),
+        radial-gradient(ellipse 68% 36% at 14% 72%,
+          rgb(var(--ground-rgb) / 0.88) 0%,
+          rgb(var(--ground-rgb) / 0.45) 52%,
+          transparent 80%);
+    }
+    .hero-copy { padding: clamp(28px, 6vw, 48px) 0 clamp(24px, 5vw, 36px); }
     .hero-copy > * { max-width: 40rem; }
-    .kicker, h1, .lede { text-shadow: 0 1px 14px rgb(var(--ground-rgb) / 0.9); }
+    .kicker { font-size: 1.1rem; }
+    h1 { font-size: clamp(2.85rem, 7.6vw, 4.4rem); line-height: 1.03; }
+    .lede { font-size: 1.38rem; line-height: 1.5; }
+    .facts {
+      position: relative; isolation: isolate; max-width: none;
+      flex-direction: row; flex-wrap: wrap; align-items: center; row-gap: 12px;
+      margin-top: auto; padding-top: clamp(110px, 18svh, 190px);
+    }
+    /* Degradado suave detrás de los separadores (sin sombra sobre las letras). */
+    .facts::before {
+      content: ''; position: absolute; left: -24px; right: -24px; bottom: -18px; top: calc(clamp(110px, 18svh, 190px) - 24px);
+      z-index: -1; pointer-events: none;
+      background: radial-gradient(ellipse at 38% 58%, rgb(var(--ground-rgb) / 0.92) 0%, rgb(var(--ground-rgb) / 0.65) 55%, transparent 86%);
+    }
+    .facts li {
+      padding: 0 22px; border-left: 1px solid var(--line-2);
+      font-size: 1.04rem; gap: 11px; color: var(--ink);
+    }
+    .facts li:first-child { padding-left: 0; border-left: 0; }
+    .facts svg { width: 27px; height: 27px; }
+    .hero-actions { margin-top: 22px; padding-top: 0; }
   }
 
   /* Celular */
@@ -875,13 +943,23 @@
     .nav-actions .ghost { padding: 0 10px; min-width: 44px; }
     .nav-actions .btn { min-height: 44px; }
     .theme { width: 44px; height: 44px; }
-    .plane { gap: 12px; margin-left: -470px; top: -14%; }
-    .col { width: 190px; }
+    .plane { gap: 12px; top: -16%; }
+    .col { width: 176px; }
     .copy { gap: 12px; padding-bottom: 12px; }
     .hero-actions .btn { flex: 1 1 100%; }
-    .facts { display: grid; grid-template-columns: repeat(3, 1fr); }
-    .facts li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 12px; font-size: 0.82rem; line-height: 1.3; }
-    .facts li svg { width: 22px; height: 22px; }
+    .facts {
+      flex-direction: column; align-items: flex-start; gap: 10px;
+      padding-top: clamp(88px, 15svh, 160px);
+    }
+    .facts::before {
+      right: -36px; top: calc(clamp(88px, 15svh, 160px) - 24px);
+      background: radial-gradient(ellipse at 22% 55%, rgb(var(--ground-rgb) / 0.92) 0%, rgb(var(--ground-rgb) / 0.62) 48%, transparent 80%);
+    }
+    .facts li, .facts li:first-child {
+      padding: 2px 0 2px 14px; border-left: 2px solid var(--line-2);
+      font-size: 0.97rem;
+    }
+    .facts li svg { width: 25px; height: 25px; }
     .toolbar { top: 58px; }
     .seg { width: 100%; display: grid; grid-template-columns: repeat(5, auto); }
     .seg button { min-height: 44px; padding: 0 6px; font-size: 0.84rem; }
@@ -889,8 +967,8 @@
     .pick select { width: 100%; min-height: 44px; font-size: 16px; }
     .search { min-height: 44px; }
     .search input { font-size: 16px; }
-    .grid { grid-template-columns: 1fr; }
-    .card { padding: 18px; }
+    .grid { grid-template-columns: 1fr; gap: 32px; }
+    .card-stage { height: 214px; }
     .clear, .link { min-height: 44px; }
   }
 
@@ -902,17 +980,17 @@
     .brand-name { display: none; }
     .nav-actions { gap: 4px; }
     .nav-actions .btn.solid { padding: 0 14px; }
-    h1 { font-size: 1.9rem; }
+    h1 { font-size: 2.45rem; }
+    .lede { font-size: 1.24rem; }
   }
 
   @media (max-width: 359px) {
     .seg button { font-size: 0.74rem; }
-    .facts li { padding: 0 10px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .enter, .stage, .track { animation: none; }
-    .btn, .card, .mini, .go :global(svg), .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
-    .card:hover, .btn:hover, .mini:hover { transform: none; }
+    .btn, .card-stage::before, .card-stage :global(.laptop), .card-stage :global(.laptop-lid), .card-stage :global(.phone), .card-title, .mini, .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
+    .card:hover .card-stage :global(.laptop), .card:hover .card-stage :global(.phone), .btn:hover, .mini:hover { transform: none; }
   }
 </style>
