@@ -1,19 +1,11 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
-  import TiendaCliente from './TiendaCliente.svelte';
-  import AgendarCliente from './AgendarCliente.svelte';
-  import MenuRestaurante from './MenuRestaurante.svelte';
-  import CatalogoB2B from './CatalogoB2B.svelte';
-  import ArmaTuPlan from './Contratar.svelte';
-  import VitrinaStock from './VitrinaStock.svelte';
-  import EncargoPickUp from './EncargoPickUp.svelte';
-  import PortalCliente from './PortalCliente.svelte';
-  import RecepcionTaller from './RecepcionTaller.svelte';
-  import GestorInventarioMovil from './GestorInventarioMovil.svelte';
+  import { tick } from 'svelte';
+  import { mdiStorefrontOutline, mdiAccountGroupOutline, mdiShapeOutline } from '@mdi/js';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import {
-    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Pause, Play,
+    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Pause, Play, Sun, Moon,
   } from 'lucide-svelte';
 
   interface Props {
@@ -218,6 +210,20 @@
     'taller-pos': 'servicios',
   };
 
+  // Cada plantilla se descarga solo al abrirla.
+  const previews: Record<Exclude<ViewMode, 'catalog'>, () => Promise<{ default: any }>> = {
+    'tienda-preview': () => import('./TiendaCliente.svelte'),
+    'agendar-preview': () => import('./AgendarCliente.svelte'),
+    'menu-preview': () => import('./MenuRestaurante.svelte'),
+    'b2b-preview': () => import('./CatalogoB2B.svelte'),
+    'vitrina-preview': () => import('./VitrinaStock.svelte'),
+    'encargo-preview': () => import('./EncargoPickUp.svelte'),
+    'tu-cuenta-preview': () => import('./PortalCliente.svelte'),
+    'taller-preview': () => import('./RecepcionTaller.svelte'),
+    'inventario-movil-preview': () => import('./GestorInventarioMovil.svelte'),
+    'arma-tu-plan': () => import('./Contratar.svelte'),
+  };
+
   type Category = 'comercio' | 'servicios' | 'ventas' | 'digital';
   const categories: { id: Category; title: string; icon: typeof Store }[] = [
     { id: 'comercio', title: 'Comercio', icon: Store },
@@ -259,6 +265,66 @@
   // Con "reducir movimiento" del sistema, nada se anima.
   const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ms = (n: number) => (reduceMotion ? 0 : n);
+
+  // Tema claro u oscuro: lo elegido se guarda; la primera vez sigue al sistema.
+  const THEME_KEY = 'omniserv-galeria-tema';
+  function initialTheme(): 'light' | 'dark' {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch { /* almacenamiento bloqueado: se usa el del sistema */ }
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  let theme = $state<'light' | 'dark'>(initialTheme());
+  function toggleTheme() {
+    const next = theme === 'light' ? 'dark' : 'light';
+    const apply = async () => {
+      theme = next;
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* sin almacenamiento: dura la sesión */ }
+      await tick();
+    };
+    // Fundido del navegador entre temas (una sola captura, sin animar cada elemento).
+    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+    if (doc.startViewTransition && !reduceMotion) doc.startViewTransition(apply);
+    else apply();
+  }
+
+  // Botón "origin": un círculo crece desde donde entra el puntero hasta cubrir el botón.
+  function originFill(node: HTMLElement) {
+    const setOrigin = (x: number, y: number) => {
+      const r = node.getBoundingClientRect();
+      const d = Math.ceil(2 * Math.max(Math.hypot(x, y), Math.hypot(r.width - x, y), Math.hypot(x, r.height - y), Math.hypot(r.width - x, r.height - y)));
+      node.style.setProperty('--ox', `${x}px`);
+      node.style.setProperty('--oy', `${y}px`);
+      node.style.setProperty('--cover', `${d}px`);
+    };
+    const fromPointer = (e: PointerEvent) => {
+      const r = node.getBoundingClientRect();
+      setOrigin(e.clientX - r.left, e.clientY - r.top);
+      node.dataset.fill = '';
+    };
+    const fromCenter = () => {
+      if (!node.matches(':focus-visible')) return;
+      const r = node.getBoundingClientRect();
+      setOrigin(r.width / 2, r.height / 2);
+      node.dataset.fill = '';
+    };
+    const clear = () => delete node.dataset.fill;
+    node.addEventListener('pointerenter', fromPointer);
+    node.addEventListener('pointerdown', fromPointer);
+    node.addEventListener('pointerleave', clear);
+    node.addEventListener('focus', fromCenter);
+    node.addEventListener('blur', clear);
+    return {
+      destroy() {
+        node.removeEventListener('pointerenter', fromPointer);
+        node.removeEventListener('pointerdown', fromPointer);
+        node.removeEventListener('pointerleave', clear);
+        node.removeEventListener('focus', fromCenter);
+        node.removeEventListener('blur', clear);
+      },
+    };
+  }
 
   // El desfile se pausa con el botón o cuando el inicio no está en pantalla (ahorra CPU y batería).
   let paused = $state(false);
@@ -318,28 +384,14 @@
 
 {#if negocioId}
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
-{:else if activeView === 'tienda-preview'}
-  <TiendaCliente onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'agendar-preview'}
-  <AgendarCliente onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'menu-preview'}
-  <MenuRestaurante onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'b2b-preview'}
-  <CatalogoB2B onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'vitrina-preview'}
-  <VitrinaStock onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'encargo-preview'}
-  <EncargoPickUp onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'tu-cuenta-preview'}
-  <PortalCliente onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'taller-preview'}
-  <RecepcionTaller onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'inventario-movil-preview'}
-  <GestorInventarioMovil onBack={() => (activeView = 'catalog')} />
-{:else if activeView === 'arma-tu-plan'}
-  <ArmaTuPlan onBack={() => (activeView = 'catalog')} />
+{:else if activeView !== 'catalog'}
+  {#await previews[activeView]()}
+    <div class="loading" aria-busy="true"></div>
+  {:then { default: Preview }}
+    <Preview onBack={() => (activeView = 'catalog')} />
+  {/await}
 {:else}
-  <div class="gal">
+  <div class="gal" data-theme={theme}>
     <header class="nav">
       <div class="wrap nav-row">
         <span class="brand"><span class="mark">{@render brandMark()}</span>OmniServ <span class="brand-sub">Plantillas</span></span>
@@ -349,6 +401,10 @@
           <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
         </nav>
         <div class="nav-actions">
+          <button type="button" class="theme" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
+            <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
+            <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
+          </button>
           <button type="button" class="btn ghost" onclick={backToPos} aria-label="Volver al POS"><ArrowLeft size={16} /> <span class="hide-sm">Volver al POS</span></button>
           <button type="button" class="btn solid" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan</button>
         </div>
@@ -380,14 +436,14 @@
         <h1 class="enter" style="--d:60ms">Plantillas listas para tu negocio. Pruébalas antes de contratar.</h1>
         <p class="lede enter" style="--d:120ms">Tienda en línea, agenda de citas, menú con QR, caja en el teléfono e inventario. Toca cualquiera para abrirla con datos de ejemplo; se activa con tu plan.</p>
         <div class="hero-actions enter" style="--d:180ms">
-          <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver las {counts.total} plantillas <ArrowDown size={18} /></button>
-          <button type="button" class="btn outline lg" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan</button>
+          <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
+          <button type="button" class="btn origin lg" use:originFill onclick={() => (activeView = 'arma-tu-plan')}><span>Arma tu plan <ArrowRight size={18} /></span></button>
         </div>
-        <dl class="facts enter" style="--d:240ms">
-          <div><dt>{counts.negocio}</dt><dd>para tu negocio</dd></div>
-          <div><dt>{counts.clientes}</dt><dd>para tus clientes</dd></div>
-          <div><dt>{categories.length}</dt><dd>categorías</dd></div>
-        </dl>
+        <ul class="facts enter" style="--d:240ms">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiStorefrontOutline} /></svg>Para tu negocio</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiAccountGroupOutline} /></svg>Para tus clientes</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiShapeOutline} /></svg>Por categorías</li>
+        </ul>
       </div>
 
       {#if !reduceMotion}
@@ -481,6 +537,7 @@
 <style>
   .gal {
     --ground: #0a0c10;
+    --ground-rgb: 10 12 16;
     --surface: #12161c;
     --surface-2: #181d25;
     --ink: #eef1f5;
@@ -488,16 +545,52 @@
     --ink-3: #7c8794;
     --line: rgba(255, 255, 255, 0.08);
     --line-2: rgba(255, 255, 255, 0.16);
+    --hover: rgba(255, 255, 255, 0.06);
     --accent: #4c8dff;
+    --solid-bg: #ffffff;
+    --solid-ink: #0a0c10;
+    --solid-hover: #e6e9ee;
+    --solid-glow: rgba(255, 255, 255, 0.35);
+    --card-shadow: none;
+    --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
+    --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
+    --t-amber-bg: rgba(245, 158, 11, 0.14); --t-amber: #fbbf4b;
+    --t-gray-bg: rgba(255, 255, 255, 0.08); --t-gray: #cbd5e1;
+    --tag: #9cc0ff;
     --r: 14px;
     --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    color-scheme: dark;
     min-height: 100vh;
     background: var(--ground);
     color: var(--ink);
-    color-scheme: dark;
     font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
   }
+  .gal[data-theme='light'] {
+    --ground: #f6f6f3;
+    --ground-rgb: 246 246 243;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --ink: #0f172a;
+    --ink-2: #475569;
+    --ink-3: #64748b;
+    --line: #e2e8f0;
+    --line-2: #cbd5e1;
+    --hover: rgba(15, 23, 42, 0.05);
+    --accent: #2563eb;
+    --solid-bg: #0f172a;
+    --solid-ink: #ffffff;
+    --solid-hover: #1e293b;
+    --solid-glow: rgba(15, 23, 42, 0.45);
+    --card-shadow: 0 14px 30px -18px rgba(15, 23, 42, 0.28);
+    --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
+    --t-green-bg: #ecfdf5; --t-green: #047857;
+    --t-amber-bg: #fffbeb; --t-amber: #b45309;
+    --t-gray-bg: #f1f5f9; --t-gray: #334155;
+    --tag: #1d4ed8;
+    color-scheme: light;
+  }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+  .loading { min-height: 100vh; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   .gal :global(svg) { flex-shrink: 0; }
 
@@ -510,12 +603,26 @@
     transition: transform 160ms var(--ease), background-color 160ms, border-color 160ms, box-shadow 160ms;
   }
   .btn.lg { min-height: 48px; padding: 0 22px; font-size: 1rem; }
-  .btn.solid { background: #fff; color: #0a0c10; }
-  .btn.solid:hover { background: #e6e9ee; transform: translateY(-1px); box-shadow: 0 8px 22px -10px rgba(255, 255, 255, 0.35); }
-  .btn.outline { background: rgba(255, 255, 255, 0.04); color: var(--ink); border-color: var(--line-2); }
-  .btn.outline:hover { border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.07); transform: translateY(-1px); }
+  .btn.solid { background: var(--solid-bg); color: var(--solid-ink); }
+  .btn.solid:hover { background: var(--solid-hover); transform: translateY(-1px); box-shadow: 0 8px 22px -10px var(--solid-glow); }
+  .btn.outline { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
+  .btn.outline:hover { border-color: var(--ink-3); background: var(--surface-2); transform: translateY(-1px); }
+  /* Sin recuadro al inicio; al pasar el cursor un círculo lo llena desde el punto de entrada. */
+  .btn.origin { position: relative; overflow: hidden; isolation: isolate; background: transparent; color: var(--ink); transition: color 300ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms var(--ease); }
+  .btn.origin::before {
+    content: ''; position: absolute; z-index: -1; left: var(--ox, 50%); top: var(--oy, 50%);
+    width: var(--cover, 0px); height: var(--cover, 0px); border-radius: 50%; background: var(--ink);
+    transform: translate(-50%, -50%) scale(0); transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .btn.origin:global([data-fill]) { color: var(--ground); }
+  .btn.origin:global([data-fill])::before { transform: translate(-50%, -50%) scale(1); }
+  .btn.origin > span { display: inline-flex; align-items: center; gap: 8px; }
+  .btn.origin :global(svg) { transition: transform 300ms var(--ease); }
+  .btn.origin:global([data-fill]) :global(svg) { transform: translateX(3px); }
+  .btn.origin:active { transform: scale(0.985); }
   .btn.ghost { background: transparent; color: var(--ink-2); }
-  .btn.ghost:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+  .btn.ghost:hover { color: var(--ink); background: var(--hover); }
   .btn:active { transform: translateY(0) scale(0.98); }
   .btn:focus-visible, .card:focus-visible, .seg button:focus-visible, .nav-links button:focus-visible, .link:focus-visible, .clear:focus-visible, .pause:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
@@ -526,15 +633,29 @@
   .nav-row { display: flex; align-items: center; gap: 24px; min-height: 64px; }
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; }
   .brand-sub { color: var(--ink-3); font-weight: 500; }
-  .mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #fff; }
-  .mark :global(svg) { width: 17px; height: 17px; fill: #0a0c10; }
+  .mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--solid-bg); }
+  .mark :global(svg) { width: 17px; height: 17px; fill: var(--solid-ink); }
   .nav-links { display: flex; gap: 4px; margin-left: 8px; }
   .nav-links button {
     background: none; border: 0; padding: 8px 12px; border-radius: 8px; cursor: pointer;
     font-family: inherit; font-weight: 500; font-size: 0.92rem; color: var(--ink-2); transition: color 150ms, background-color 150ms;
   }
-  .nav-links button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
-  .nav-actions { margin-left: auto; display: flex; gap: 8px; }
+  .nav-links button:hover { color: var(--ink); background: var(--hover); }
+  .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .theme {
+    position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; overflow: hidden;
+    border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer;
+    transition: border-color 150ms, background-color 150ms;
+  }
+  .theme:hover { border-color: var(--ink-3); }
+  .theme:active { transform: scale(0.95); }
+  .theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme .ico {
+    position: absolute; display: grid; place-items: center;
+    opacity: 0; transform: translateY(20px) scale(0.5);
+    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
+  }
+  .theme .ico.on { opacity: 1; transform: none; }
 
   /* Inicio: texto a la izquierda, plantillas desfilando detrás en 3D. */
   .hero { position: relative; overflow: hidden; min-height: calc(100svh - 64px); display: grid; align-items: center; isolation: isolate; }
@@ -561,7 +682,7 @@
     font-family: inherit; color: var(--ink); cursor: pointer;
     transition: transform 200ms var(--ease), border-color 200ms, background-color 200ms;
   }
-  .mini:hover { transform: translateY(-3px); border-color: rgba(76, 141, 255, 0.55); background: var(--surface-2); }
+  .mini:hover { transform: translateY(-3px); border-color: var(--accent); background: var(--surface-2); }
   .mini-top { display: flex; align-items: center; gap: 8px; }
   .mini-meta { font-size: 0.72rem; color: var(--ink-3); white-space: nowrap; }
   .mini-title { font-size: 0.92rem; font-weight: 650; line-height: 1.3; }
@@ -571,8 +692,8 @@
   .scrim {
     position: absolute; inset: 0; z-index: 1; pointer-events: none;
     background:
-      linear-gradient(90deg, var(--ground) 0%, rgba(10, 12, 16, 0.94) 34%, rgba(10, 12, 16, 0.55) 52%, rgba(10, 12, 16, 0) 72%),
-      linear-gradient(0deg, var(--ground) 0%, rgba(10, 12, 16, 0) 22%);
+      linear-gradient(90deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0.94) 34%, rgb(var(--ground-rgb) / 0.55) 52%, rgb(var(--ground-rgb) / 0) 72%),
+      linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0) 22%);
   }
   .hero-copy { position: relative; z-index: 2; padding: clamp(48px, 8vh, 96px) 0; pointer-events: none; }
   .hero-copy > * { pointer-events: auto; max-width: 36rem; }
@@ -580,19 +701,18 @@
   h1 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.7rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 750; text-wrap: balance; }
   .lede { margin: 20px 0 0; font-size: 1.08rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-  .facts { display: flex; margin: 40px 0 0; padding: 0; }
-  .facts div { padding: 0 24px; border-left: 1px solid var(--line-2); }
-  .facts div:first-child { padding-left: 0; border-left: 0; }
-  .facts dt { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
-  .facts dd { margin: 2px 0 0; font-size: 0.86rem; color: var(--ink-3); }
+  .facts { display: flex; flex-wrap: wrap; margin: 40px 0 0; padding: 0; list-style: none; }
+  .facts li { display: inline-flex; align-items: center; gap: 10px; padding: 0 22px; border-left: 1px solid var(--line-2); font-size: 0.9rem; color: var(--ink-2); }
+  .facts li:first-child { padding-left: 0; border-left: 0; }
+  .facts svg { width: 24px; height: 24px; fill: var(--accent); }
   .pause {
     position: absolute; right: 24px; bottom: 20px; z-index: 3;
     display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
     font-family: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ink-2);
-    background: rgba(18, 22, 28, 0.8); border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer;
     transition: color 150ms, border-color 150ms;
   }
-  .pause:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.4); }
+  .pause:hover { color: var(--ink); border-color: var(--ink-3); }
 
   /* Entrada única al cargar: solo opacidad y desplazamiento (GPU). */
   .enter { animation: rise 640ms var(--ease) both; animation-delay: var(--d, 0ms); }
@@ -625,7 +745,7 @@
     transition: background-color 160ms, color 160ms;
   }
   .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed='true'] { background: #fff; color: #0a0c10; font-weight: 600; }
+  .seg button[aria-pressed='true'] { background: var(--solid-bg); color: var(--solid-ink); font-weight: 600; }
   .pick select {
     min-height: 42px; padding: 0 34px 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background-color: var(--surface);
     font-family: inherit; font-weight: 500; font-size: 0.9rem; color: var(--ink); cursor: pointer; appearance: none;
@@ -642,17 +762,17 @@
     font: inherit; color: inherit; cursor: pointer;
     transition: transform 200ms var(--ease), border-color 200ms, background-color 200ms;
   }
-  .card:hover { transform: translateY(-2px); border-color: var(--line-2); background: var(--surface-2); }
+  .card:hover { transform: translateY(-2px); border-color: var(--line-2); background: var(--surface-2); box-shadow: var(--card-shadow); }
   .card:active { transform: translateY(0); }
   .card-top { display: flex; align-items: center; gap: 10px; }
   .tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
   .mini .tile { width: 28px; height: 28px; border-radius: 8px; }
-  .tile.comercio { background: rgba(76, 141, 255, 0.14); color: #7fb0ff; }
-  .tile.servicios { background: rgba(16, 185, 129, 0.14); color: #4ade9b; }
-  .tile.ventas { background: rgba(245, 158, 11, 0.14); color: #fbbf4b; }
-  .tile.digital { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+  .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
+  .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
+  .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
+  .tile.digital { background: var(--t-gray-bg); color: var(--t-gray); }
   .meta { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; font-size: 0.8rem; color: var(--ink-3); }
-  .tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: #9cc0ff; background: rgba(76, 141, 255, 0.14); padding: 3px 8px; border-radius: 999px; }
+  .tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: var(--tag); background: var(--t-blue-bg); padding: 3px 8px; border-radius: 999px; }
   .card-title { font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; margin-top: 4px; }
   .card-desc {
     font-size: 0.9rem; line-height: 1.55; color: var(--ink-2);
@@ -684,8 +804,8 @@
     .plane { left: 18%; top: -20%; }
     .scrim {
       background:
-        linear-gradient(90deg, rgba(10, 12, 16, 0.94) 0%, rgba(10, 12, 16, 0.7) 50%, rgba(10, 12, 16, 0.15) 100%),
-        linear-gradient(0deg, var(--ground) 0%, rgba(10, 12, 16, 0) 30%);
+        linear-gradient(90deg, rgb(var(--ground-rgb) / 0.94) 0%, rgb(var(--ground-rgb) / 0.7) 50%, rgb(var(--ground-rgb) / 0.15) 100%),
+        linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0) 30%);
     }
   }
 
@@ -696,15 +816,18 @@
     .brand-sub, .hide-sm { display: none; }
     .nav-actions .ghost { padding: 0 10px; }
     .nav-actions .btn { min-height: 44px; }
+    .theme { width: 44px; height: 44px; }
     .hero { min-height: calc(100svh - 58px); align-items: end; }
     .plane { left: -62%; top: -6%; gap: 12px; }
     .col { width: 190px; }
     .scrim {
       background:
-        linear-gradient(0deg, var(--ground) 0%, rgba(10, 12, 16, 0.96) 52%, rgba(10, 12, 16, 0.35) 76%, rgba(10, 12, 16, 0) 100%);
+        linear-gradient(0deg, var(--ground) 0%, rgb(var(--ground-rgb) / 0.96) 52%, rgb(var(--ground-rgb) / 0.35) 76%, rgb(var(--ground-rgb) / 0) 100%);
     }
     .hero-actions .btn { flex: 1 1 100%; }
-    .facts div { padding: 0 16px; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .facts li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 12px; font-size: 0.82rem; line-height: 1.3; }
+    .facts li svg { width: 22px; height: 22px; }
     .pause { top: 12px; bottom: auto; right: 16px; min-height: 44px; }
     .toolbar { top: 58px; }
     .seg { width: 100%; display: grid; grid-template-columns: repeat(5, auto); }
@@ -720,12 +843,12 @@
 
   @media (max-width: 359px) {
     .seg { grid-template-columns: repeat(3, 1fr); }
-    .facts div { padding: 0 10px; }
+    .facts li { padding: 0 10px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .enter, .stage, .track { animation: none; }
-    .btn, .card, .mini, .go :global(svg), .seg button, .clear, .link { transition: none; }
+    .btn, .card, .mini, .go :global(svg), .seg button, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
     .card:hover, .btn:hover, .mini:hover { transform: none; }
   }
 </style>

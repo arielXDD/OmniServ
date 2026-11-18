@@ -5,7 +5,7 @@
 <div class="miss">
   <header class="head">
     <div class="brand">
-      <div class="logo"><img src="/logo_sinfondo.png" alt="" class="logo-img" /></div>
+      <div class="logo"><img src="/logo_sinfondo-96.png" width="42" height="42" alt="" class="logo-img" /></div>
       <div>
         <h1>OmniServ</h1>
         <p>POS y gestión</p>

@@ -438,7 +438,7 @@
 <div class="plan">
   <header class="plan-head">
     <div class="brand">
-      <div class="logo"><img src="/logo_sinfondo.png" alt="OmniServ" class="logo-img" /></div>
+      <div class="logo"><img src="/logo_sinfondo-96.png" width="42" height="42" alt="OmniServ" class="logo-img" /></div>
       <div>
         <h1>Arma tu plan</h1>
         <p>Cada servicio que marques se suma al total.</p>

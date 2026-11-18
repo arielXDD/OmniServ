@@ -19,9 +19,10 @@
   import Inventario from './views/Inventario.svelte';
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
-  import Contratar from './views/Contratar.svelte';
-  import TiendaCliente from './views/TiendaCliente.svelte';
-  import GaleriaPlantillas from './views/GaleriaPlantillas.svelte';
+  // Vistas pesadas fuera del paquete inicial: se descargan al abrirlas.
+  const loadContratar = () => import('./views/Contratar.svelte');
+  const loadTienda = () => import('./views/TiendaCliente.svelte');
+  const loadGaleria = () => import('./views/GaleriaPlantillas.svelte');
   import SectionSkeleton from './views/SectionSkeleton.svelte';
   import NotFound from './views/NotFound.svelte';
 
@@ -137,6 +138,9 @@
     user = getUser();
     if (user) await loadAll();
     loading = false;
+    // Con el navegador libre se precarga la galería, para que abrirla sea inmediato.
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
+    idle(() => { loadGaleria().catch(() => {}); });
   });
 
   async function enterSession(data: LoginResponse) {
@@ -557,21 +561,25 @@
 {:else if loading}
   <SectionSkeleton kind="inicio" frame />
 {:else if showPlan}
-  <Contratar onBack={() => (showPlan = false)} />
+  {#await loadContratar()}<SectionSkeleton kind="inicio" frame />{:then { default: Contratar }}<Contratar onBack={() => (showPlan = false)} />{/await}
 {:else if showGallery}
-  <GaleriaPlantillas
-    {catalog}
-    {staff}
-    tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
-    onBack={() => (showGallery = false)}
-    onOpenPlan={() => { showGallery = false; showPlan = true; }}
-  />
+  {#await loadGaleria()}<SectionSkeleton kind="inicio" frame />{:then { default: GaleriaPlantillas }}
+    <GaleriaPlantillas
+      {catalog}
+      {staff}
+      tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+      onBack={() => (showGallery = false)}
+      onOpenPlan={() => { showGallery = false; showPlan = true; }}
+    />
+  {/await}
 {:else if showStorefront}
-  <TiendaCliente
-    {catalog}
-    tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
-    onClosePortal={() => (showStorefront = false)}
-  />
+  {#await loadTienda()}<SectionSkeleton kind="inicio" frame />{:then { default: TiendaCliente }}
+    <TiendaCliente
+      {catalog}
+      tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+      onClosePortal={() => (showStorefront = false)}
+    />
+  {/await}
 {:else if !user}
   <div class="login-wrap">
     <div class="login-card">
@@ -744,11 +752,13 @@
         {:else if tab === 'config'}
           <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} />
         {:else if tab === 'tienda'}
-          <TiendaCliente
-            {catalog}
-            tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
-            onClosePortal={() => (tab = 'inicio')}
-          />
+          {#await loadTienda() then { default: TiendaCliente }}
+            <TiendaCliente
+              {catalog}
+              tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
+              onClosePortal={() => (tab = 'inicio')}
+            />
+          {/await}
         {/if}
 
       </div>
