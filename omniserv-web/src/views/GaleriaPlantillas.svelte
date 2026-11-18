@@ -481,8 +481,8 @@
 
       <div class="wrap hero-copy">
         <p class="kicker enter" style="--d:0ms">{counts.total} plantillas · web y teléfono</p>
-        <h1 class="enter" style="--d:60ms">Plantillas listas para tu negocio. Pruébalas antes de contratar.</h1>
-        <p class="lede enter" style="--d:120ms">Tienda en línea, agenda de citas, menú con QR, caja en el teléfono e inventario. Toca cualquiera para abrirla con datos de ejemplo; se activa con tu plan.</p>
+        <h1 class="enter" style="--d:60ms">Plantillas listas para tu negocio.</h1>
+        <p class="lede enter" style="--d:120ms">Pruébalas con datos de ejemplo y actívalas con tu plan.</p>
         <div class="hero-actions enter" style="--d:180ms">
           <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
           <button type="button" class="btn origin lg" use:originFill onclick={() => (activeView = 'arma-tu-plan')}><span>Arma tu plan <ArrowRight size={18} /></span></button>
