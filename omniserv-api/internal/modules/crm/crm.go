@@ -7,7 +7,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -46,7 +46,7 @@ type createReq struct {
 	Notes    string `json:"notes"`
 }
 
-func (s *Service) list(c echo.Context) error {
+func (s *Service) list(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 	q := c.QueryParam("q")
@@ -82,7 +82,7 @@ func (s *Service) list(c echo.Context) error {
 	return c.JSON(http.StatusOK, results)
 }
 
-func (s *Service) create(c echo.Context) error {
+func (s *Service) create(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	var payload createReq
 	if err := c.Bind(&payload); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) create(c echo.Context) error {
 	return c.JSON(http.StatusCreated, created)
 }
 
-func (s *Service) update(c echo.Context) error {
+func (s *Service) update(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	id := c.Param("id")
 	var payload createReq
@@ -134,7 +134,7 @@ func (s *Service) update(c echo.Context) error {
 	return c.JSON(http.StatusOK, updated)
 }
 
-func (s *Service) history(c echo.Context) error {
+func (s *Service) history(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	id := c.Param("id")
 	type saleRow struct {
@@ -196,7 +196,7 @@ func (s *Service) history(c echo.Context) error {
 	return c.JSON(http.StatusOK, out)
 }
 
-func (s *Service) exportData(c echo.Context) error {
+func (s *Service) exportData(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	id := c.Param("id")
 	ctx := c.Request().Context()
@@ -228,7 +228,7 @@ func (s *Service) exportData(c echo.Context) error {
 	})
 }
 
-func (s *Service) deleteCustomer(c echo.Context) error {
+func (s *Service) deleteCustomer(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	id := c.Param("id")
 	ctx := c.Request().Context()

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
@@ -112,13 +112,13 @@ type Rule struct {
 	Name   string
 	Limit  int
 	Window time.Duration
-	Key    func(c echo.Context) string
+	Key    func(c *echo.Context) string
 }
 
 // Middleware aplica todas las reglas; basta con que una se exceda para responder 429.
 func Middleware(l Limiter, log *zap.Logger, scope string, rules ...Rule) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			for _, r := range rules {
 				v := r.Key(c)
 				if v == "" {
@@ -155,11 +155,11 @@ func hashKey(v string) string {
 // ─── Extractores de claves ────────────────────────────────────────────────────
 
 // ByIP usa la IP del cliente (ya resuelta por el IPExtractor de confianza).
-func ByIP(c echo.Context) string { return c.RealIP() }
+func ByIP(c *echo.Context) string { return c.RealIP() }
 
 // ByContext usa un valor del contexto de Echo (p. ej. user_id o device_id del token).
-func ByContext(name string) func(echo.Context) string {
-	return func(c echo.Context) string {
+func ByContext(name string) func(*echo.Context) string {
+	return func(c *echo.Context) string {
 		v, _ := c.Get(name).(string)
 		return v
 	}
@@ -168,8 +168,8 @@ func ByContext(name string) func(echo.Context) string {
 // ByJSONField lee un campo del body JSON sin consumirlo (el handler lo vuelve a leer).
 // Los valores se normalizan (minúsculas, sin espacios) para que "A@x.com " cuente
 // igual que "a@x.com".
-func ByJSONField(field string) func(echo.Context) string {
-	return func(c echo.Context) string {
+func ByJSONField(field string) func(*echo.Context) string {
+	return func(c *echo.Context) string {
 		body := peekBody(c)
 		if len(body) == 0 {
 			return ""
@@ -184,7 +184,7 @@ func ByJSONField(field string) func(echo.Context) string {
 }
 
 // peekBody lee el body (máx. 64 KiB) y lo repone para el siguiente lector.
-func peekBody(c echo.Context) []byte {
+func peekBody(c *echo.Context) []byte {
 	req := c.Request()
 	if req.Body == nil {
 		return nil

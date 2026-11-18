@@ -7,7 +7,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -53,7 +53,7 @@ type patchReq struct {
 	BrandName        *string  `json:"brand_name"`
 }
 
-func (s *Service) get(c echo.Context) error {
+func (s *Service) get(c *echo.Context) error {
 	info, err := s.load(c)
 	if err != nil {
 		s.log.Error("get tenant", zap.Error(err))
@@ -62,7 +62,7 @@ func (s *Service) get(c echo.Context) error {
 	return c.JSON(http.StatusOK, info)
 }
 
-func (s *Service) patch(c echo.Context) error {
+func (s *Service) patch(c *echo.Context) error {
 	var req patchReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -132,7 +132,7 @@ func (s *Service) patch(c echo.Context) error {
 	return c.JSON(http.StatusOK, info)
 }
 
-func (s *Service) load(c echo.Context) (*TenantInfo, error) {
+func (s *Service) load(c *echo.Context) (*TenantInfo, error) {
 	tenantID := middleware.GetTenantID(c)
 	var info *TenantInfo
 	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {

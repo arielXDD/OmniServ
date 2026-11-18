@@ -16,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 
@@ -76,7 +76,7 @@ func (s *Service) targetForPIN(ctx context.Context, tx pgx.Tx, tenantID, userID,
 }
 
 // handleSetUserPIN: PUT /users/:id/pin {pin} (owner/admin).
-func (s *Service) handleSetUserPIN(c echo.Context) error {
+func (s *Service) handleSetUserPIN(c *echo.Context) error {
 	tenantID, actorID, id := middleware.GetTenantID(c), middleware.GetUserID(c), c.Param("id")
 	var req struct {
 		PIN string `json:"pin"`
@@ -114,7 +114,7 @@ func (s *Service) handleSetUserPIN(c echo.Context) error {
 
 // handleDeleteUserPIN: DELETE /users/:id/pin (owner/admin). El empleado deja de
 // poder entrar en los teléfonos tras su siguiente sincronización.
-func (s *Service) handleDeleteUserPIN(c echo.Context) error {
+func (s *Service) handleDeleteUserPIN(c *echo.Context) error {
 	tenantID, actorID, id := middleware.GetTenantID(c), middleware.GetUserID(c), c.Param("id")
 	ctx := c.Request().Context()
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {

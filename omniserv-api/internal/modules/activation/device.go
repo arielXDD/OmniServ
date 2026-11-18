@@ -32,7 +32,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -239,7 +239,7 @@ func (s *Service) sessionResponse(tenantID, deviceID, refresh string, ts tenantS
 
 // ─── Handlers ─────────────────────────────────────────────────────────────────
 
-func (s *Service) handleRedeem(c echo.Context) error {
+func (s *Service) handleRedeem(c *echo.Context) error {
 	var req redeemReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -332,7 +332,7 @@ type refreshReq struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-func (s *Service) handleDeviceRefresh(c echo.Context) error {
+func (s *Service) handleDeviceRefresh(c *echo.Context) error {
 	var req refreshReq
 	if err := c.Bind(&req); err != nil || req.RefreshToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "refresh_token requerido")
@@ -419,7 +419,7 @@ func (s *Service) handleDeviceRefresh(c echo.Context) error {
 var errDeviceRevoked = errors.New("dispositivo desvinculado")
 
 // deviceRevokedResponse: la app debe borrar sus datos locales (remote wipe, M1.8).
-func deviceRevokedResponse(c echo.Context) error {
+func deviceRevokedResponse(c *echo.Context) error {
 	return c.JSON(http.StatusUnauthorized, map[string]interface{}{
 		"message": "este dispositivo fue desvinculado o su sesión venció; vuelva a activarlo con un código",
 		"wipe":    true,
@@ -430,7 +430,7 @@ func deviceRevokedResponse(c echo.Context) error {
 // y su sesión sigan activos (la desvinculación tiene efecto inmediato). También deja
 // en el contexto los módulos EFECTIVOS de hoy (licencia ∩ negocio), no los del token.
 func (s *Service) requireActiveDevice(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		tenantID, deviceID := middleware.GetTenantID(c), middleware.GetDeviceID(c)
 		var licensed, tenantMods []string
@@ -472,7 +472,7 @@ func (s *Service) loadDevice(ctx context.Context, tenantID, deviceID string) (na
 	return
 }
 
-func (s *Service) handleDeviceLicense(c echo.Context) error {
+func (s *Service) handleDeviceLicense(c *echo.Context) error {
 	tenantID, deviceID := middleware.GetTenantID(c), middleware.GetDeviceID(c)
 	_, licensed, ts, err := s.loadDevice(c.Request().Context(), tenantID, deviceID)
 	if err != nil {
@@ -486,7 +486,7 @@ func (s *Service) handleDeviceLicense(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]interface{}{"license": lic, "modules": mods})
 }
 
-func (s *Service) handleDeviceMe(c echo.Context) error {
+func (s *Service) handleDeviceMe(c *echo.Context) error {
 	tenantID, deviceID := middleware.GetTenantID(c), middleware.GetDeviceID(c)
 	name, licensed, ts, err := s.loadDevice(c.Request().Context(), tenantID, deviceID)
 	if err != nil {

@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -86,7 +86,7 @@ type pullResponse struct {
 	Employees pullSection[pullEmployee] `json:"employees"`
 }
 
-func (s *Service) handleDevicePull(c echo.Context) error {
+func (s *Service) handleDevicePull(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	mods, _ := c.Get(string(middleware.CtxModules)).([]string)
 	ctx := c.Request().Context()
@@ -208,7 +208,7 @@ type deviceBatchRequest struct {
 	Events []SyncEvent `json:"events"`
 }
 
-func (s *Service) handleDeviceBatch(c echo.Context) error {
+func (s *Service) handleDeviceBatch(c *echo.Context) error {
 	var req deviceBatchRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")

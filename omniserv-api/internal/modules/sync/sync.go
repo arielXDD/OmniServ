@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
@@ -86,7 +86,7 @@ type RejectedEvent struct {
 // handleSyncBatch procesa un batch de eventos offline del POS o la app móvil.
 // Cada evento se procesa de forma idempotente: si el event_id ya fue procesado,
 // se ignora silenciosamente sin error.
-func (s *Service) handleSyncBatch(c echo.Context) error {
+func (s *Service) handleSyncBatch(c *echo.Context) error {
 	var req SyncBatchRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -481,7 +481,7 @@ func (s *Service) applyCustomerUpsert(ctx context.Context, tenantID, actorID str
 
 // handleCatalogSnapshot devuelve el snapshot más reciente del catálogo.
 // El POS lo descarga al iniciar o al sincronizar para evitar pegar a la API en cada cobro.
-func (s *Service) handleCatalogSnapshot(c echo.Context) error {
+func (s *Service) handleCatalogSnapshot(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -532,7 +532,7 @@ func (s *Service) handleCatalogSnapshot(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleBatchStatus(c echo.Context) error {
+func (s *Service) handleBatchStatus(c *echo.Context) error {
 	batchID := c.Param("id")
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()

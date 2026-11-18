@@ -21,7 +21,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 
@@ -230,7 +230,7 @@ type mfaLoginReq struct {
 }
 
 // handleLoginMFA completa el login de un usuario que ya tiene MFA activo.
-func (s *Service) handleLoginMFA(c echo.Context) error {
+func (s *Service) handleLoginMFA(c *echo.Context) error {
 	var payload mfaLoginReq
 	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" || payload.Code == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token y code requeridos")
@@ -252,7 +252,7 @@ func (s *Service) handleLoginMFA(c echo.Context) error {
 }
 
 // finishTenantLogin relee nombre y módulos y emite la sesión completa.
-func (s *Service) finishTenantLogin(c echo.Context, claims *middleware.OmniClaims, meta map[string]interface{}) error {
+func (s *Service) finishTenantLogin(c *echo.Context, claims *middleware.OmniClaims, meta map[string]interface{}) error {
 	ctx := c.Request().Context()
 	var name string
 	var modules []string
@@ -272,7 +272,7 @@ func (s *Service) finishTenantLogin(c echo.Context, claims *middleware.OmniClaim
 }
 
 // handleLoginMFASetup: primer paso del alta obligatoria de MFA durante el login.
-func (s *Service) handleLoginMFASetup(c echo.Context) error {
+func (s *Service) handleLoginMFASetup(c *echo.Context) error {
 	var payload mfaLoginReq
 	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token requerido")
@@ -295,7 +295,7 @@ func (s *Service) handleLoginMFASetup(c echo.Context) error {
 }
 
 // handleLoginMFAActivate: confirma el código del alta obligatoria y completa el login.
-func (s *Service) handleLoginMFAActivate(c echo.Context) error {
+func (s *Service) handleLoginMFAActivate(c *echo.Context) error {
 	var payload mfaLoginReq
 	if err := c.Bind(&payload); err != nil || payload.MFAToken == "" || payload.Code == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "mfa_token y code requeridos")
@@ -331,7 +331,7 @@ type mfaManageReq struct {
 }
 
 // reauth verifica la contraseña del usuario y, si ya tiene MFA, un código actual.
-func (s *Service) reauth(c echo.Context, claims *middleware.OmniClaims, password, code string) (mfaState, error) {
+func (s *Service) reauth(c *echo.Context, claims *middleware.OmniClaims, password, code string) (mfaState, error) {
 	ctx := c.Request().Context()
 	var hash string
 	var st mfaState
@@ -362,7 +362,7 @@ func (s *Service) reauth(c echo.Context, claims *middleware.OmniClaims, password
 	return st, nil
 }
 
-func sessionClaims(c echo.Context) *middleware.OmniClaims {
+func sessionClaims(c *echo.Context) *middleware.OmniClaims {
 	return &middleware.OmniClaims{
 		TenantID: middleware.GetTenantID(c),
 		UserID:   middleware.GetUserID(c),
@@ -372,7 +372,7 @@ func sessionClaims(c echo.Context) *middleware.OmniClaims {
 
 // handleMFASetup genera un secreto nuevo (pendiente). Exige contraseña y, si ya hay
 // MFA activo, un código actual. El MFA vigente sigue activo hasta confirmar el nuevo.
-func (s *Service) handleMFASetup(c echo.Context) error {
+func (s *Service) handleMFASetup(c *echo.Context) error {
 	var payload mfaManageReq
 	if err := c.Bind(&payload); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -396,7 +396,7 @@ func (s *Service) handleMFASetup(c echo.Context) error {
 }
 
 // handleMFAEnable confirma el secreto pendiente con un código y lo activa.
-func (s *Service) handleMFAEnable(c echo.Context) error {
+func (s *Service) handleMFAEnable(c *echo.Context) error {
 	var payload mfaManageReq
 	if err := c.Bind(&payload); err != nil || payload.Code == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "code requerido")
@@ -419,7 +419,7 @@ func (s *Service) handleMFAEnable(c echo.Context) error {
 
 // handleMFADisable desactiva el MFA con contraseña + código actual. Los roles con
 // MFA obligatorio no pueden desactivarlo.
-func (s *Service) handleMFADisable(c echo.Context) error {
+func (s *Service) handleMFADisable(c *echo.Context) error {
 	var payload mfaManageReq
 	if err := c.Bind(&payload); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -454,7 +454,7 @@ func (s *Service) handleMFADisable(c echo.Context) error {
 
 // handlePlatformLogin: login del superadmin. Con MFA activo exige "code" en la misma
 // petición; sin MFA y con MFA obligatorio, devuelve el token de alta.
-func (s *Service) handlePlatformLogin(c echo.Context) error {
+func (s *Service) handlePlatformLogin(c *echo.Context) error {
 	type req struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -516,7 +516,7 @@ func (s *Service) handlePlatformLogin(c echo.Context) error {
 }
 
 // respondPlatformLogin emite la sesión del superadmin y la audita.
-func (s *Service) respondPlatformLogin(c echo.Context, id string) error {
+func (s *Service) respondPlatformLogin(c *echo.Context, id string) error {
 	ctx := c.Request().Context()
 	var name string
 	if err := s.db.WithNoTenant(ctx, func(tx pgx.Tx) error {

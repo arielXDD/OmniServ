@@ -15,7 +15,7 @@ import (
 	"unicode"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 
@@ -107,7 +107,7 @@ type checkoutRes struct {
 	DevMode     bool   `json:"dev_mode"`
 }
 
-func (s *Service) handleCheckout(c echo.Context) error {
+func (s *Service) handleCheckout(c *echo.Context) error {
 	var req checkoutReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
@@ -189,7 +189,7 @@ type claimReq struct {
 	PaymentID  string `json:"payment_id"`
 }
 
-func (s *Service) handleConfirm(c echo.Context) error {
+func (s *Service) handleConfirm(c *echo.Context) error {
 	var req claimReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
@@ -200,7 +200,7 @@ func (s *Service) handleConfirm(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (s *Service) handleDevApprove(c echo.Context) error {
+func (s *Service) handleDevApprove(c *echo.Context) error {
 	if !s.devMode {
 		return echo.NewHTTPError(http.StatusNotFound, "no encontrado")
 	}
@@ -352,7 +352,7 @@ type credentials struct {
 	ActivationCode string `json:"activation_code"`
 }
 
-func (s *Service) handleReveal(c echo.Context) error {
+func (s *Service) handleReveal(c *echo.Context) error {
 	id := c.Param("id")
 	claim := c.QueryParam("claim")
 	rev, err := s.store.Reveal(c.Request().Context(), id, claimHash(claim))
@@ -379,7 +379,7 @@ func (s *Service) handleReveal(c echo.Context) error {
 	return c.JSON(http.StatusOK, out)
 }
 
-func (s *Service) handleWebhook(c echo.Context) error {
+func (s *Service) handleWebhook(c *echo.Context) error {
 	body, err := io.ReadAll(io.LimitReader(c.Request().Body, 1<<20))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "aviso inválido")

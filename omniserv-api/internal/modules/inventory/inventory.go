@@ -8,7 +8,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -55,7 +55,7 @@ type supplier struct {
 	Status      string `json:"status"`
 }
 
-func (s *Service) listInventory(c echo.Context) error {
+func (s *Service) listInventory(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -90,7 +90,7 @@ func (s *Service) listInventory(c echo.Context) error {
 	return c.JSON(http.StatusOK, results)
 }
 
-func (s *Service) adjustStock(c echo.Context) error {
+func (s *Service) adjustStock(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
 	type req struct {
@@ -126,7 +126,7 @@ func (s *Service) adjustStock(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]float64{"quantity": qtyAfter})
 }
 
-func (s *Service) createSupplier(c echo.Context) error {
+func (s *Service) createSupplier(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 
 	type req struct {
@@ -161,7 +161,7 @@ func (s *Service) createSupplier(c echo.Context) error {
 	return c.JSON(http.StatusCreated, map[string]string{"id": id, "name": payload.Name})
 }
 
-func (s *Service) listSuppliers(c echo.Context) error {
+func (s *Service) listSuppliers(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -194,7 +194,7 @@ func (s *Service) listSuppliers(c echo.Context) error {
 	return c.JSON(http.StatusOK, results)
 }
 
-func (s *Service) createPurchaseOrder(c echo.Context) error {
+func (s *Service) createPurchaseOrder(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -266,7 +266,7 @@ type purchaseOrderRow struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-func (s *Service) listPurchaseOrders(c echo.Context) error {
+func (s *Service) listPurchaseOrders(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -304,7 +304,7 @@ func (s *Service) listPurchaseOrders(c echo.Context) error {
 	return c.JSON(http.StatusOK, results)
 }
 
-func (s *Service) updatePurchaseOrderStatus(c echo.Context) error {
+func (s *Service) updatePurchaseOrderStatus(c *echo.Context) error {
 	id := c.Param("id")
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)

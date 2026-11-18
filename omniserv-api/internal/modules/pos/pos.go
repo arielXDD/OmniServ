@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
@@ -112,7 +112,7 @@ type VoidSaleRequest struct {
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
-func (s *Service) handleOpenShift(c echo.Context) error {
+func (s *Service) handleOpenShift(c *echo.Context) error {
 	var req OpenShiftRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -163,7 +163,7 @@ func (s *Service) handleOpenShift(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleCloseShift(c echo.Context) error {
+func (s *Service) handleCloseShift(c *echo.Context) error {
 	shiftID := c.Param("id")
 	var req CloseShiftRequest
 	if err := c.Bind(&req); err != nil {
@@ -222,7 +222,7 @@ func (s *Service) handleCloseShift(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleCurrentShift(c echo.Context) error {
+func (s *Service) handleCurrentShift(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	cashierID := middleware.GetUserID(c)
 	ctx := c.Request().Context()
@@ -255,7 +255,7 @@ func (s *Service) handleCurrentShift(c echo.Context) error {
 
 // handleCreateSale es el endpoint más crítico del sistema.
 // El servidor RECALCULA todos los precios y totales. Nunca confía en los del cliente.
-func (s *Service) handleCreateSale(c echo.Context) error {
+func (s *Service) handleCreateSale(c *echo.Context) error {
 	var req CreateSaleRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -431,7 +431,7 @@ func (s *Service) handleCreateSale(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleVoidSale(c echo.Context) error {
+func (s *Service) handleVoidSale(c *echo.Context) error {
 	saleID := c.Param("id")
 	var req VoidSaleRequest
 	if err := c.Bind(&req); err != nil {
@@ -484,7 +484,7 @@ func (s *Service) handleVoidSale(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleListSales(c echo.Context) error {
+func (s *Service) handleListSales(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -526,7 +526,7 @@ func (s *Service) handleListSales(c echo.Context) error {
 	return c.JSON(http.StatusOK, sales)
 }
 
-func (s *Service) handleGetSale(c echo.Context) error {
+func (s *Service) handleGetSale(c *echo.Context) error {
 	saleID := c.Param("id")
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
@@ -565,7 +565,7 @@ func (s *Service) handleGetSale(c echo.Context) error {
 	return c.JSON(http.StatusOK, result)
 }
 
-func (s *Service) handleOpenDrawer(c echo.Context) error {
+func (s *Service) handleOpenDrawer(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
 	deviceID, _ := c.Get(string(middleware.CtxDeviceID)).(string)
@@ -855,7 +855,7 @@ func renderTicketEscPos(t *TicketResponse) []byte {
 	return buf.Bytes()
 }
 
-func (s *Service) handleGetTicket(c echo.Context) error {
+func (s *Service) handleGetTicket(c *echo.Context) error {
 	saleID := c.Param("id")
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
@@ -872,7 +872,7 @@ func (s *Service) handleGetTicket(c echo.Context) error {
 	return c.JSON(http.StatusOK, ticket)
 }
 
-func (s *Service) handleGetTicketEscPos(c echo.Context) error {
+func (s *Service) handleGetTicketEscPos(c *echo.Context) error {
 	saleID := c.Param("id")
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()

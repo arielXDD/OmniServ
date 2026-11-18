@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -71,7 +71,7 @@ func run(t *testing.T, mw echo.MiddlewareFunc, token string) int {
 	}
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
-	err := mw(func(c echo.Context) error { return c.NoContent(http.StatusOK) })(c)
+	err := mw(func(c *echo.Context) error { return c.NoContent(http.StatusOK) })(c)
 	if err != nil {
 		if he, ok := err.(*echo.HTTPError); ok {
 			return he.Code
@@ -146,7 +146,7 @@ func TestRequireModule_FailClosed(t *testing.T) {
 	} {
 		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), httptest.NewRecorder())
 		c.Set(string(CtxModules), tc.mods)
-		err := mw(func(c echo.Context) error { return c.NoContent(200) })(c)
+		err := mw(func(c *echo.Context) error { return c.NoContent(200) })(c)
 		got := 200
 		if he, ok := err.(*echo.HTTPError); ok {
 			got = he.Code

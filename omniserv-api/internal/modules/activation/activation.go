@@ -17,7 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/db"
@@ -101,16 +101,16 @@ func (e *validationError) Error() string { return e.msg }
 
 func invalid(msg string) error { return &validationError{msg} }
 
-func (s *Service) handleCreate(c echo.Context) error {
+func (s *Service) handleCreate(c *echo.Context) error {
 	return s.create(c, middleware.GetTenantID(c), middleware.GetUserID(c))
 }
 
-func (s *Service) handlePlatformCreate(c echo.Context) error {
+func (s *Service) handlePlatformCreate(c *echo.Context) error {
 	// El superadmin no es un usuario del negocio: created_by queda NULL y se audita aparte.
 	return s.create(c, c.Param("tenant_id"), "")
 }
 
-func (s *Service) create(c echo.Context, tenantID, actorID string) error {
+func (s *Service) create(c *echo.Context, tenantID, actorID string) error {
 	var req createReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -227,7 +227,7 @@ func resolveModules(requested, tenantMods []string) ([]string, error) {
 	return out, nil
 }
 
-func (s *Service) handleList(c echo.Context) error {
+func (s *Service) handleList(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 	list := []CodeInfo{}
@@ -269,7 +269,7 @@ func (s *Service) handleList(c echo.Context) error {
 }
 
 // handleRevoke invalida un código (no desvincula dispositivos ya activados: eso es M1.8).
-func (s *Service) handleRevoke(c echo.Context) error {
+func (s *Service) handleRevoke(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	id := c.Param("id")
 	ctx := c.Request().Context()

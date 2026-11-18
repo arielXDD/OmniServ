@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/db"
@@ -61,7 +61,7 @@ type UpdateStatusRequest struct {
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
-func (s *Service) handleListAppointments(c echo.Context) error {
+func (s *Service) handleListAppointments(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
@@ -105,7 +105,7 @@ func (s *Service) handleListAppointments(c echo.Context) error {
 	return c.JSON(http.StatusOK, appts)
 }
 
-func (s *Service) handleCreateAppointment(c echo.Context) error {
+func (s *Service) handleCreateAppointment(c *echo.Context) error {
 	var req CreateAppointmentRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -186,7 +186,7 @@ func (s *Service) handleCreateAppointment(c echo.Context) error {
 	})
 }
 
-func (s *Service) handleUpdateStatus(c echo.Context) error {
+func (s *Service) handleUpdateStatus(c *echo.Context) error {
 	id := c.Param("id")
 	var req UpdateStatusRequest
 	if err := c.Bind(&req); err != nil {

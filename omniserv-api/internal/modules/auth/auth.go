@@ -15,7 +15,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 
@@ -215,7 +215,7 @@ func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 }
 
 // handleLogin autentica al usuario con email + password y emite access + refresh token.
-func (s *Service) handleLogin(c echo.Context) error {
+func (s *Service) handleLogin(c *echo.Context) error {
 	var req LoginRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -306,7 +306,7 @@ func (s *Service) handleLogin(c echo.Context) error {
 	return s.respondLogin(c, ctx, userID, tenantID, name, role, req.Audience, req.DeviceID, modules)
 }
 
-func (s *Service) respondLogin(c echo.Context, ctx context.Context, userID, tenantID, name, role, audience, deviceID string, modules []string) error {
+func (s *Service) respondLogin(c *echo.Context, ctx context.Context, userID, tenantID, name, role, audience, deviceID string, modules []string) error {
 	accessToken, err := s.issueAccessToken(userID, tenantID, role, audience, deviceID, modules, false)
 	if err != nil {
 		return fmt.Errorf("emitir access token: %w", err)
@@ -344,7 +344,7 @@ func (s *Service) respondLogin(c echo.Context, ctx context.Context, userID, tena
 	})
 }
 
-func (s *Service) handlePlatformTenants(c echo.Context) error {
+func (s *Service) handlePlatformTenants(c *echo.Context) error {
 	type row struct {
 		ID      string `json:"id"`
 		Name    string `json:"name"`
@@ -379,7 +379,7 @@ func (s *Service) handlePlatformTenants(c echo.Context) error {
 }
 
 // handleRefresh rota el refresh token y emite nuevos access + refresh.
-func (s *Service) handleRefresh(c echo.Context) error {
+func (s *Service) handleRefresh(c *echo.Context) error {
 	// Leer refresh desde cookie HttpOnly (web) o body (POS/móvil)
 	refreshToken := s.readRefreshToken(c)
 	if refreshToken == "" {
@@ -472,7 +472,7 @@ func (s *Service) handleRefresh(c echo.Context) error {
 }
 
 // handleLogout revoca la familia de refresh token actual.
-func (s *Service) handleLogout(c echo.Context) error {
+func (s *Service) handleLogout(c *echo.Context) error {
 	refreshToken := s.readRefreshToken(c)
 	ctx := c.Request().Context()
 
@@ -508,7 +508,7 @@ func (s *Service) handleLogout(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"message": "sesión cerrada"})
 }
 
-func (s *Service) handleListUsers(c echo.Context) error {
+func (s *Service) handleListUsers(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	type row struct {
 		ID       string `json:"id"`
@@ -545,7 +545,7 @@ func (s *Service) handleListUsers(c echo.Context) error {
 	return c.JSON(http.StatusOK, list)
 }
 
-func (s *Service) handleListDevices(c echo.Context) error {
+func (s *Service) handleListDevices(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	type row struct {
 		ID           string     `json:"id"`
@@ -606,7 +606,7 @@ func (s *Service) handleListDevices(c echo.Context) error {
 //     y el login con ese device_id verifican el estado en cada petición);
 //   - se revoca su sesión de dispositivo y las sesiones de usuario ligadas a él;
 //   - la app recibe {"wipe": true} en su siguiente contacto y borra sus datos locales.
-func (s *Service) handleRevokeDevice(c echo.Context) error {
+func (s *Service) handleRevokeDevice(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
 	id := c.Param("id")
@@ -657,7 +657,7 @@ func (s *Service) handleRevokeDevice(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"id": id, "status": "revoked"})
 }
 
-func (s *Service) handleCreatePairing(c echo.Context) error {
+func (s *Service) handleCreatePairing(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	userID := middleware.GetUserID(c)
 	type req struct {
@@ -703,7 +703,7 @@ func randomPairingCode() string {
 	return string(out)
 }
 
-func (s *Service) handleCreateUser(c echo.Context) error {
+func (s *Service) handleCreateUser(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
 	type req struct {
@@ -744,7 +744,7 @@ func (s *Service) handleCreateUser(c echo.Context) error {
 	return c.JSON(http.StatusCreated, map[string]string{"id": id})
 }
 
-func (s *Service) handlePatchUser(c echo.Context) error {
+func (s *Service) handlePatchUser(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	actorID := middleware.GetUserID(c)
 	id := c.Param("id")
@@ -871,7 +871,7 @@ func validRole(r string) bool {
 	return false
 }
 
-func (s *Service) handleMe(c echo.Context) error {
+func (s *Service) handleMe(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	userID := middleware.GetUserID(c)
 	if middleware.GetUserRole(c) == "superadmin" {
@@ -904,7 +904,7 @@ func (s *Service) handleMe(c echo.Context) error {
 }
 
 // handleEnrollDevice enrola un dispositivo POS o móvil con un código de pairing.
-func (s *Service) handleEnrollDevice(c echo.Context) error {
+func (s *Service) handleEnrollDevice(c *echo.Context) error {
 	var req EnrollDeviceRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
@@ -1066,7 +1066,7 @@ func (s *Service) revokeOnReuse(ctx context.Context, tenantID, userID string) {
 		map[string]interface{}{"action": "all_sessions_revoked"}, "critical")
 }
 
-func (s *Service) setRefreshCookie(c echo.Context, token string) {
+func (s *Service) setRefreshCookie(c *echo.Context, token string) {
 	secure := s.cfg.Issuer != "" && !isLocalRequest(c)
 	c.SetCookie(&http.Cookie{
 		Name:     "refresh_token",
@@ -1079,12 +1079,12 @@ func (s *Service) setRefreshCookie(c echo.Context, token string) {
 	})
 }
 
-func isLocalRequest(c echo.Context) bool {
+func isLocalRequest(c *echo.Context) bool {
 	h := c.Request().Host
 	return strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")
 }
 
-func (s *Service) readRefreshToken(c echo.Context) string {
+func (s *Service) readRefreshToken(c *echo.Context) string {
 	// Primero intentar desde cookie (web)
 	cookie, err := c.Cookie("refresh_token")
 	if err == nil && cookie.Value != "" {
@@ -1180,7 +1180,7 @@ func generateOpaqueToken() string {
 // El PIN se almacena como bcrypt hash en la tabla devices.pin_hash.
 // NO es un mecanismo de autenticación de red: sirve para desbloquear la terminal
 // después de inactividad sin requerir credenciales completas ni conexión.
-func (s *Service) handlePINSet(c echo.Context) error {
+func (s *Service) handlePINSet(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	userID := middleware.GetUserID(c)
 	deviceID := middleware.GetDeviceID(c)
@@ -1250,7 +1250,7 @@ func pinLockoutFor(failed int) time.Duration {
 // Exige una sesión válida cuyo token esté ligado al dispositivo (claim "did") y NO emite
 // ningún token: solo responde si el PIN es correcto. Tras 5 fallos seguidos el dispositivo
 // queda bloqueado con backoff exponencial y se audita con severidad crítica.
-func (s *Service) handlePINVerify(c echo.Context) error {
+func (s *Service) handlePINVerify(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	userID := middleware.GetUserID(c)
 	deviceID := middleware.GetDeviceID(c)

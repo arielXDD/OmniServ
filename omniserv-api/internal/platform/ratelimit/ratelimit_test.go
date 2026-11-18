@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
@@ -44,7 +44,7 @@ func TestMiddleware_PorCuentaYBodyIntacto(t *testing.T) {
 	mw := Middleware(NewMemory(), zap.NewNop(), "login",
 		Rule{Name: "cuenta", Limit: 2, Window: time.Minute, Key: ByJSONField("email")})
 	var seen string
-	h := mw(func(c echo.Context) error {
+	h := mw(func(c *echo.Context) error {
 		b, _ := io.ReadAll(c.Request().Body)
 		seen = string(b)
 		return c.NoContent(http.StatusOK)
@@ -82,7 +82,7 @@ func TestMiddleware_ClaveVaciaNoAplica(t *testing.T) {
 	e := echo.New()
 	mw := Middleware(NewMemory(), zap.NewNop(), "pin",
 		Rule{Name: "dispositivo", Limit: 1, Window: time.Minute, Key: ByContext("device_id")})
-	h := mw(func(c echo.Context) error { return c.NoContent(200) })
+	h := mw(func(c *echo.Context) error { return c.NoContent(200) })
 	for i := 0; i < 3; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/", nil)
 		if err := h(e.NewContext(req, httptest.NewRecorder())); err != nil {

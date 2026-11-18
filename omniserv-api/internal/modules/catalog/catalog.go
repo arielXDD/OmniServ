@@ -6,7 +6,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -35,7 +35,7 @@ type createItemReq struct {
 	InitialQty     float64 `json:"initial_qty"`
 }
 
-func (s *Service) createItem(c echo.Context) error {
+func (s *Service) createItem(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	var req createItemReq
 	if err := c.Bind(&req); err != nil {

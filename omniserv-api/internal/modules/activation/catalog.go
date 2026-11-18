@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -37,7 +37,7 @@ func hasModule(mods []string, m string) bool {
 
 // handleDeviceCatalog: GET /device/catalog. Requiere inventario o punto de venta en
 // la licencia vigente (módulos del código ∩ módulos del negocio).
-func (s *Service) handleDeviceCatalog(c echo.Context) error {
+func (s *Service) handleDeviceCatalog(c *echo.Context) error {
 	tenantID, deviceID := middleware.GetTenantID(c), middleware.GetDeviceID(c)
 	ctx := c.Request().Context()
 	_, licensed, ts, err := s.loadDevice(ctx, tenantID, deviceID)

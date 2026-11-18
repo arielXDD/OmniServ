@@ -6,10 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/labstack/echo/v4"
-	echomw "github.com/labstack/echo/v4/middleware"
+	"github.com/labstack/echo/v5"
+	echomw "github.com/labstack/echo/v5/middleware"
 	"go.uber.org/zap"
-	"golang.org/x/time/rate"
 
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -17,16 +16,15 @@ import (
 
 // Server encapsula el servidor HTTP de Echo con toda la configuración aplicada.
 type Server struct {
-	echo *echo.Echo
-	cfg  *config.Config
-	log  *zap.Logger
+	echo    *echo.Echo
+	httpSrv *http.Server
+	cfg     *config.Config
+	log     *zap.Logger
 }
 
 // New crea e inicializa el servidor HTTP con los middlewares globales.
 func New(cfg *config.Config, log *zap.Logger) *Server {
 	e := echo.New()
-	e.HideBanner = true
-	e.HidePort = true
 	e.IPExtractor = IPExtractor(cfg.TLS.TrustedProxies)
 
 	// ─── Middlewares globales ────────────────────────────────────────────────
@@ -40,7 +38,7 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 		LogLatency:  true,
 		LogRemoteIP: true,
 		LogRequestID: true,
-		LogValuesFunc: func(c echo.Context, rv echomw.RequestLoggerValues) error {
+		LogValuesFunc: func(c *echo.Context, rv echomw.RequestLoggerValues) error {
 			log.Info("request",
 				zap.String("method", rv.Method),
 				zap.String("uri", rv.URI),
@@ -54,15 +52,7 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 	}))
 
 	// Recover: captura panics y devuelve 500 sin exponer stack trace al cliente
-	e.Use(echomw.RecoverWithConfig(echomw.RecoverConfig{
-		LogErrorFunc: func(c echo.Context, err error, stack []byte) error {
-			log.Error("panic recuperado",
-				zap.Error(err),
-				zap.String("stack", string(stack)),
-			)
-			return nil
-		},
-	}))
+	e.Use(echomw.Recover())
 
 	// CORS: solo orígenes permitidos en producción
 	corsOrigins := []string{"http://localhost:5173"} // SvelteKit dev
@@ -91,29 +81,32 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 		ContentSecurityPolicy: "default-src 'self'",
 	}))
 
-	e.Server.ReadHeaderTimeout = 5 * time.Second
-	e.Server.ReadTimeout = 15 * time.Second
-	e.Server.WriteTimeout = 30 * time.Second
-	e.Server.IdleTimeout = 60 * time.Second
+	httpSrv := &http.Server{
+		Handler:           e,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 
 	e.Use(echomw.RateLimiterWithConfig(echomw.RateLimiterConfig{
 		Store: echomw.NewRateLimiterMemoryStoreWithConfig(echomw.RateLimiterMemoryStoreConfig{
-			Rate:  rate.Limit(cfg.RateLimit.PerSecond),
+			Rate:  float64(cfg.RateLimit.PerSecond),
 			Burst: cfg.RateLimit.Burst,
 		}),
-		IdentifierExtractor: func(c echo.Context) (string, error) {
+		IdentifierExtractor: func(c *echo.Context) (string, error) {
 			return c.RealIP(), nil
 		},
 	}))
 
-	// Body limit: evitar payloads gigantes
-	e.Use(echomw.BodyLimit("2M"))
+	// Body limit: evitar payloads gigantes (2 MiB)
+	e.Use(echomw.BodyLimit(2 << 20))
 
 	// Compresión Gzip para respuestas grandes
 	e.Use(echomw.GzipWithConfig(echomw.GzipConfig{Level: 5}))
 
 	// ─── Ruta de salud ───────────────────────────────────────────────────────
-	e.GET("/health", func(c echo.Context) error {
+	e.GET("/health", func(c *echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]string{
 			"status":  "ok",
 			"service": "omniserv-api",
@@ -121,7 +114,7 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 		})
 	})
 
-	return &Server{echo: e, cfg: cfg, log: log}
+	return &Server{echo: e, httpSrv: httpSrv, cfg: cfg, log: log}
 }
 
 // IPExtractor decide de dónde sale la IP del cliente (rate limit, logs, auditoría).
@@ -154,7 +147,8 @@ func (s *Server) Echo() *echo.Echo {
 func (s *Server) Start() error {
 	addr := s.cfg.App.Addr()
 	s.log.Info("iniciando servidor HTTP", zap.String("addr", addr))
-	return s.echo.Start(addr)
+	s.httpSrv.Addr = addr
+	return s.httpSrv.ListenAndServe()
 }
 
 // StartTLS inicia el servidor HTTPS con TLS real (producción).
@@ -167,8 +161,9 @@ func (s *Server) StartTLS() error {
 		zap.String("cert", s.cfg.TLS.CertPath),
 		zap.String("key", s.cfg.TLS.KeyPath),
 	)
-	s.echo.TLSServer.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	return s.echo.StartTLS(addr, s.cfg.TLS.CertPath, s.cfg.TLS.KeyPath)
+	s.httpSrv.Addr = addr
+	s.httpSrv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	return s.httpSrv.ListenAndServeTLS(s.cfg.TLS.CertPath, s.cfg.TLS.KeyPath)
 }
 
 // UseTLS devuelve true si TLS está configurado (producción).
@@ -181,5 +176,5 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	s.log.Info("apagando servidor HTTP...")
-	return s.echo.Shutdown(ctx)
+	return s.httpSrv.Shutdown(ctx)
 }

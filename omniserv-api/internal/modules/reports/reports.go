@@ -7,7 +7,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -87,7 +87,7 @@ type OverviewResponse struct {
 	Shift                  ShiftSummary  `json:"shift"`
 }
 
-func (s *Service) getOverview(c echo.Context) error {
+func (s *Service) getOverview(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	cashierID := middleware.GetUserID(c)
 	ctx := c.Request().Context()
@@ -272,7 +272,7 @@ func (s *Service) getOverview(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
-func (s *Service) getSalesHistory(c echo.Context) error {
+func (s *Service) getSalesHistory(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/db"
@@ -102,7 +102,7 @@ func periodCents(pc *PlanContents) *int {
 	return &q.DueCents
 }
 
-func (p *Platform) handleList(c echo.Context) error {
+func (p *Platform) handleList(c *echo.Context) error {
 	ctx := c.Request().Context()
 	list := []subscriptionRow{}
 	err := p.db.WithNoTenant(ctx, func(tx pgx.Tx) error {
@@ -179,7 +179,7 @@ type subscriptionDetail struct {
 
 var errTenantNotFound = errors.New("negocio no encontrado")
 
-func tenantParam(c echo.Context) (string, error) {
+func tenantParam(c *echo.Context) (string, error) {
 	id := c.Param("tenant_id")
 	if _, err := uuid.Parse(id); err != nil {
 		return "", echo.NewHTTPError(http.StatusBadRequest, "id de negocio inválido")
@@ -251,7 +251,7 @@ func (p *Platform) loadDetail(ctx context.Context, tenantID string) (subscriptio
 	return d, err
 }
 
-func (p *Platform) handleDetail(c echo.Context) error {
+func (p *Platform) handleDetail(c *echo.Context) error {
 	tenantID, err := tenantParam(c)
 	if err != nil {
 		return err
@@ -276,7 +276,7 @@ var validTenantStatus = map[string]bool{"active": true, "suspended": true, "canc
 
 // handleUpdate cambia el plan (nivel, servicios, usuarios, sucursales, periodo) y/o el estado.
 // Los módulos de la app se recalculan desde los servicios, igual que en el checkout.
-func (p *Platform) handleUpdate(c echo.Context) error {
+func (p *Platform) handleUpdate(c *echo.Context) error {
 	tenantID, err := tenantParam(c)
 	if err != nil {
 		return err

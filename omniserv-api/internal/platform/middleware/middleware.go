@@ -6,7 +6,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 )
 
@@ -103,7 +103,7 @@ func AuthJWT(publicKeyPEM []byte, issuer string, allowedAudiences []string, supe
 	}
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			authHeader := c.Request().Header.Get("Authorization")
 			if authHeader == "" {
 				return echo.NewHTTPError(http.StatusUnauthorized, "token requerido")
@@ -159,7 +159,7 @@ func AuthJWT(publicKeyPEM []byte, issuer string, allowedAudiences []string, supe
 // que el tenant_id existe en el contexto.
 func TenantBind(log *zap.Logger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			role, _ := c.Get(string(CtxUserRole)).(string)
 			if role == "superadmin" {
 				return next(c)
@@ -183,7 +183,7 @@ func RBAC(allowedRoles ...string) echo.MiddlewareFunc {
 	}
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			role, _ := c.Get(string(CtxUserRole)).(string)
 			if _, ok := allowed[role]; !ok {
 				return echo.NewHTTPError(http.StatusForbidden, "rol insuficiente")
@@ -196,7 +196,7 @@ func RBAC(allowedRoles ...string) echo.MiddlewareFunc {
 // RequestID agrega un request_id único (UUID) a cada request para trazabilidad en logs.
 func RequestID() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			rid := c.Request().Header.Get(echo.HeaderXRequestID)
 			if rid == "" {
 				rid = generateRequestID()
@@ -215,31 +215,31 @@ func generateRequestID() string {
 }
 
 // GetTenantID extrae el tenant_id del contexto Echo de forma segura.
-func GetTenantID(c echo.Context) string {
+func GetTenantID(c *echo.Context) string {
 	v, _ := c.Get(string(CtxTenantID)).(string)
 	return v
 }
 
 // GetUserID extrae el user_id del contexto Echo de forma segura.
-func GetUserID(c echo.Context) string {
+func GetUserID(c *echo.Context) string {
 	v, _ := c.Get(string(CtxUserID)).(string)
 	return v
 }
 
 // GetUserRole extrae el rol del contexto Echo de forma segura.
-func GetUserRole(c echo.Context) string {
+func GetUserRole(c *echo.Context) string {
 	v, _ := c.Get(string(CtxUserRole)).(string)
 	return v
 }
 
 // GetAudience extrae la audiencia validada del token.
-func GetAudience(c echo.Context) string {
+func GetAudience(c *echo.Context) string {
 	v, _ := c.Get(string(CtxAudience)).(string)
 	return v
 }
 
 // GetDeviceID extrae el device_id del contexto Echo de forma segura.
-func GetDeviceID(c echo.Context) string {
+func GetDeviceID(c *echo.Context) string {
 	v, _ := c.Get(string(CtxDeviceID)).(string)
 	return v
 }
@@ -273,7 +273,7 @@ func HasModule(mods []string, want string) bool {
 // Es fail-closed: sin módulos en el token no se permite nada.
 func RequireModule(names ...string) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
+		return func(c *echo.Context) error {
 			raw, _ := c.Get(string(CtxModules)).([]string)
 			for _, n := range names {
 				if HasModule(raw, n) {

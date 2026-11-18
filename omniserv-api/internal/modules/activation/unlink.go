@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
@@ -18,7 +18,7 @@ import (
 // con PIN, identificado con ese PIN en la app (mismo modelo de confianza que los
 // eventos del outbox, M2.2). El dispositivo solo puede desvincularse a sí mismo:
 // el id sale de su sesión, nunca del cuerpo. Queda auditado como crítico.
-func (s *Service) handleDeviceUnlink(c echo.Context) error {
+func (s *Service) handleDeviceUnlink(c *echo.Context) error {
 	var req struct {
 		ActorID string `json:"actor_id"`
 	}
