@@ -851,22 +851,20 @@
   .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .foot .link { margin-top: 0; min-height: 44px; }
 
-  /* Tablet y celular (vertical): el desfile cubre todo el inicio y el texto va encima, abajo.
-     El velo deja ver el desfile arriba y se vuelve sólido donde está el texto, para leerlo bien. */
+  /* Tablet y celular (vertical): el texto va arriba, justo bajo la barra, encima del desfile.
+     El velo deja ver las tarjetas detrás del título y es sólido antes de botones y separadores. */
   @media (max-width: 1023px) {
     .nav-links { display: none; }
-    .hero { align-items: end; min-height: min(calc(100svh - 64px), 880px); }
-    .plane { left: 50%; top: -12%; margin-left: -500px; }
-    .scrim { background: linear-gradient(180deg, rgb(var(--ground-rgb) / 0) 0%, rgb(var(--ground-rgb) / 0.25) 100%); }
-    /* El velo sigue al texto: se desvanece 96 px arriba de él y es sólido detrás, en cualquier alto de pantalla.
-       La franja superior reservada asegura que el desfile siempre se vea arriba. */
-    .hero-copy { padding: clamp(110px, 24vh, 260px) 0 clamp(28px, 5vw, 48px); }
-    .hero-copy::before {
-      content: ''; position: absolute; z-index: -1; pointer-events: none;
-      top: calc(clamp(110px, 24vh, 260px) - 96px); bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw);
-      background: linear-gradient(180deg, rgb(var(--ground-rgb) / 0) 0px, rgb(var(--ground-rgb) / 0.9) 96px, var(--ground) 100%);
+    .hero { align-items: start; min-height: 0; }
+    .plane { left: 50%; top: -8%; margin-left: -500px; }
+    .scrim {
+      background: linear-gradient(180deg,
+        rgb(var(--ground-rgb) / 0.5) 0%, rgb(var(--ground-rgb) / 0.68) 30%,
+        rgb(var(--ground-rgb) / 0.93) 52%, var(--ground) 70%);
     }
+    .hero-copy { padding: clamp(32px, 7vw, 56px) 0 clamp(32px, 6vw, 48px); }
     .hero-copy > * { max-width: 40rem; }
+    .kicker, h1, .lede { text-shadow: 0 1px 14px rgb(var(--ground-rgb) / 0.9); }
   }
 
   /* Celular */
@@ -877,8 +875,7 @@
     .nav-actions .ghost { padding: 0 10px; min-width: 44px; }
     .nav-actions .btn { min-height: 44px; }
     .theme { width: 44px; height: 44px; }
-    .hero { min-height: min(calc(100svh - 58px), 800px); }
-    .plane { gap: 12px; margin-left: -470px; top: -22%; }
+    .plane { gap: 12px; margin-left: -470px; top: -14%; }
     .col { width: 190px; }
     .copy { gap: 12px; padding-bottom: 12px; }
     .hero-actions .btn { flex: 1 1 100%; }
