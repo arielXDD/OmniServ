@@ -244,6 +244,11 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - `omniserv-web/src/views/GaleriaPlantillas.svelte`: tema oscuro, inicio con las 19 plantillas reales desfilando en un plano 3D (cada tarjeta abre su plantilla), catálogo con barra de filtros fija (búsqueda, categoría, para quién, dispositivo) y tarjetas sobrias. Se quitaron cifras que no eran reales (+100 plantillas, 6 categorías, 99.9 %, 24/7). Sin dependencias nuevas: el efecto de 21st.dev se portó a CSS (no se agregó React, Tailwind ni shadcn). Animaciones solo con `transform`/`opacity`, pausa con botón y al salir de pantalla, todo quieto con "reducir movimiento". Verificado: sin desbordamiento a 320, 390, 820, 1024 y 1440 px; clic en una tarjeta del fondo abre su plantilla; la pausa detiene el desfile.
 - Pendiente: `omniserv-servicios/src/App.svelte` tiene su propia galería y no se cambió.
 
+**Hecho (bloque 5: tema claro/oscuro y carga más rápida)**
+- Galería: tema claro y oscuro con botón sol/luna (se guarda en `localStorage`, la primera vez sigue al sistema; fundido con View Transitions). "Ver plantillas"; "Arma tu plan" sin recuadro con relleno circular desde el cursor (portado del botón "Origin", sin la librería `motion`); separadores con íconos de Material Design (`@mdi/js`, solo los 3 usados).
+- Carga: la galería, el cotizador, la tienda y cada plantilla se descargan al abrirse (la galería se precarga cuando el navegador está libre). JS inicial 555 → 211 KB (171 → 73 KB gzip); CSS inicial 268 → 32 KB. Favicon 617 KB → 3 KB; logo del cotizador 424 → 5 KB; fuentes como un archivo variable por familia; se quitaron `hero_devices.*` (4.1 MB, sin uso).
+- Vite usaba un `postcss.config.js`/`tailwind.config.js` de la carpeta personal del usuario (fuera del proyecto) y procesaba todo el CSS con Tailwind; `css.postcss: {}` en `omniserv-web` y `omniserv-servicios` lo evita. Compilación 24 → 18 s.
+
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
 **Plan de la sesión**
