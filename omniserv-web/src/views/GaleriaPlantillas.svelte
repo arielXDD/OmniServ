@@ -861,7 +861,7 @@
   .card-ring::before {
     content: ''; position: absolute; left: var(--ox, 50%); top: var(--oy, 50%);
     width: var(--cover, 0px); height: var(--cover, 0px); border-radius: 50%; background: var(--ink);
-    transform: translate(-50%, -50%) scale(0); transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1);
+    transform: translate(-50%, -50%) scale(0); transition: transform 600ms cubic-bezier(0.65, 0, 0.35, 1);
   }
   .card:global([data-fill]) .card-ring::before { transform: translate(-50%, -50%) scale(1); }
   /* Escenario: retícula de puntos que se desvanece y una luz del color de la categoría al pie,
