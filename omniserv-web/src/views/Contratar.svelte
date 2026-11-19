@@ -1345,33 +1345,38 @@
     --tx-ef4444: #ef4444;
     min-height: 100vh;
     background: var(--page);
+    --solid-ink: #ffffff;
+    --solid-ink-2: #cbd5e1;
+    --solid-ink-3: #e2e8f0;
+    --solid-tint: rgba(255, 255, 255, 0.15);
+    --solid-accent: #38bdf8;
     color-scheme: light;
   }
   .plan-page[data-theme='dark'] {
     --page: #0a0c10;
-    --bg-0f172a: #2563eb;
-    --bg-94a3b8: #3a4351;
+    --bg-0f172a: #f6f6f3;
+    --bg-94a3b8: #4b515c;
     --bg-dcfce7: rgba(52, 211, 153, 0.16);
     --bg-e0f2fe: rgba(56, 189, 248, 0.14);
-    --bg-e2e8f0: #252c37;
+    --bg-e2e8f0: #262a31;
     --bg-ecfdf5: rgba(52, 211, 153, 0.1);
     --bg-f0f9ff: rgba(56, 189, 248, 0.1);
     --bg-f0fdf4: rgba(52, 211, 153, 0.08);
-    --bg-f1f5f9: #1b212a;
-    --bg-f8fafc: #11151b;
+    --bg-f1f5f9: #1c1f25;
+    --bg-f8fafc: #111318;
     --bg-fee2e2: rgba(248, 113, 113, 0.14);
     --bg-fef08a: rgba(251, 191, 36, 0.2);
     --bg-fef2f2: rgba(248, 113, 113, 0.1);
     --bg-fffbeb: rgba(251, 191, 36, 0.12);
-    --bg-ffffff: #151a21;
+    --bg-ffffff: #15181d;
     --bg-rgba-236-253-245-0-7: rgba(52, 211, 153, 0.08);
     --bg-rgba-240-249-255-0-7: rgba(56, 189, 248, 0.08);
-    --ln-0f172a: #8b95a5;
-    --ln-cbd5e1: #2c3440;
-    --ln-ffffff: #151a21;
-    --sb-0f172a: #8b95a5;
-    --sb-e2e8f0: #1b212a;
-    --sh-0f172a: #475569;
+    --ln-0f172a: #f6f6f3;
+    --ln-cbd5e1: #33373f;
+    --ln-ffffff: #15181d;
+    --sb-0f172a: #f6f6f3;
+    --sb-e2e8f0: #1c1f25;
+    --sh-0f172a: #f6f6f3;
     --sh-rgba-15-23-42-0-25: rgba(0, 0, 0, 0.45);
     --sh-rgba-15-23-42-0-3: rgba(0, 0, 0, 0.5);
     --sh-rgba-15-23-42-0-35: rgba(0, 0, 0, 0.55);
@@ -1380,17 +1385,22 @@
     --tx-0369a1: #7dd3fc;
     --tx-047857: #34d399;
     --tx-059669: #34d399;
-    --tx-0f172a: #eef1f5;
+    --tx-0f172a: #f6f6f3;
     --tx-15803d: #4ade80;
-    --tx-1e293b: #e2e8f0;
-    --tx-334155: #cbd5e1;
-    --tx-475569: #aab4c2;
-    --tx-64748b: #8e99a8;
+    --tx-1e293b: #e9e9e4;
+    --tx-334155: #d0d3d9;
+    --tx-475569: #b3b8c1;
+    --tx-64748b: #959ba6;
     --tx-854d0e: #fde68a;
-    --tx-94a3b8: #7c8794;
+    --tx-94a3b8: #7c828d;
     --tx-b45309: #fbbf24;
     --tx-dc2626: #f87171;
     --tx-ef4444: #f87171;
+    --solid-ink: #0f172a;
+    --solid-ink-2: #475569;
+    --solid-ink-3: #334155;
+    --solid-tint: rgba(15, 23, 42, 0.1);
+    --solid-accent: #0369a1;
     color-scheme: dark;
   }
   /* Durante el cambio de tema no hay transiciones: la revelación en círculo captura el estado final. */
@@ -1458,7 +1468,7 @@
     width: 28px;
     height: 28px;
     background: var(--bg-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
@@ -1590,15 +1600,15 @@
   }
   .scale-btn.on {
     background: var(--bg-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
     box-shadow: 3px 3px 0px var(--sh-0f172a);
   }
   .scale-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .scale-head strong { font-size: 13px; font-weight: 800; min-width: 0; flex: 1 1 auto; overflow-wrap: break-word; }
   .scale-price { font-size: 12px; font-weight: 800; font-family: var(--font-mono, monospace); color: var(--tx-0284c7); white-space: nowrap; flex: none; }
-  .scale-btn.on .scale-price { color: #38bdf8; }
+  .scale-btn.on .scale-price { color: var(--solid-accent); }
   .scale-summary { font-size: 12px; color: var(--tx-64748b); line-height: 1.35; overflow-wrap: break-word; }
-  .scale-btn.on .scale-summary { color: #cbd5e1; }
+  .scale-btn.on .scale-summary { color: var(--solid-ink-2); }
   .scale-specs {
     margin-top: 4px;
     padding-top: 6px;
@@ -1614,7 +1624,7 @@
   .scale-specs span { min-width: 0; }
   .scale-btn.on .scale-specs {
     border-top-color: rgba(255, 255, 255, 0.2);
-    color: #e2e8f0;
+    color: var(--solid-ink-3);
   }
 
   .capacity-box-wrapper {
@@ -1745,7 +1755,7 @@
   }
   .pill-btn.active {
     background: var(--bg-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
   }
   .pill-negocio.active {
     background: #0284c7;
@@ -1892,9 +1902,9 @@
     border: 1.5px solid var(--ln-0f172a);
   }
   .giro.on .giro-icon {
-    background: rgba(255, 255, 255, 0.15);
+    background: var(--solid-tint);
     border-color: var(--ln-ffffff);
-    color: #ffffff;
+    color: var(--solid-ink);
   }
   .giro-body {
     display: flex;
@@ -1934,11 +1944,11 @@
   .giro.on {
     background: var(--bg-0f172a);
     border-color: var(--ln-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
     box-shadow: 3px 3px 0px var(--sh-0f172a);
   }
-  .giro.on .giro-body strong { color: #ffffff; }
-  .giro.on .giro-body span { color: #cbd5e1; }
+  .giro.on .giro-body strong { color: var(--solid-ink); }
+  .giro.on .giro-body span { color: var(--solid-ink-2); }
   
   /* Negocio Selection: Deep Vibrant Blue */
   .card.on.on-negocio {
@@ -2232,7 +2242,7 @@
   }
   .period button.on {
     background: var(--bg-0f172a);
-    color: #fff;
+    color: var(--solid-ink);
   }
   .period-note { margin: 10px 0 14px; }
   .plan-label { font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--tx-0f172a); }
@@ -2274,7 +2284,7 @@
   
   .btn-solid {
     background: var(--bg-0f172a);
-    color: #fff;
+    color: var(--solid-ink);
     border: 2px solid var(--ln-0f172a);
     border-radius: 2px;
     padding: 12px 18px;
@@ -2430,7 +2440,7 @@
   .fake-card {
     margin: 12px 0 8px;
     background: var(--bg-0f172a);
-    color: #fff;
+    color: var(--solid-ink);
     border: 2px solid var(--ln-0f172a);
     border-radius: 4px;
     padding: 18px;
@@ -2813,7 +2823,7 @@
     bottom: -3px;
     right: -3px;
     background: var(--bg-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
     border-radius: 50%;
     padding: 2px;
   }
@@ -2869,7 +2879,7 @@
     gap: 6px;
     padding: 10px 16px;
     background: var(--bg-0f172a);
-    color: #ffffff;
+    color: var(--solid-ink);
     border: 2px solid var(--ln-0f172a);
     border-radius: 6px;
     font-size: 12px;
@@ -2953,7 +2963,7 @@
       bottom: max(12px, env(safe-area-inset-bottom));
       padding: 12px 12px 12px 14px;
       background: var(--bg-0f172a);
-      color: #f8fafc;
+      color: var(--solid-ink);
       border: 2px solid var(--ln-0f172a);
       border-radius: 8px;
       box-shadow: 4px 4px 0 var(--sh-rgba-15-23-42-0-35);
@@ -2972,7 +2982,7 @@
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      color: #cbd5e1;
+      color: var(--solid-ink-2);
     }
     .cart-dock-copy strong { font-size: 20px; letter-spacing: -0.03em; line-height: 1.1; }
     .cart-dock-when { font-size: 11px; color: var(--tx-94a3b8); }
