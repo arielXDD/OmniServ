@@ -89,43 +89,44 @@ Infraestructura Cloud y CI/CD [████████████░░░░�
 
 ---
 
-## 5. 💡 Asignación de Lean Startup: ¿Cómo se ha traducido esta metodología a nuestro proyecto?
+## 5. 💡 Asignación de Lean Startup: Visión, Canvas, Hipótesis y PMV Acotado
 
-OmniServ aplica rigurosamente el bucle de retroalimentación **Construir — Medir — Aprender (Build — Measure — Learn)** del modelo Lean Startup de Eric Ries y Ash Maurya:
+OmniServ alinea su proceso de validación al circuito **Crear — Medir — Aprender (Eric Ries)** y al **Business Model Canvas de 9 bloques (Osterwalder & Pigneur)**, documentados formalmente en [`doc/VISION_HIPOTESIS_Y_PMV.md`](doc/VISION_HIPOTESIS_Y_PMV.md) y [`canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md`](canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md) ([`CANVA.jpg`](canvas/CANVA.jpg) / [`BUSINNESS MODEL CANVA.pptx`](canvas/BUSINNESS%20MODEL%20CANVA.pptx)):
 
 ```
-          ┌──────────────────────────────────┐
-          │   1. CONSTRUIR (Build)           │
-          │   MVP Modular & Offline-First    │
-          └────────────────┬─────────────────┘
-                           │
-                           ▼
-          ┌──────────────────────────────────┐
-          │   2. MEDIR (Measure)             │
-          │   Prototipos y Cotizador Dinámico│
-          └────────────────┬─────────────────┘
-                           │
-                           ▼
-          ┌──────────────────────────────────┐
-          │   3. APRENDER (Learn)            │
-          │   Validar Interés y Reducir      │
-          │   Desperdicio (Waste)            │
-          └──────────────────────────────────┘
+          ┌──────────────────────────────────────────┐
+          │   1. CREAR (Build — PMV Acotado)         │
+          │   Nicho Piloto: Estéticas / Barberías    │
+          │   (Agenda + POS Offline + Enlace Citas)  │
+          └────────────────────┬─────────────────────┘
+                               │
+                               ▼
+          ┌──────────────────────────────────────────┐
+          │   2. MEDIR (Measure — C-M-A)             │
+          │   Piloto M6.2 + Experimento A/B Cotizador│
+          │   (Funnel real, retención D7, CPA/LTV)   │
+          └────────────────────┬─────────────────────┘
+                               │
+                               ▼
+          ┌──────────────────────────────────────────┐
+          │   3. APRENDER (Learn — Pivote/Perseverar)│
+          │   Validar H1 (Valor) y H2 (Crecimiento)  │
+          │   antes de conectar las otras plantillas │
+          └──────────────────────────────────────────┘
 ```
 
-### 1. Enfoque en Problemas Reales Validados (Problem-Solution Fit)
+### 1. Problema Acotado con Datos Reales e Hipótesis de Salto de Fe
 
-- **Hipótesis del Problema:** Las PyMEs de servicios pierden clientes y ventas cuando falla el internet y sufren al usar sistemas desconectados (Excel para inventario, papel para citas y terminales externas).
-- **Solución Lean:** En lugar de crear un sistema genérico o excesivamente complejo, se construyó un núcleo enfocado en la **continuidad operativa** (_Offline-First_ con cola outbox persistente).
+- **Contexto verificado (INEGI Censos Económicos / ENAPROCE):** Las microempresas representan **95.4%–95.5%** de las unidades económicas en México, pero solo **22.3%** utiliza equipo de cómputo y **23.5%** cuenta con uso de internet para operar; en el sector servicios (42.1% de establecimientos), predomina el uso de libreta, WhatsApp y Excel. *(En curso: captura de 8–12 entrevistas estructuradas locales en matriz sin sesgos).*
+- **Hipótesis de Valor (H1):** Estéticas, barberías y talleres (1–3 cajas) sustituirán el registro manual si logran agendar y cobrar sin conexión a internet y sincronizar automáticamente al reconectar (validable con retención de uso al día 7 en el piloto `M6.2`).
+- **Hipótesis de Crecimiento (H2):** La demostración directa con el cotizador transparente (`Arma tu Plan`) convierte prospectos a planes de \$249–\$499 MXN/mes y el enlace público de citas genera reconocimiento orgánico hacia negocios cercanos (CPA recuperable en ≤ 3 meses).
 
-### 2. Producto Mínimo Viable (MVP) Modular y Demostrable
+### 2. PMV Acotado a 1 Nicho Piloto vs. Catálogo/Arquitectura Secundaria
 
-- En lugar de postergar el contacto con clientes hasta tener un ERP completo, se construyó el portal de demostración ([omniserv-servicios](file:///c:/Users/Ariel/Documents/OmniServ/omniserv-servicios)) con **8 plantillas interactivas**. Esto permite enseñar valor tangible a diferentes giros (talleres mecánicos, salones de belleza, restaurantes QR) con feedback inmediato sin desarrollar software a medida para cada uno.
+- **Núcleo PMV de Validación:** Para evitar sobre-ingeniería antes de validar demanda, el primer experimento se acota a **1 solo nicho piloto** (*Estéticas/Barberías* — fase `M5`), usando exclusivamente **Agenda + Venta rápida offline (`Outbox`) + Enlace público de citas + Cotizador/Checkout**.
+- **Catálogo Visual (*Prototipo de Humo*):** Las demás plantillas de [`omniserv-servicios`](file:///c:/Users/Ariel/Documents/OmniServ/omniserv-servicios) (Menú QR, B2B, Vitrina Stock, Pick-Up, Portal CFDI, Recepción Taller) permanecen con datos simulados (`PM-01`) como escaparate para detectar demanda por vertical antes de construir su integración backend.
+- **Arquitectura Secundaria:** Componentes como Tauri Desktop, MFA obligatorio o drivers Bluetooth ESC/POS responden a estándares de ingeniería y seguridad de la asignatura, pero no bloquean la ejecución del piloto experimental `M6.2`.
 
-### 3. Cotizador "Arma tu Plan" como Validación de Demanda (Smoke Testing)
+### 3. Validación Empírica Pendiente (Próximo Paso Crítico)
 
-- El cotizador por pasos recopila datos de interés real: escala del negocio, módulos más solicitados (citas vs. comanda vs. inventario) y disposición de pago. Esto permite iterar y priorizar el desarrollo de las funciones más demandadas antes de construirlas en profundidad.
-
-### 4. Reducción de Desperdicio (_Waste Reduction_)
-
-- **Arquitectura Eficiente:** La combinación de Go y PostgreSQL con RLS permite alojar múltiples clientes en infraestructura ligera y de bajo costo por tenant. Si una hipótesis sobre un módulo no tiene tracción, no compromete la estabilidad ni la rentabilidad del sistema base.
+- Aunque la ingeniería base está al **82%**, la validación Lean Startup requiere ejecutar formalmente el **piloto con 1–2 negocios reales (`M6.2`)** y el **experimento A/B en el cotizador**, midiendo **embudo real, retención por cohorte (Semana 1 vs. Semana 2) y CPA/LTV** sin métricas vanidad.

@@ -38,6 +38,7 @@ OmniServ unifica la administración de un negocio en tres superficies complement
 ## Arquitectura y Tecnologías
 
 ### Backend (omniserv-api)
+
 - **Lenguaje:** Go (Golang) con framework Echo v4.
 - **Base de Datos:** PostgreSQL 16 con Row Level Security (RLS) mandatorio por `tenant_id`.
 - **Cache y Sesión:** Redis 7 para listas de revocación y limitación de tasa (Rate Limiting).
@@ -45,11 +46,13 @@ OmniServ unifica la administración de un negocio en tres superficies complement
 - **Auditoría:** Registro de auditoría append-only para eventos de caja, anulaciones de venta y cambios sensibles.
 
 ### Frontend Web (omniserv-web)
+
 - **Framework:** Svelte 5 + Vite + TypeScript.
 - **Estilos:** Vanilla CSS con variables de diseño, tipografía suiza/moderna (Plus Jakarta Sans, JetBrains Mono) y soporte responsivo.
 - **Gestión de Estado:** Runes reactivos de Svelte 5 y cliente API centralizado con refresco automático de sesión.
 
 ### Móvil (omniserv-mobile)
+
 - **Framework:** Flutter (Android / iOS).
 - **Estado:** ChangeNotifier con Provider.
 - **Cliente HTTP:** Wrapper tipado con manejo de tokens en almacenamiento seguro y selección dinámica de host.
@@ -101,6 +104,7 @@ OmniServ/
 ## Módulos Funcionales
 
 ### 1. Punto de Venta y Flujo de Caja (POS)
+
 - Apertura de turno con registro de fondo inicial de caja.
 - Catálogo interactivo con soporte de productos y servicios.
 - Cálculo de impuestos y descuentos con recálculo estricto en el servidor.
@@ -109,23 +113,27 @@ OmniServ/
 - Anulación de tickets auditada: no altera el registro original, genera un evento de anulación inmutable (`sale_voids`).
 
 ### 2. Agenda y Citas
+
 - Programación de citas asociadas a cliente, técnico/personal y fecha-hora.
 - Control de ciclo de vida de la cita: Pendiente, Confirmada, Completada, Cancelada o No presentado (No-show).
 - Filtros por fecha y panel rápido de próximas citas en pantalla de inicio.
 
 ### 3. CRM y Fichas de Clientes
+
 - Registro de ficha de cliente (nombre, teléfono, correo y notas de preferencia).
 - Búsqueda en tiempo real.
 - Edición de fichas.
 - Modal de historial integral: visualización de todas las ventas y citas registradas del cliente.
 
 ### 4. Inventario y Control de Stock
+
 - Monitoreo de existencias en tiempo real con indicador de stock crítico.
 - Ajustes manuales rápidos (+1 / -1) y ajustes detallados con motivo (compra, merma, devolución).
 - Deducción automática de inventario al concretar ventas en el POS.
 - Directorio y gestión de proveedores.
 
 ### 5. Reportes y Analítica
+
 - Resumen ejecutivo del día: total cobrado, número de tickets, efectivo en caja y alertas.
 - Historial cronológico de transacciones.
 - Monitoreo de métricas mensuales.
@@ -150,12 +158,14 @@ OmniServ/
 ## Instalación y Puesta en Marcha
 
 ### Requisitos Previos
+
 - Docker y Docker Compose
 - Go 1.22 o superior
 - Node.js 18+ y pnpm
 - Flutter SDK 3.19+ (para la versión móvil)
 
 ### Servicios de Base de Datos y Cache
+
 Inicie los contenedores de PostgreSQL y Redis:
 
 ```bash
@@ -163,36 +173,51 @@ docker compose up -d
 ```
 
 ### Backend (API en Go)
+
 1. Ingrese al directorio del backend:
+
    ```bash
    cd omniserv-api
    ```
+
 2. Inicialice la base de datos con los datos semilla de prueba:
+
    ```bash
    go run ./cmd/seed
    ```
+
 3. Ejecute el servidor API:
+
    ```bash
    go run ./cmd/api
    ```
+
    El servidor estará disponible en `http://localhost:8080`.
 
 ### Aplicación Web (Svelte 5)
+
 1. Ingrese al directorio web:
+
    ```bash
    cd omniserv-web
    ```
+
 2. Instale dependencias:
+
    ```bash
    pnpm install
    ```
+
 3. Inicie el servidor de desarrollo:
+
    ```bash
-   pnpm dev
+   c
    ```
+
    La aplicación web se abrirá en `http://localhost:5173`.
 
 ### Aplicación Móvil (Flutter)
+
 1. Ingrese al directorio móvil:
    ```bash
    cd omniserv-mobile
@@ -214,11 +239,11 @@ docker compose up -d
 
 ## Credenciales de Demostración
 
-| Rol | Correo Electrónico | Contraseña | Superficie Principal |
-|---|---|---|---|
-| Propietario / Owner | admin@demo.com | OmniServ2026! | Web y Móvil |
-| Cajero | cajero@demo.com | Cajero123! | Web y Móvil |
-| Superadministrador | admin@omniserv.internal | SuperAdmin2026! | Panel de Plataforma |
+| Rol                 | Correo Electrónico      | Contraseña      | Superficie Principal |
+| ------------------- | ----------------------- | --------------- | -------------------- |
+| Propietario / Owner | admin@demo.com          | OmniServ2026!   | Web y Móvil          |
+| Cajero              | cajero@demo.com         | Cajero123!      | Web y Móvil          |
+| Superadministrador  | admin@omniserv.internal | SuperAdmin2026! | Panel de Plataforma  |
 
 ---
 

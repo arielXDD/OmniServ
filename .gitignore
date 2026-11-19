@@ -18,11 +18,14 @@ docker-compose.override.yml
 Thumbs.db
 desktop.ini
 
-# ─── IDEs ────────────────────────────────────────────────────────────────────
+# ─── IDEs & AI Agents ────────────────────────────────────────────────────────
 .vscode/settings.json
 .idea/
 *.swp
 *.swo
+.agents/
+.claude/
+skills-lock.json
 
 # ─── Cobertura de tests ────────────────────────────────────────────────────────
 coverage.out
