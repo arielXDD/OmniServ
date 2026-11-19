@@ -69,7 +69,7 @@
   /* ===== LAPTOP / COMPUTADORA ===== */
   .laptop {
     width: 100%;
-    max-width: 278px;
+    max-width: 300px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -156,8 +156,8 @@
   /* ===== CELULAR / SMARTPHONE ===== */
   .phone {
     position: relative;
-    width: 112px;
-    height: 196px;
+    width: 138px;
+    height: 242px;
     padding: 5px;
     border-radius: 22px;
     background: linear-gradient(155deg, #2b3240 0%, #131720 100%);

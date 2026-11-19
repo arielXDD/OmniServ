@@ -253,7 +253,22 @@
   );
   const durations = [46, 54, 50, 58];
 
-  const filteredTemplates = $derived(
+  // Intercala web y teléfono (empieza por el tipo con más plantillas) y reparte los sobrantes
+  // a lo largo de la lista: nunca quedan dos del tipo minoritario seguidos.
+  function alternate<T extends { surface: 'phone' | 'web' }>(list: T[]): T[] {
+    const web = list.filter((t) => t.surface === 'web');
+    const phone = list.filter((t) => t.surface === 'phone');
+    const [many, few] = web.length >= phone.length ? [web, phone] : [phone, web];
+    const out: T[] = [];
+    let j = 0;
+    many.forEach((t, i) => {
+      out.push(t);
+      for (const want = Math.round(((i + 1) * few.length) / many.length); j < want; j++) out.push(few[j]);
+    });
+    return out;
+  }
+
+  const filteredTemplates = $derived(alternate(
     templates.filter((t) => {
       const cat = categoryById[t.id];
       const q = searchQuery.trim().toLowerCase();
@@ -262,7 +277,7 @@
         && (filterCategory === 'all' || cat === filterCategory)
         && (!q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q) || categoryOf(t.id).title.toLowerCase().includes(q));
     })
-  );
+  ));
   const filtersOn = $derived(filterSide !== 'all' || filterSurface !== 'all' || filterCategory !== 'all' || searchQuery.trim() !== '');
 
   // Con "reducir movimiento" del sistema, nada se anima.
@@ -606,6 +621,8 @@
     --solid-hover: #e6e9ee;
     --solid-glow: rgba(255, 255, 255, 0.35);
     --stage: #0e1218;
+    --dot: rgba(255, 255, 255, 0.13);
+    --device-shadow: 0 26px 40px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --card-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
     --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
@@ -636,7 +653,9 @@
     --solid-ink: #ffffff;
     --solid-hover: #1e293b;
     --solid-glow: rgba(15, 23, 42, 0.45);
-    --stage: #f1f3f6;
+    --stage: #f3f4f7;
+    --dot: rgba(15, 23, 42, 0.14);
+    --device-shadow: 0 24px 36px -14px rgba(15, 23, 42, 0.38);
     --card-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.28);
     --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
     --t-green-bg: #ecfdf5; --t-green: #047857;
@@ -834,15 +853,27 @@
   }
   .card:hover { transform: translateY(-4px); border-color: var(--line-2); box-shadow: var(--card-shadow); }
   .card:active { transform: translateY(-1px); }
+  /* Escenario: retícula de puntos que se desvanece y una luz del color de la categoría al pie,
+     donde se apoya el dispositivo. El dispositivo baja hasta montarse sobre la información (efecto 3D). */
   .card-stage {
-    position: relative; display: flex; align-items: center; justify-content: center;
-    height: 236px; border-bottom: 1px solid var(--line);
-    background: radial-gradient(110% 80% at 50% 0%, var(--tint), transparent 75%), var(--stage);
+    --rise: 30px;
+    position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center;
+    height: 252px; border-bottom: 1px solid var(--line); isolation: isolate;
+    background: radial-gradient(70% 60% at 50% 105%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 70%), var(--stage);
   }
-  .card-stage.comercio { --tint: var(--t-blue-bg); }
-  .card-stage.servicios { --tint: var(--t-green-bg); }
-  .card-stage.ventas { --tint: var(--t-amber-bg); }
-  .card-stage.digital { --tint: var(--t-gray-bg); }
+  .card-stage::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.5px) 0 0 / 14px 14px;
+    -webkit-mask-image: radial-gradient(75% 85% at 50% 40%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(75% 85% at 50% 40%, #000 20%, transparent 75%);
+  }
+  .card-stage.comercio { --tint: var(--t-blue); }
+  .card-stage.servicios { --tint: var(--t-green); }
+  .card-stage.ventas { --tint: var(--t-amber); }
+  .card-stage.digital { --tint: var(--t-gray); }
+  .card-stage :global(.device-wrap) { height: auto; padding: 0; transform: translateY(var(--rise)); }
+  .card-stage :global(.phone),
+  .card-stage :global(.laptop-lid) { box-shadow: var(--device-shadow); }
   .card-side {
     position: absolute; top: 12px; left: 12px; z-index: 1; padding: 4px 9px; border-radius: 999px;
     font-size: 0.72rem; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line);
@@ -858,7 +889,7 @@
   .card:hover .card-stage :global(.phone),
   .card:focus-visible .card-stage :global(.laptop),
   .card:focus-visible .card-stage :global(.phone) { transform: translateY(-5px); }
-  .card-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; min-width: 0; }
+  .card-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: calc(18px + 30px) 20px 20px; min-width: 0; }
   .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
   .card-meta .tile { width: 24px; height: 24px; border-radius: 7px; }
   .card-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--ink-3); }
@@ -977,7 +1008,6 @@
     .search { min-height: 44px; }
     .search input { font-size: 16px; }
     .grid { grid-template-columns: 1fr; gap: 20px; }
-    .card-stage { height: 220px; }
     .clear, .link { min-height: 44px; }
   }
 
