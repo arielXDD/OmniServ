@@ -1844,7 +1844,7 @@
     background: #0f2b48 !important;
     border-color: #0284c7 !important;
     color: #ffffff !important;
-    box-shadow: 3px 3px 0px #0284c7 !important;
+    --press-c: #0284c7;
   }
   .card.on.on-negocio strong { color: #ffffff !important; }
   .card.on.on-negocio .card-desc { color: #f1f5f9 !important; background: transparent !important; }
@@ -1857,7 +1857,7 @@
     background: #063c28 !important;
     border-color: #059669 !important;
     color: #ffffff !important;
-    box-shadow: 3px 3px 0px #059669 !important;
+    --press-c: #059669;
   }
   .card.on.on-consumidor strong { color: #ffffff !important; }
   .card.on.on-consumidor .card-desc { color: #f1f5f9 !important; background: transparent !important; }
@@ -2892,5 +2892,27 @@
 
   @media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
     .cart-dock { transition: none; }
+  }
+
+  /* Botón "presionado" (estilo neo-brutalista): cada botón tiene una sombra dura y, al pasar el cursor
+     o presionarlo, se hunde justo esa distancia sobre su sombra. Va al final y con !important para
+     reemplazar los efectos de elevación que tenía cada botón por separado. */
+  button { --press: 4px; }
+  .btn-icon-counter, .btn-detail-eye, .pill-btn, .btn-close { --press: 2px; }
+  button:not(:disabled) {
+    box-shadow: var(--press) var(--press) 0 var(--press-c, #0f172a) !important;
+    transition: translate 120ms ease, box-shadow 120ms ease, background-color 150ms, color 150ms, border-color 150ms !important;
+  }
+  button:not(:disabled):hover,
+  button:not(:disabled):active {
+    transform: none !important;
+    translate: var(--press) var(--press);
+    box-shadow: none !important;
+  }
+  /* Las flechas del carrusel se centran con transform: se conserva al hundirlas. */
+  .carousel-nav-btn:not(:disabled):hover,
+  .carousel-nav-btn:not(:disabled):active { transform: translateY(-50%) !important; }
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled) { transition: none !important; }
   }
 </style>
