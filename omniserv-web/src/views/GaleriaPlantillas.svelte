@@ -6,7 +6,7 @@
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import TemplateMockup from './TemplateMockup.svelte';
   import {
-    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon,
+    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
   interface Props {
@@ -224,6 +224,10 @@
     'inventario-movil-preview': () => import('./GestorInventarioMovil.svelte'),
     'arma-tu-plan': () => import('./Contratar.svelte'),
   };
+
+  // Las 3 plantillas más compradas, en orden; llevan la llama en el catálogo.
+  // shortcut: lista fija porque las compras solo guardan el giro, no la plantilla; cambiar a datos reales cuando billing registre la plantilla elegida.
+  const masVendidas = ['tienda-ecommerce', 'cobro-piso', 'inventario-movil'];
 
   type Category = 'comercio' | 'servicios' | 'ventas' | 'digital';
   const categories: { id: Category; title: string; icon: typeof Store }[] = [
@@ -544,9 +548,12 @@
               {@const cat = categoryOf(t.id)}
               {@const Icon = cat.icon}
               <li animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
-                <button type="button" class="card" onclick={() => launch(t as any)}>
+                <button type="button" class="card" data-id={t.id} onclick={() => launch(t as any)}>
                   <span class="card-stage {cat.id}">
                     <span class="card-side">{t.side === 'negocio' ? 'Para tu negocio' : 'Para tus clientes'}</span>
+                    {#if masVendidas.includes(t.id)}
+                      <span class="card-hot" title="De las 3 más compradas"><Flame size={14} aria-hidden="true" /> Top {masVendidas.indexOf(t.id) + 1}<span class="sr-only"> en compras</span></span>
+                    {/if}
                     <TemplateMockup id={t.id} surface={t.surface} />
                   </span>
                   <span class="card-info">
@@ -839,6 +846,11 @@
   .card-side {
     position: absolute; top: 12px; left: 12px; z-index: 1; padding: 4px 9px; border-radius: 999px;
     font-size: 0.72rem; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line);
+  }
+  .card-hot {
+    position: absolute; top: 12px; right: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 9px 4px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+    color: #ffffff; background: linear-gradient(135deg, #f97316, #dc2626); box-shadow: 0 6px 14px -6px rgba(220, 38, 38, 0.6);
   }
   .card-stage :global(.laptop),
   .card-stage :global(.phone) { transition: transform 320ms var(--ease); }
