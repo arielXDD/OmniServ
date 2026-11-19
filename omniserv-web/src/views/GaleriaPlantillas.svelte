@@ -696,6 +696,20 @@
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
   /* Solo la barra, fija arriba del plan. */
   .gal.nav-shell { min-height: 0; position: sticky; top: 0; z-index: 50; }
+  /* En oscuro, el menú del plan toma la paleta grafito de Contratar.svelte para verse como una sola pieza. */
+  .gal.nav-shell[data-theme='dark'] {
+    --ground: #141416;
+    --ground-rgb: 20 20 22;
+    --ink: #ece9e2;
+    --ink-2: #a8a6a0;
+    --ink-3: #8d8b86;
+    --line: #34343a;
+    --hover: rgba(255, 255, 255, 0.05);
+    --solid-bg: #e8e4db;
+    --solid-ink: #1a1a1d;
+    --solid-hover: #d9d5cc;
+    --solid-glow: rgba(232, 228, 219, 0.25);
+  }
   .gal.switching :global(*:not(.ico)) { transition: none !important; }
   .loading { min-height: 100vh; }
   .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
@@ -740,19 +754,19 @@
 
   /* Navegación */
   .nav { position: sticky; top: 0; z-index: 20; background: var(--ground); border-bottom: 1px solid var(--line); }
-  .nav-row { display: flex; align-items: center; gap: 24px; min-height: 64px; }
+  .nav-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; min-height: 64px; }
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; }
   .brand-sub { color: var(--ink-3); font-weight: 500; }
   /* Logo de OmniServ (trazo negro): en tema oscuro se invierte a blanco. */
   .mark { display: block; width: 34px; height: 34px; }
   .gal:not([data-theme='light']) .mark { filter: invert(1); }
-  .nav-links { display: flex; gap: 4px; margin-left: 8px; }
+  .nav-links { display: flex; gap: 4px; justify-self: center; }
   .nav-links button {
     background: none; border: 0; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer;
     font-family: inherit; font-weight: 500; font-size: 0.92rem; color: var(--ink-2); transition: color 150ms, background-color 150ms;
   }
   .nav-links button:hover { color: var(--ink); background: var(--hover); }
-  .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .nav-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; }
   /* Solo el ícono; el área táctil sigue siendo de 40 px. */
   .theme {
     position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; overflow: hidden;
