@@ -50,7 +50,7 @@
   } from '../lib/offerings';
 
   // theme y switching vienen de la galería: el menú y el plan cambian de tema juntos.
-  let { onBack, theme = 'light', switching = false }: { onBack: () => void; theme?: 'light' | 'dark'; switching?: boolean } = $props();
+  let { theme = 'light', switching = false }: { theme?: 'light' | 'dark'; switching?: boolean } = $props();
 
   type Step = 'build' | 'pay' | 'done';
 
@@ -438,16 +438,6 @@
 
 <div class="plan-page" class:switching data-theme={theme}>
 <div class="plan">
-  <header class="plan-head">
-    <div class="brand">
-      <div>
-        <h1>Arma tu plan</h1>
-        <p>Cada servicio que marques se suma al total.</p>
-      </div>
-    </div>
-    <button type="button" class="btn-outline" onclick={onBack}>Volver a plantillas</button>
-  </header>
-
   {#if step === 'done'}
     <section class="done">
       <p class="status-pill success">{accessPassword ? 'Negocio activo' : 'Pago registrado'}</p>
@@ -630,7 +620,7 @@
   {:else}
     <div class="layout">
       <div class="picker">
-        <section>
+        <section id="plan-escala" class="plan-anchor">
           <div class="section-step-header">
             <span class="step-badge">1</span>
             <div class="section-step-text">
@@ -755,7 +745,7 @@
           </div>
         </section>
 
-        <section>
+        <section id="plan-giro" class="plan-anchor">
           <div class="section-step-header">
             <span class="step-badge">2</span>
             <div class="section-step-text">
@@ -847,7 +837,7 @@
           {/if}
         </section>
 
-        <section class="modules-container-section">
+        <section id="plan-modulos" class="modules-container-section plan-anchor">
           <div class="section-title-row">
             <div class="section-step-header">
               <span class="step-badge">3</span>
@@ -1382,11 +1372,12 @@
     --ln-ffffff: #1c1c1f;
     --sb-0f172a: #d9d5cc;
     --sb-e2e8f0: #232327;
-    --sh-0f172a: #000000;
-    --sh-rgba-15-23-42-0-25: rgba(0, 0, 0, 0.4);
-    --sh-rgba-15-23-42-0-3: rgba(0, 0, 0, 0.45);
-    --sh-rgba-15-23-42-0-35: rgba(0, 0, 0, 0.5);
-    --sh-rgba-15-23-42-0-4: rgba(0, 0, 0, 0.55);
+    /* Las mismas sombras del claro, en blanco muy tenue para que se noten sin brillar. */
+    --sh-0f172a: rgba(255, 255, 255, 0.14);
+    --sh-rgba-15-23-42-0-25: rgba(255, 255, 255, 0.05);
+    --sh-rgba-15-23-42-0-3: rgba(255, 255, 255, 0.06);
+    --sh-rgba-15-23-42-0-35: rgba(255, 255, 255, 0.07);
+    --sh-rgba-15-23-42-0-4: rgba(255, 255, 255, 0.08);
     --tx-0284c7: #8fb3d3;
     --tx-0369a1: #a9c4dc;
     --tx-047857: #8fc2a6;
@@ -1426,23 +1417,6 @@
     color: var(--tx-0f172a);
     min-width: 0;
   }
-  .plan-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 24px;
-    border-bottom: 2px solid var(--ln-0f172a);
-    margin-bottom: 28px;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-  }
-  .brand > div { min-width: 0; }
   .logo {
     width: 42px;
     height: 42px;
@@ -1462,10 +1436,9 @@
     object-fit: contain;
     filter: brightness(0) invert(1);
   }
-  h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
   h2 { font-size: 17px; font-weight: 800; margin-bottom: 12px; color: var(--tx-0f172a); letter-spacing: -0.3px; }
   h3 { font-size: 14px; font-weight: 800; margin: 20px 0 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tx-475569); }
-  .brand p, .period-note, .equiv, .note, .group-note { color: var(--tx-64748b); font-size: 13px; line-height: 1.45; overflow-wrap: break-word; }
+  .period-note, .equiv, .note, .group-note { color: var(--tx-64748b); font-size: 13px; line-height: 1.45; overflow-wrap: break-word; }
   
   .section-step-header {
     display: flex;
@@ -1604,11 +1577,12 @@
   .giro:focus-visible,
   .pill-btn:focus-visible,
   .btn-icon-counter:focus-visible,
-  .card.compact:focus-visible,
-  .plan-head .btn-outline:focus-visible {
+  .card.compact:focus-visible {
     outline: 2px solid var(--acc-b);
     outline-offset: 2px;
   }
+  /* El menú fijo mide 64px: las anclas del menú paran debajo de él. */
+  .plan-anchor { scroll-margin-top: 84px; }
   .scale-btn.on {
     background: var(--bg-0f172a);
     color: var(--solid-ink);
@@ -2542,11 +2516,6 @@
       grid-template-columns: minmax(0, 1fr);
       gap: 20px;
     }
-    .plan-head {
-      align-items: flex-start;
-      margin-bottom: 20px;
-      padding-bottom: 18px;
-    }
     .quote {
       position: static;
       margin-top: 8px;
@@ -2580,32 +2549,10 @@
   }
 
   @media (max-width: 640px) {
-    .plan-head {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-    }
-    .plan-head .btn-outline {
-      width: 100%;
-      text-align: center;
-      padding: 12px;
-      min-height: 44px;
-    }
-    .brand {
-      align-items: center;
-      gap: 10px;
-    }
     .logo {
       width: 36px;
       height: 36px;
       padding: 5px;
-    }
-    .brand h1 {
-      font-size: 19px;
-      line-height: 1.2;
-    }
-    .brand p {
-      font-size: 12px;
     }
     .section-step-header {
       gap: 10px;

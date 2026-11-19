@@ -422,6 +422,17 @@
     else { activeView = 'arma-tu-plan'; window.scrollTo({ top: 0 }); }
   }
 
+  // Secciones de "Arma tu plan" en el menú (ids en Contratar.svelte).
+  const planSections = [
+    { id: 'plan-escala', label: 'Escala' },
+    { id: 'plan-giro', label: 'Giro' },
+    { id: 'plan-modulos', label: 'Módulos' },
+    { id: 'cotizacion', label: 'Cotización' },
+  ];
+  function goPlanSection(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function clearFilters() {
     searchQuery = '';
     filterSide = 'all';
@@ -444,21 +455,33 @@
   </button>
 {/snippet}
 
-{#snippet navBar()}
+{#snippet navBar(inPlan = false)}
   <header class="nav">
     <div class="wrap nav-row">
-      <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
-      <nav class="nav-links" aria-label="Plantillas">
-        <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
-        <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
-        <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
-      </nav>
+      <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">{inPlan ? 'Arma tu plan' : 'Plantillas'}</span></span>
+      {#if inPlan}
+        <nav class="nav-links" aria-label="Secciones del plan">
+          {#each planSections as s (s.id)}
+            <button type="button" onclick={() => goPlanSection(s.id)}>{s.label}</button>
+          {/each}
+        </nav>
+      {:else}
+        <nav class="nav-links" aria-label="Plantillas">
+          <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
+          <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
+          <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
+        </nav>
+      {/if}
       <div class="nav-actions">
         <button type="button" class="theme" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
           <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
           <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
         </button>
-        <button type="button" class="btn solid" aria-current={activeView === 'arma-tu-plan' ? 'page' : undefined} onclick={openPlan}>Arma tu plan</button>
+        {#if inPlan}
+          <button type="button" class="btn solid" onclick={() => showCatalog('all')}>Ver plantillas</button>
+        {:else}
+          <button type="button" class="btn solid" onclick={openPlan}>Arma tu plan</button>
+        {/if}
       </div>
     </div>
   </header>
@@ -468,11 +491,11 @@
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
 {:else if activeView === 'arma-tu-plan'}
   <!-- "Arma tu plan" lleva el mismo menú que la galería, fijo arriba. -->
-  <div class="gal nav-shell" class:switching data-theme={theme}>{@render navBar()}</div>
+  <div class="gal nav-shell" class:switching data-theme={theme}>{@render navBar(true)}</div>
   {#await previews['arma-tu-plan']()}
     <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
   {:then { default: Contratar }}
-    <Contratar onBack={() => showCatalog('all')} {theme} {switching} />
+    <Contratar {theme} {switching} />
   {/await}
 {:else if activeView !== 'catalog'}
   {#await previews[activeView]()}
