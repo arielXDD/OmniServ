@@ -563,7 +563,8 @@
               {@const cat = categoryOf(t.id)}
               {@const Icon = cat.icon}
               <li animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
-                <button type="button" class="card" data-id={t.id} onclick={() => launch(t as any)}>
+                <button type="button" class="card" data-id={t.id} use:originFill onclick={() => launch(t as any)}>
+                  <span class="card-ring" aria-hidden="true"></span>
                   <span class="card-stage {cat.id}">
                     <span class="card-side">{t.side === 'negocio' ? 'Para tu negocio' : 'Para tus clientes'}</span>
                     {#if masVendidas.includes(t.id)}
@@ -623,7 +624,6 @@
     --stage: #0e1218;
     --dot: rgba(255, 255, 255, 0.13);
     --device-shadow: 0 26px 40px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
-    --card-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
     --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
     --t-amber-bg: rgba(245, 158, 11, 0.14); --t-amber: #fbbf4b;
@@ -656,7 +656,6 @@
     --stage: #f3f4f7;
     --dot: rgba(15, 23, 42, 0.14);
     --device-shadow: 0 24px 36px -14px rgba(15, 23, 42, 0.38);
-    --card-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.28);
     --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
     --t-green-bg: #ecfdf5; --t-green: #047857;
     --t-amber-bg: #fffbeb; --t-amber: #b45309;
@@ -846,13 +845,25 @@
   .grid li { display: flex; min-width: 0; }
   /* Tarjeta: vista previa del dispositivo arriba y, abajo, qué es, qué hace y para quién. */
   .card {
-    display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; overflow: hidden;
+    position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; overflow: hidden;
     padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
     font: inherit; color: inherit; cursor: pointer;
-    transition: transform 240ms var(--ease), border-color 200ms, box-shadow 240ms var(--ease);
   }
-  .card:hover { transform: translateY(-4px); border-color: var(--line-2); box-shadow: var(--card-shadow); }
-  .card:active { transform: translateY(-1px); }
+  /* Contorno "origin" como el botón Arma tu plan: un círculo de tinta crece desde donde entra el cursor,
+     pero la máscara solo deja ver el borde de la tarjeta. */
+  .card-ring {
+    position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 2px; overflow: hidden; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .card-ring::before {
+    content: ''; position: absolute; left: var(--ox, 50%); top: var(--oy, 50%);
+    width: var(--cover, 0px); height: var(--cover, 0px); border-radius: 50%; background: var(--ink);
+    transform: translate(-50%, -50%) scale(0); transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .card:global([data-fill]) .card-ring::before { transform: translate(-50%, -50%) scale(1); }
   /* Escenario: retícula de puntos que se desvanece y una luz del color de la categoría al pie,
      donde se apoya el dispositivo. El dispositivo baja hasta montarse sobre la información (efecto 3D). */
   .card-stage {
@@ -1029,7 +1040,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .enter, .stage, .track { animation: none; }
-    .btn, .card, .card-go :global(svg), .card-stage :global(.laptop), .card-stage :global(.phone), .mini, .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
-    .card:hover, .card:hover .card-stage :global(.laptop), .card:hover .card-stage :global(.phone), .card:hover .card-go :global(svg), .btn:hover, .mini:hover { transform: none; }
+    .btn, .card, .card-ring::before, .card-go :global(svg), .card-stage :global(.laptop), .card-stage :global(.phone), .mini, .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
+    .card:hover .card-stage :global(.laptop), .card:hover .card-stage :global(.phone), .card:hover .card-go :global(svg), .btn:hover, .mini:hover { transform: none; }
   }
 </style>
