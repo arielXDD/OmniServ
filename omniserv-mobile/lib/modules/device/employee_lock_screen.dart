@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:omniserv_mobile/core/auth/employee_session.dart';
@@ -47,6 +49,8 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
   String? _error;
   bool _checking = false;
   bool _syncing = false;
+  DateTime? _lockedUntil;
+  Timer? _tick;
 
   static const _minPin = 4, _maxPin = 8;
 
@@ -54,6 +58,45 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// Cuenta regresiva del bloqueo por intentos; se borra sola al terminar.
+  void _startLock(DateTime? until) {
+    _tick?.cancel();
+    _lockedUntil = until;
+    if (until == null) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (!DateTime.now().isBefore(_lockedUntil!)) {
+          _tick?.cancel();
+          _lockedUntil = null;
+          _error = null;
+        }
+      });
+    });
+  }
+
+  String _countdown() {
+    final left = _lockedUntil!.difference(DateTime.now());
+    final secs = left.inSeconds < 0 ? 0 : left.inSeconds + 1;
+    return '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _select(Employee e) async {
+    setState(() {
+      _selected = e;
+      _pin = '';
+      _error = null;
+    });
+    final until = await widget.session.lockedUntil(e.id);
+    if (mounted) setState(() => _startLock(until));
   }
 
   Future<void> _load() async {
@@ -77,7 +120,7 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
   }
 
   void _digit(String d) {
-    if (_checking || _pin.length >= _maxPin) return;
+    if (_checking || _lockedUntil != null || _pin.length >= _maxPin) return;
     setState(() {
       _pin += d;
       _error = null;
@@ -87,11 +130,6 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
   void _back() {
     if (_pin.isEmpty || _checking) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
-  }
-
-  String _hhmm(DateTime t) {
-    final l = t.toLocal();
-    return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _submit() async {
@@ -106,9 +144,10 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
       _error = switch (r.result) {
         PinResult.ok => null,
         PinResult.wrong => 'PIN incorrecto. Te quedan ${r.remaining} intentos.',
-        PinResult.locked => 'Demasiados intentos. Bloqueado hasta las ${_hhmm(r.lockedUntil!)}.',
+        PinResult.locked => null,
         PinResult.unknownEmployee => 'Este empleado ya no puede usar el teléfono. Sincroniza.',
       };
+      if (r.result == PinResult.locked) _startLock(r.lockedUntil);
     });
   }
 
@@ -221,11 +260,7 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
                                   leading: const Icon(Icons.person_outline),
                                   title: Text(e.fullName),
                                   subtitle: Text(roleNames[e.role] ?? e.role),
-                                  onTap: () => setState(() {
-                                    _selected = e;
-                                    _pin = '';
-                                    _error = null;
-                                  }),
+                                  onTap: () => _select(e),
                                 ),
                               )
                           else ...[
@@ -237,6 +272,7 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
                                     _selected = null;
                                     _pin = '';
                                     _error = null;
+                                    _startLock(null);
                                   }),
                                   icon: const Icon(Icons.arrow_back, size: 18),
                                   label: const Text('No soy yo'),
@@ -250,7 +286,15 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
                                 style: const TextStyle(fontSize: 28, letterSpacing: 8),
                               ),
                             ),
-                            if (_error != null)
+                            if (_lockedUntil != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text('Demasiados intentos. Intenta de nuevo en ${_countdown()}',
+                                    key: const Key('pin_locked'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: OmniColors.rose, fontWeight: FontWeight.w600)),
+                              )
+                            else if (_error != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Text(_error!,
