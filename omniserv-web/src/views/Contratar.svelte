@@ -438,7 +438,6 @@
 <div class="plan">
   <header class="plan-head">
     <div class="brand">
-      <div class="logo"><img src="/logo_sinfondo-96.png" width="42" height="42" alt="OmniServ" class="logo-img" /></div>
       <div>
         <h1>Arma tu plan</h1>
         <p>Cada servicio que marques se suma al total.</p>
@@ -2116,7 +2115,7 @@
     padding: 20px;
     box-shadow: 6px 6px 0px #0f172a;
   }
-  .quote { position: sticky; top: 24px; }
+  .quote { position: sticky; top: 88px; } /* debajo del menú fijo de 64 px */
   .quote ul { max-height: 320px; overflow: auto; margin: 12px 0; }
   
   .period { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

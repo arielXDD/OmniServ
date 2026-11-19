@@ -406,9 +406,20 @@
     else if (t.target) activeView = t.target;
   }
 
-  function showCatalog(side: 'all' | 'consumidor' | 'negocio' = 'all') {
+  async function showCatalog(side: 'all' | 'consumidor' | 'negocio' = 'all') {
     filterSide = side;
+    if (activeView !== 'catalog') {
+      // Desde "Arma tu plan": vuelve a la galería (y limpia ?plan / ?contratacion) antes de bajar al catálogo.
+      activeView = 'catalog';
+      history.replaceState({}, '', '/');
+      await tick();
+    }
     document.getElementById('catalogo')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function openPlan() {
+    if (activeView === 'arma-tu-plan') window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    else { activeView = 'arma-tu-plan'; window.scrollTo({ top: 0 }); }
   }
 
   function clearFilters() {
@@ -433,8 +444,36 @@
   </button>
 {/snippet}
 
+{#snippet navBar()}
+  <header class="nav">
+    <div class="wrap nav-row">
+      <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
+      <nav class="nav-links" aria-label="Plantillas">
+        <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
+        <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
+        <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
+          <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
+          <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
+        </button>
+        <button type="button" class="btn solid" aria-current={activeView === 'arma-tu-plan' ? 'page' : undefined} onclick={openPlan}>Arma tu plan</button>
+      </div>
+    </div>
+  </header>
+{/snippet}
+
 {#if negocioId}
   <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
+{:else if activeView === 'arma-tu-plan'}
+  <!-- "Arma tu plan" lleva el mismo menú que la galería, fijo arriba. -->
+  <div class="gal nav-shell" class:switching data-theme={theme}>{@render navBar()}</div>
+  {#await previews['arma-tu-plan']()}
+    <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
+  {:then { default: Contratar }}
+    <Contratar onBack={() => showCatalog('all')} />
+  {/await}
 {:else if activeView !== 'catalog'}
   {#await previews[activeView]()}
     <div class="loading" role="status" aria-label="Cargando plantilla"><span></span></div>
@@ -443,23 +482,7 @@
   {/await}
 {:else}
   <div class="gal" class:switching data-theme={theme}>
-    <header class="nav">
-      <div class="wrap nav-row">
-        <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
-        <nav class="nav-links" aria-label="Plantillas">
-          <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
-          <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
-          <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
-        </nav>
-        <div class="nav-actions">
-          <button type="button" class="theme" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
-            <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
-            <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
-          </button>
-          <button type="button" class="btn solid" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan</button>
-        </div>
-      </div>
-    </header>
+    {@render navBar()}
 
     <section class="hero" bind:this={heroEl}>
       <!-- Las plantillas reales desfilan en un plano 3D; cada tarjeta abre su plantilla.
@@ -492,7 +515,7 @@
         </ul>
         <div class="hero-actions enter" style="--d:240ms">
           <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
-          <button type="button" class="btn origin lg" use:originFill onclick={() => (activeView = 'arma-tu-plan')}><span>Arma tu plan <ArrowRight size={18} /></span></button>
+          <button type="button" class="btn origin lg" use:originFill onclick={openPlan}><span>Arma tu plan <ArrowRight size={18} /></span></button>
         </div>
       </div>
 
@@ -582,7 +605,7 @@
     <footer class="foot">
       <div class="wrap foot-row">
         <span>OmniServ · Plantillas para negocios de servicios y comercio</span>
-        <button type="button" class="link" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan <ArrowRight size={15} /></button>
+        <button type="button" class="link" onclick={openPlan}>Arma tu plan <ArrowRight size={15} /></button>
       </div>
     </footer>
   </div>
@@ -648,6 +671,8 @@
     color-scheme: light;
   }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+  /* Solo la barra, fija arriba del plan. */
+  .gal.nav-shell { min-height: 0; position: sticky; top: 0; z-index: 50; }
   .gal.switching :global(*:not(.ico)) { transition: none !important; }
   .loading { min-height: 100vh; }
   .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
