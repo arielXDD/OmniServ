@@ -39,7 +39,8 @@ Este repositorio está en proceso de reconstrucción de seguridad y de la nueva 
 | -------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
 | `omniserv-api/`            | API Go 1.26 (Echo v4, pgx v5), monolito modular en `internal/modules/*` | `go build ./... && go vet ./...` · `go run ./cmd/api` |
 | `omniserv-api/migrations/` | Migraciones SQL numeradas (`NNN_nombre.up.sql` / `.down.sql`)          | la siguiente libre es la **022**                       |
-| `omniserv-web/`            | Panel web Svelte 5 + TS (pnpm) y POS Tauri 2 (`src-tauri/`)            | `pnpm dev` · `pnpm check`                             |
+| `omniserv-web/`            | Sitio público Svelte 5 + TS (pnpm): galería de plantillas (inicio) y "Arma tu plan" | `pnpm dev` (puerto 5173) · `pnpm check`  |
+| `omniserv-pos/`            | POS y gestión del negocio Svelte 5 + TS, panel `/plataforma` y app de escritorio Tauri 2 (`src-tauri/`) | `pnpm dev` (puerto 5174) · `pnpm check` |
 | `omniserv-servicios/`      | Vistas públicas de servicios / plantillas (Svelte)                     | `npm run dev`                                         |
 | `omniserv-mobile/`         | App Flutter                                                            | `flutter analyze` · `flutter run -d <id>`             |
 | raíz                       | `docker-compose.yml` (Postgres 16 + Redis), `.env` (no versionado)     | `docker compose up -d`                                |

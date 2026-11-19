@@ -1,8 +1,13 @@
 import { mount } from 'svelte';
-import App from './App.svelte';
-import Plataforma from './views/Plataforma.svelte';
+import GaleriaPlantillas from './views/GaleriaPlantillas.svelte';
+import NotFound from './views/NotFound.svelte';
 import './lib/app.css';
 
-// El panel del superadmin (PA.2) es una app aparte: no carga la sesión ni los datos del negocio.
-const isPlatform = location.pathname.replace(/\/+$/, '') === '/plataforma';
-mount(isPlatform ? Plataforma : App, { target: document.getElementById('app')! });
+// omniserv-web es solo la galería de plantillas y "Arma tu plan"; el POS vive en omniserv-pos.
+const path = location.pathname.replace(/\/+$/, '') || '/';
+const target = document.getElementById('app')!;
+if (path === '/' || path === '/index.html') {
+  mount(GaleriaPlantillas, { target });
+} else {
+  mount(NotFound, { target, props: { onHome: () => location.assign('/') } });
+}

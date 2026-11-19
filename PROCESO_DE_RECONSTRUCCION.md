@@ -545,6 +545,22 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 ---
 
+### 2026-11-18: Sesión · POS separado de la web pública
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): `omniserv-web` queda solo con la galería de plantillas (inicio) y "Arma tu plan"; el POS pasa a una carpeta propia.
+
+**Hecho**
+- Nueva carpeta `omniserv-pos/` (puerto 5174): `App.svelte` (login, caja, citas, clientes, inventario, reportes, ajustes), `/plataforma`, `lib/api|native|outbox` y la app de escritorio `src-tauri/` (con `git mv`, conserva historial; `devUrl` → 5174). Se copiaron los archivos compartidos (`types`, `format`, `offerings`, `app.css`, `NotFound`) y la vista "Ver Tienda Online" (`TiendaCliente` + `studioLook` + `StudioPanel`).
+- `omniserv-web`: la galería se monta directo en `/`; `?plan` (desde el POS) y `?contratacion=<pedido>` (regreso del pago, `APP_PUBLIC_URL`) abren "Arma tu plan"; otras rutas, "no encontrado". Se quitó "Volver al POS"; la barra lleva el logo de OmniServ.
+- El POS enlaza a la web con `VITE_WEB_URL` (por defecto `http://localhost:5173`). CI revisa ambos proyectos (matriz).
+- Verificado: `pnpm check` 0 errores en ambos; `/`, `?plan`, "Volver a plantillas", ruta inexistente, login del POS y `/plataforma` en 5174.
+
+**Pendiente / notas**
+- Las tareas **F2.6** (CSP en Tauri) y **F2.11** (POS con dispositivo enrolado) ahora se hacen en `omniserv-pos/`.
+- En producción la API solo acepta `https://<APP_DOMAIN>` (CORS en `internal/platform/server/server.go`): si el POS se publica en otro dominio hay que agregarlo. En desarrollo va por el proxy de Vite.
+- `TiendaCliente`, `types`, `format` y `offerings` quedan duplicados en ambos proyectos: un cambio en uno no llega al otro.
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

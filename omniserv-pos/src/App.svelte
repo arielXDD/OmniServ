@@ -20,24 +20,18 @@
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
   // Vistas pesadas fuera del paquete inicial: se descargan al abrirlas.
-  const loadContratar = () => import('./views/Contratar.svelte');
   const loadTienda = () => import('./views/TiendaCliente.svelte');
-  const loadGaleria = () => import('./views/GaleriaPlantillas.svelte');
-  // La galería se muestra con sus fuentes listas (máximo 1 s): evita el salto de texto al cambiar de fuente.
-  const fontsReady = () => Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1000))]);
-  const openGaleria = () => Promise.all([loadGaleria(), fontsReady()]).then(([m]) => m);
   import SectionSkeleton from './views/SectionSkeleton.svelte';
-  import GaleriaSkeleton from './views/GaleriaSkeleton.svelte';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
   let tab = $state<Tab>('inicio');
   let showStorefront = $state(false);
-  let showGallery = $state(false);
+  // Plantillas y "Arma tu plan" viven en omniserv-web, aparte del POS.
+  const WEB_URL = import.meta.env.VITE_WEB_URL || 'http://localhost:5173';
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
   let dataReady = $state(false);
-  let showPlan = $state(false);
 
   function isAppPath(path: string) {
     const clean = path.replace(/\/+$/, '') || '/';
@@ -126,7 +120,6 @@
   }
 
   onMount(async () => {
-    if (new URLSearchParams(location.search).get('contratacion')) showPlan = true;
     if (NativePOS.isNative()) {
       await NativePOS.init();
     }
@@ -142,9 +135,6 @@
     user = getUser();
     if (user) await loadAll();
     loading = false;
-    // Con el navegador libre se precarga la galería, para que abrirla sea inmediato.
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
-    idle(() => { loadGaleria().catch(() => {}); });
   });
 
   async function enterSession(data: LoginResponse) {
@@ -154,7 +144,6 @@
     mfaSetup = null;
     password = '';
     user = data.user;
-    showPlan = false;
     tab = data.user.role === 'cajero' ? 'pos' : 'inicio';
     notify(`Bienvenido, ${data.user.full_name}`);
     await loadAll();
@@ -564,18 +553,6 @@
   <NotFound onHome={goHome} />
 {:else if loading}
   <SectionSkeleton kind="inicio" frame />
-{:else if showPlan}
-  {#await loadContratar()}<SectionSkeleton kind="inicio" frame />{:then { default: Contratar }}<Contratar onBack={() => (showPlan = false)} />{/await}
-{:else if showGallery}
-  {#await openGaleria()}<GaleriaSkeleton />{:then { default: GaleriaPlantillas }}
-    <GaleriaPlantillas
-      {catalog}
-      {staff}
-      tenantName={tenant?.brand_name || tenant?.name || 'OmniServ Store'}
-      onBack={() => (showGallery = false)}
-      onOpenPlan={() => { showGallery = false; showPlan = true; }}
-    />
-  {/await}
 {:else if showStorefront}
   {#await loadTienda()}<SectionSkeleton kind="inicio" frame />{:then { default: TiendaCliente }}
     <TiendaCliente
@@ -632,8 +609,8 @@
         </form>
       {/if}
       <div style="display:flex;gap:8px;margin-top:10px;">
-        <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showPlan = true)}>Arma tu plan</button>
-        <button type="button" class="btn-outline plan-link" style="flex:1" onclick={() => (showGallery = true)}>Ver Plantillas 🎨</button>
+        <a class="btn-outline plan-link" style="flex:1" href="{WEB_URL}/?plan">Arma tu plan</a>
+        <a class="btn-outline plan-link" style="flex:1" href={WEB_URL}>Ver Plantillas 🎨</a>
       </div>
     </div>
   </div>
@@ -676,12 +653,12 @@
         {/if}
       </div>
       <div class="side-foot">
-        <button class="nav-item" onclick={() => (showPlan = true)} style="color:var(--text-main);font-weight:600;margin-bottom:4px">
+        <a class="nav-item" href="{WEB_URL}/?plan" target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sliders size={15} /> Arma tu plan / Contratar 📋
-        </button>
-        <button class="nav-item" onclick={() => (showGallery = true)} style="color:var(--text-main);font-weight:600;margin-bottom:4px">
+        </a>
+        <a class="nav-item" href={WEB_URL} target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sparkles size={15} /> Plantillas y Portales 🎨
-        </button>
+        </a>
         <button class="nav-item" onclick={() => (showStorefront = true)} style="color:var(--text-main);font-weight:600;margin-bottom:6px">
           <Store size={15} /> Ver Tienda Online 🛍️
         </button>
@@ -840,7 +817,7 @@
   .mfa-secret { display: block; padding: 10px; border: 1px solid var(--divider-subtle); border-radius: 4px; font-size: 14px; letter-spacing: 1px; word-break: break-all; text-align: center; user-select: all; }
   .mfa-link { font-size: 12px; text-align: center; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
-  .plan-link { width: 100%; margin-top: 14px; padding: 10px; }
+  .plan-link { width: 100%; margin-top: 14px; padding: 10px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .brand, .brand-side { display: flex; align-items: center; gap: 10px; }
   .brand { margin-bottom: 22px; }
   .brand h1, .brand-side h1 { font-size: 18px; font-weight: 800; }

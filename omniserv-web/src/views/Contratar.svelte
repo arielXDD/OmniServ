@@ -444,7 +444,7 @@
         <p>Cada servicio que marques se suma al total.</p>
       </div>
     </div>
-    <button type="button" class="btn-outline" onclick={onBack}>Volver al acceso</button>
+    <button type="button" class="btn-outline" onclick={onBack}>Volver a plantillas</button>
   </header>
 
   {#if step === 'done'}

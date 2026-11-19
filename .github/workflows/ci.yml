@@ -32,11 +32,14 @@ jobs:
           govulncheck ./...
 
   frontend-check:
-    name: SvelteKit / Web Typecheck & Lint
+    name: Svelte Typecheck (${{ matrix.app }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [omniserv-web, omniserv-pos]
     defaults:
       run:
-        working-directory: omniserv-web
+        working-directory: ${{ matrix.app }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4

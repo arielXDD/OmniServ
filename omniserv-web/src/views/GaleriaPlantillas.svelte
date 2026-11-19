@@ -6,21 +6,13 @@
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import TemplateMockup from './TemplateMockup.svelte';
   import {
-    ArrowRight, ArrowLeft, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
+    ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  interface Props {
-    catalog?: any[];
-    staff?: any[];
-    tenantName?: string;
-    onBack?: () => void;
-    onOpenPlan?: () => void;
-  }
-
-  let { catalog = [], staff = [], tenantName = 'OmniServ Store', onBack, onOpenPlan }: Props = $props();
-
   type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
-  let activeView = $state<ViewMode>('catalog');
+  // ?plan (desde el POS) o ?contratacion=<pedido> (regreso del pago) abren directo "Arma tu plan".
+  const q = new URLSearchParams(location.search);
+  let activeView = $state<ViewMode>(q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : 'catalog');
   let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let filterSurface = $state<'all' | 'phone' | 'web'>('all');
@@ -426,20 +418,7 @@
     filterCategory = 'all';
   }
 
-  function backToPos() {
-    if (onBack) onBack();
-    else window.location.assign('http://localhost:5173');
-  }
 </script>
-
-{#snippet brandMark()}
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="2.5" y="2.5" width="8.2" height="8.2" rx="2.2" />
-    <rect x="13.3" y="2.5" width="8.2" height="8.2" rx="2.2" />
-    <rect x="2.5" y="13.3" width="8.2" height="8.2" rx="2.2" />
-    <rect x="13.3" y="13.3" width="8.2" height="8.2" rx="2.2" opacity="0.45" />
-  </svg>
-{/snippet}
 
 {#snippet miniCard(t: (typeof templates)[number])}
   {@const cat = categoryOf(t.id)}
@@ -460,13 +439,13 @@
   {#await previews[activeView]()}
     <div class="loading" role="status" aria-label="Cargando plantilla"><span></span></div>
   {:then { default: Preview }}
-    <Preview onBack={() => (activeView = 'catalog')} />
+    <Preview onBack={() => { activeView = 'catalog'; history.replaceState({}, '', '/'); }} />
   {/await}
 {:else}
   <div class="gal" class:switching data-theme={theme}>
     <header class="nav">
       <div class="wrap nav-row">
-        <span class="brand"><span class="mark">{@render brandMark()}</span><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
+        <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">Plantillas</span></span>
         <nav class="nav-links" aria-label="Plantillas">
           <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
           <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
@@ -477,7 +456,6 @@
             <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
             <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
           </button>
-          <button type="button" class="btn ghost" onclick={backToPos} aria-label="Volver al POS"><ArrowLeft size={16} /> <span class="hide-sm">Volver al POS</span></button>
           <button type="button" class="btn solid" onclick={() => (activeView = 'arma-tu-plan')}>Arma tu plan</button>
         </div>
       </div>
@@ -717,8 +695,9 @@
   .nav-row { display: flex; align-items: center; gap: 24px; min-height: 64px; }
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; }
   .brand-sub { color: var(--ink-3); font-weight: 500; }
-  .mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--solid-bg); }
-  .mark :global(svg) { width: 17px; height: 17px; fill: var(--solid-ink); }
+  /* Logo de OmniServ (trazo negro): en tema oscuro se invierte a blanco. */
+  .mark { display: block; width: 34px; height: 34px; }
+  .gal:not([data-theme='light']) .mark { filter: invert(1); }
   .nav-links { display: flex; gap: 4px; margin-left: 8px; }
   .nav-links button {
     background: none; border: 0; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer;
