@@ -2894,17 +2894,18 @@
     .cart-dock { transition: none; }
   }
 
-  /* Botón "presionado" (estilo neo-brutalista): cada botón tiene una sombra dura y, al pasar el cursor
-     o presionarlo, se hunde justo esa distancia sobre su sombra. Va al final y con !important para
+  /* Botón "presionado" (estilo neo-brutalista): cada botón tiene una sombra dura y, al pasar el cursor,
+     presionarlo o quedar elegido, se hunde justo esa distancia sobre su sombra. Va al final y con !important para
      reemplazar los efectos de elevación que tenía cada botón por separado. */
-  button { --press: 4px; }
+  /* Incluye las tarjetas de módulo, que son <div role="button">. */
+  :is(button, [role='button']) { --press: 4px; }
   .btn-icon-counter, .btn-detail-eye, .pill-btn, .btn-close { --press: 2px; }
-  button:not(:disabled) {
+  :is(button:not(:disabled), [role='button']:not([aria-disabled='true'])) {
     box-shadow: var(--press) var(--press) 0 var(--press-c, #0f172a) !important;
     transition: translate 120ms ease, box-shadow 120ms ease, background-color 150ms, color 150ms, border-color 150ms !important;
   }
-  button:not(:disabled):hover,
-  button:not(:disabled):active {
+  /* Lo elegido (escala, giro, módulo, periodo, filtro) se queda hundido. */
+  :is(button:not(:disabled), [role='button']:not([aria-disabled='true'])):is(:hover, :active, [aria-pressed='true'], .active) {
     transform: none !important;
     translate: var(--press) var(--press);
     box-shadow: none !important;
@@ -2913,6 +2914,6 @@
   .carousel-nav-btn:not(:disabled):hover,
   .carousel-nav-btn:not(:disabled):active { transform: translateY(-50%) !important; }
   @media (prefers-reduced-motion: reduce) {
-    button:not(:disabled) { transition: none !important; }
+    :is(button, [role='button']) { transition: none !important; }
   }
 </style>
