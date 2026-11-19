@@ -472,7 +472,7 @@
   {#await previews['arma-tu-plan']()}
     <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
   {:then { default: Contratar }}
-    <Contratar onBack={() => showCatalog('all')} />
+    <Contratar onBack={() => showCatalog('all')} {theme} {switching} />
   {/await}
 {:else if activeView !== 'catalog'}
   {#await previews[activeView]()}
