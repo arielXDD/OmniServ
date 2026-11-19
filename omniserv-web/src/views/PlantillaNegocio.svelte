@@ -142,6 +142,10 @@
     Tag,
     Trash2,
   } from 'lucide-svelte';
+  import EditorTabs from '../lib/EditorTabs.svelte';
+
+  // En celular y tablet: se ve la vista previa o el editor, uno a la vez.
+  let editorTab = $state<'preview' | 'edit'>('preview');
 
   let { templateId, onBack }: { templateId: string; onBack: () => void } = $props();
 
@@ -436,7 +440,9 @@
     </div>
   </header>
 
-  <div class="studio-body">
+  <EditorTabs bind:tab={editorTab} />
+
+  <div class="studio-body" data-tab={editorTab}>
     <!-- Panel de Personalización Neo-Brutalist -->
     <aside class="customizer-panel">
       <div class="panel-section-head">
@@ -2110,9 +2116,12 @@
     }
     .customizer-panel {
       border-right: none;
-      border-bottom: 2px solid #0f172a;
       height: auto;
-      max-height: 460px;
+      max-height: none;
+    }
+    .studio-body[data-tab='preview'] .customizer-panel,
+    .studio-body[data-tab='edit'] .preview-stage {
+      display: none;
     }
     .preview-stage {
       height: auto;

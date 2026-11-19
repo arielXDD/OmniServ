@@ -268,7 +268,13 @@
     return out;
   }
 
-  const filteredTemplates = $derived(alternate(
+  // Las más compradas van primero (en su orden) y el resto se intercala web / teléfono.
+  const topFirst = <T extends { id: string; surface: 'phone' | 'web' }>(list: T[]): T[] => [
+    ...masVendidas.flatMap((id) => list.filter((t) => t.id === id)),
+    ...alternate(list.filter((t) => !masVendidas.includes(t.id))),
+  ];
+
+  const filteredTemplates = $derived(topFirst(
     templates.filter((t) => {
       const cat = categoryById[t.id];
       const q = searchQuery.trim().toLowerCase();
