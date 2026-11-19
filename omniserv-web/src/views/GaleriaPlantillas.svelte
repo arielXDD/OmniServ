@@ -542,17 +542,24 @@
           <ul class="grid">
             {#each filteredTemplates as t (t.id)}
               {@const cat = categoryOf(t.id)}
+              {@const Icon = cat.icon}
               <li animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
                 <button type="button" class="card" onclick={() => launch(t as any)}>
-                  <span class="card-stage">
+                  <span class="card-stage {cat.id}">
+                    <span class="card-side">{t.side === 'negocio' ? 'Para tu negocio' : 'Para tus clientes'}</span>
                     <TemplateMockup id={t.id} surface={t.surface} />
                   </span>
                   <span class="card-info">
-                    <span class="card-title">{t.name}</span>
-                    <span class="card-type">
-                      {#if t.surface === 'phone'}<Smartphone size={13} aria-hidden="true" /> Teléfono{:else}<Monitor size={13} aria-hidden="true" /> Web{/if}
-                      · {cat.title}
+                    <span class="card-meta">
+                      <span class="tile {cat.id}"><Icon size={14} aria-hidden="true" /></span>
+                      {cat.title}
+                      <span class="card-dev">
+                        {#if t.surface === 'phone'}<Smartphone size={13} aria-hidden="true" /> Teléfono{:else}<Monitor size={13} aria-hidden="true" /> Web{/if}
+                      </span>
                     </span>
+                    <span class="card-title">{t.name}</span>
+                    <span class="card-sum">{t.summary}</span>
+                    <span class="card-go">{('studio' in t && (t as any).studio) ? 'Personalizar' : 'Probar plantilla'} <ArrowRight size={15} aria-hidden="true" /></span>
                   </span>
                 </button>
               </li>
@@ -591,8 +598,8 @@
     --solid-ink: #0a0c10;
     --solid-hover: #e6e9ee;
     --solid-glow: rgba(255, 255, 255, 0.35);
-    --device-glow: rgba(76, 141, 255, 0.34);
-    --device-ring: rgba(147, 197, 253, 0.52);
+    --stage: #0e1218;
+    --card-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.7);
     --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
     --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
     --t-amber-bg: rgba(245, 158, 11, 0.14); --t-amber: #fbbf4b;
@@ -622,8 +629,8 @@
     --solid-ink: #ffffff;
     --solid-hover: #1e293b;
     --solid-glow: rgba(15, 23, 42, 0.45);
-    --device-glow: rgba(37, 99, 235, 0.22);
-    --device-ring: rgba(37, 99, 235, 0.42);
+    --stage: #f1f3f6;
+    --card-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.28);
     --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
     --t-green-bg: #ecfdf5; --t-green: #047857;
     --t-amber-bg: #fffbeb; --t-amber: #b45309;
@@ -809,61 +816,51 @@
   .pick select:hover { color: var(--accent); }
   .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 36px 26px; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 24px; }
   .grid li { display: flex; min-width: 0; }
+  /* Tarjeta: vista previa del dispositivo arriba y, abajo, qué es, qué hace y para quién. */
   .card {
-    display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-width: 0; text-align: center;
-    padding: 4px 0 0; background: transparent; border: 0; border-radius: var(--r);
+    display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; overflow: hidden;
+    padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
     font: inherit; color: inherit; cursor: pointer;
+    transition: transform 240ms var(--ease), border-color 200ms, box-shadow 240ms var(--ease);
   }
+  .card:hover { transform: translateY(-4px); border-color: var(--line-2); box-shadow: var(--card-shadow); }
+  .card:active { transform: translateY(-1px); }
   .card-stage {
-    position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
-    width: 100%; height: 224px; background: transparent; border: 0;
+    position: relative; display: flex; align-items: center; justify-content: center;
+    height: 236px; border-bottom: 1px solid var(--line);
+    background: radial-gradient(110% 80% at 50% 0%, var(--tint), transparent 75%), var(--stage);
   }
-  /* Halo de luz que se enciende detrás del dispositivo al pasar el cursor. */
-  .card-stage::before {
-    content: ''; position: absolute; inset: 12% 14%; z-index: -1; border-radius: 50%;
-    background: radial-gradient(circle, var(--device-glow) 0%, transparent 72%);
-    filter: blur(22px); opacity: 0; transform: scale(0.84);
-    transition: opacity 280ms var(--ease), transform 320ms var(--ease);
-    pointer-events: none;
+  .card-stage.comercio { --tint: var(--t-blue-bg); }
+  .card-stage.servicios { --tint: var(--t-green-bg); }
+  .card-stage.ventas { --tint: var(--t-amber-bg); }
+  .card-stage.digital { --tint: var(--t-gray-bg); }
+  .card-side {
+    position: absolute; top: 12px; left: 12px; z-index: 1; padding: 4px 9px; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line);
   }
-  .card:hover .card-stage::before,
-  .card:focus-visible .card-stage::before {
-    opacity: 1;
-    transform: scale(1.06);
-  }
-  .card-stage :global(.laptop-lid),
-  .card-stage :global(.phone) {
-    transition: border-color 260ms var(--ease), box-shadow 280ms var(--ease), transform 280ms var(--ease);
-  }
+  .card-stage :global(.laptop),
+  .card-stage :global(.phone) { transition: transform 320ms var(--ease); }
   .card:hover .card-stage :global(.laptop),
+  .card:hover .card-stage :global(.phone),
   .card:focus-visible .card-stage :global(.laptop),
-  .card:hover .card-stage :global(.phone),
-  .card:focus-visible .card-stage :global(.phone) {
-    transform: translateY(-6px) scale(1.03);
+  .card:focus-visible .card-stage :global(.phone) { transform: translateY(-5px); }
+  .card-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; min-width: 0; }
+  .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
+  .card-meta .tile { width: 24px; height: 24px; border-radius: 7px; }
+  .card-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--ink-3); }
+  .card-title { font-size: 1.06rem; font-weight: 680; letter-spacing: -0.015em; line-height: 1.3; color: var(--ink); }
+  .card-sum {
+    font-size: 0.9rem; line-height: 1.5; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .card:hover .card-stage :global(.laptop-lid),
-  .card:focus-visible .card-stage :global(.laptop-lid),
-  .card:hover .card-stage :global(.phone),
-  .card:focus-visible .card-stage :global(.phone) {
-    border-color: var(--device-ring);
-    box-shadow: 0 22px 46px -14px var(--device-glow), 0 0 26px -4px var(--device-glow);
+  .card-go {
+    margin-top: auto; padding-top: 6px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.88rem; font-weight: 600; color: var(--accent);
   }
-  .card:active .card-stage :global(.laptop),
-  .card:active .card-stage :global(.phone) {
-    transform: translateY(-2px) scale(1.01);
-  }
-  .card-info { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 8px; min-width: 0; }
-  .card-title {
-    font-size: 1.02rem; font-weight: 650; letter-spacing: -0.015em; line-height: 1.3; color: var(--ink);
-    transition: color 180ms var(--ease);
-  }
-  .card:hover .card-title { color: var(--accent); }
-  .card-type {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 0.82rem; font-weight: 500; color: var(--ink-3);
-  }
+  .card-go :global(svg) { transition: transform 240ms var(--ease); }
+  .card:hover .card-go :global(svg) { transform: translateX(4px); }
   .tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
   .mini .tile { width: 28px; height: 28px; border-radius: 8px; }
   .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
@@ -967,8 +964,8 @@
     .pick select { width: 100%; min-height: 44px; font-size: 16px; }
     .search { min-height: 44px; }
     .search input { font-size: 16px; }
-    .grid { grid-template-columns: 1fr; gap: 32px; }
-    .card-stage { height: 214px; }
+    .grid { grid-template-columns: 1fr; gap: 20px; }
+    .card-stage { height: 220px; }
     .clear, .link { min-height: 44px; }
   }
 
@@ -990,7 +987,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .enter, .stage, .track { animation: none; }
-    .btn, .card-stage::before, .card-stage :global(.laptop), .card-stage :global(.laptop-lid), .card-stage :global(.phone), .card-title, .mini, .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
-    .card:hover .card-stage :global(.laptop), .card:hover .card-stage :global(.phone), .btn:hover, .mini:hover { transform: none; }
+    .btn, .card, .card-go :global(svg), .card-stage :global(.laptop), .card-stage :global(.phone), .mini, .seg button, .seg-line, .search::after, .clear, .link, .theme .ico, .btn.origin::before { transition: none; }
+    .card:hover, .card:hover .card-stage :global(.laptop), .card:hover .card-stage :global(.phone), .card:hover .card-go :global(svg), .btn:hover, .mini:hover { transform: none; }
   }
 </style>
