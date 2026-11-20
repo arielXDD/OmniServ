@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:omniserv_mobile/shared/appearance.dart';
 import 'package:omniserv_mobile/main.dart';
 import 'package:omniserv_mobile/modules/owner/app_state.dart';
 
 void main() {
   testWidgets('la app vacía abre en la pantalla de activación', (tester) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(create: (_) => AppState(), child: const OmniServApp()),
+      MultiProvider(
+        providers: [ChangeNotifierProvider(create: (_) => AppState()), ChangeNotifierProvider(create: (_) => Appearance())],
+        child: const OmniServApp(),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Activa este teléfono'), findsOneWidget);
@@ -17,7 +21,10 @@ void main() {
 
   testWidgets('el código se formatea al escribir y se valida antes de enviarlo', (tester) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(create: (_) => AppState(), child: const OmniServApp()),
+      MultiProvider(
+        providers: [ChangeNotifierProvider(create: (_) => AppState()), ChangeNotifierProvider(create: (_) => Appearance())],
+        child: const OmniServApp(),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('code_field')), 'omni7kq4xm2p');

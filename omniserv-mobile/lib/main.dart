@@ -11,6 +11,7 @@ import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/core/config/env.dart';
 import 'package:omniserv_mobile/core/net/api_client.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
+import 'package:omniserv_mobile/shared/appearance.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ void main() async {
     return;
   }
   await api.init();
+  await appearance.load();
   await DeviceRuntime.cleanupLegacy();
   await BackgroundSync.init().catchError((_) {});
   // Si el servidor desvincula el teléfono, se borra su sesión y se vuelve a activar (M1.8).
@@ -39,8 +41,11 @@ void main() async {
     );
   };
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()),
+        ChangeNotifierProvider.value(value: appearance),
+      ],
       child: const OmniServApp(),
     ),
   );
@@ -76,11 +81,17 @@ class OmniServApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = context.watch<Appearance>();
     return MaterialApp(
       title: 'OmniServ',
       navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: OmniTheme.light(),
+      theme: OmniTheme.light(haptics: look.haptics),
+      // Letra más grande: se aplica sobre la escala que ya pida el sistema del teléfono.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(data: mq.copyWith(textScaler: look.scaler(mq.textScaler)), child: child!);
+      },
       home: const _Splash(),
     );
   }

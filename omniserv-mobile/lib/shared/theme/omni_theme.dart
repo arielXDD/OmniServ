@@ -25,7 +25,8 @@ class OmniColors {
 }
 
 class OmniTheme {
-  static ThemeData light() {
+  /// [haptics]: vibración o sonido corto al tocar botones y opciones (preferencia del teléfono).
+  static ThemeData light({bool haptics = true}) {
     final sans = GoogleFonts.plusJakartaSansTextTheme();
     final mono = GoogleFonts.jetBrainsMono();
     return ThemeData(
@@ -83,6 +84,7 @@ class OmniTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          enableFeedback: haptics,
           backgroundColor: OmniColors.ink,
           foregroundColor: Colors.white,
           elevation: 1,
@@ -93,6 +95,7 @@ class OmniTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          enableFeedback: haptics,
           foregroundColor: OmniColors.secondary,
           side: const BorderSide(color: OmniColors.dividerStrong),
           minimumSize: const Size(0, 44),
@@ -100,6 +103,9 @@ class OmniTheme {
           textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(enableFeedback: haptics)),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(enableFeedback: haptics)),
+      listTileTheme: ListTileThemeData(enableFeedback: haptics),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: OmniColors.ink,

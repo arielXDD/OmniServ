@@ -6,6 +6,7 @@ import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/shared/utils/format.dart';
 import 'package:omniserv_mobile/shared/widgets/widgets.dart';
+import 'package:omniserv_mobile/shared/appearance.dart';
 import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
 
 class AjustesScreen extends StatelessWidget {
@@ -158,6 +159,11 @@ class AjustesScreen extends StatelessWidget {
           _InfoTile(label: 'Versión de app', value: '1.0.0+1'),
 
           const SizedBox(height: 24),
+          const Kicker('Apariencia'),
+          const SizedBox(height: 4),
+          const _AppearanceSwitches(),
+
+          const SizedBox(height: 24),
           const Kicker('Sesión'),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -214,4 +220,35 @@ class _InfoTile extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Letra más grande y vibración al tocar; se guardan en este teléfono.
+class _AppearanceSwitches extends StatelessWidget {
+  const _AppearanceSwitches();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.watch<Appearance>();
+    return Column(
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Letra más grande', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          subtitle: const Text('Agranda los textos de toda la app', style: TextStyle(fontSize: 12)),
+          value: look.bigText,
+          activeThumbColor: OmniColors.ink,
+          onChanged: look.setBigText,
+        ),
+        const Hairline(),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Vibrar al tocar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          subtitle: const Text('Respuesta corta al tocar botones y opciones', style: TextStyle(fontSize: 12)),
+          value: look.haptics,
+          activeThumbColor: OmniColors.ink,
+          onChanged: look.setHaptics,
+        ),
+      ],
+    );
+  }
 }
