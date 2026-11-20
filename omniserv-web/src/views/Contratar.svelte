@@ -611,6 +611,7 @@
           <input id="pay-business-name" bind:value={businessName} required minlength="2" maxlength="80" />
         </div>
         {#if payError}<p class="pay-error">{payError}</p>{/if}
+        <p class="note legal-note">Al pagar aceptas los <a href="/terminos" target="_blank" rel="noopener">Términos de uso</a> y el <a href="/privacidad" target="_blank" rel="noopener">Aviso de privacidad</a>.</p>
         <button class="btn-solid continue" type="submit" disabled={paying || confirming}>
           {paying ? 'Conectando con Mercado Pago…' : confirming ? 'Confirmando el pago…' : 'Pagar con Mercado Pago'}
         </button>
@@ -2136,6 +2137,7 @@
     padding: 16px;
     border-radius: var(--r);
   }
+  .legal-note a { color: var(--accent); font-weight: 600; }
   .custom label, .pay-card label { font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
   .custom input, .custom textarea, .pay-card input {
     border: 1px solid var(--line-2);

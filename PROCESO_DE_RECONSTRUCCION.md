@@ -579,6 +579,24 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - `omniserv-pos/src/lib/offerings.ts` conserva los nombres viejos de los módulos (está duplicado).
 - La miniatura de "Apartados para recoger" sale en blanco (no se tocó en esta sesión).
 
+### 2026-11-19: Sesión · Páginas legales, aviso de cookies y 404
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): términos de uso, aviso de privacidad, política de cookies y página 404.
+
+**Hecho**
+- `/terminos`, `/privacidad` y `/cookies` (`views/Legal.svelte`, textos en `lib/legal.ts`), basados en lo que el sitio y la API guardan de verdad: correo, nombre y negocio al contratar; cobro en Mercado Pago sin datos de tarjeta; IP para seguridad; almacenamiento local en lugar de cookies; Google Fonts como tercero.
+- Aviso informativo de almacenamiento (`AvisoCookies.svelte`) en todas las páginas, salvo `/cookies`: no hay nada que aceptar porque no se usa rastreo; recuerda que ya se leyó.
+- La 404 ya existía; se rehízo con el tema compartido (claro/oscuro).
+- Enlaces legales en el pie de la galería y frase "Al pagar aceptas…" en el formulario de pago.
+- Tema inicial compartido en `lib/theme.ts`.
+- Verificado: `pnpm check` 0 errores, `pnpm test` en verde; capturas de privacidad, 404 e inicio en claro/escritorio y oscuro/celular; el aviso no vuelve tras "Entendido".
+
+**Pendiente / notas**
+- **Llenar `EMPRESA` en `omniserv-web/src/lib/legal.ts`** (razón social, domicilio, correo, ciudad de jurisdicción) y que un abogado revise los textos antes de publicar.
+- En producción, el hosting debe servir `index.html` para `/terminos`, `/privacidad`, `/cookies` y cualquier ruta desconocida (fallback de SPA).
+- Si se agrega analítica, hay que pedir consentimiento antes de activarla y actualizar `/cookies`.
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

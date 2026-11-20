@@ -5,6 +5,7 @@
   import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
   import { templates as planTemplates, offerings, offeringById, verticalById } from '../lib/offerings';
   import { money } from '../lib/format';
+  import { THEME_KEY, initialTheme } from '../lib/theme';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import TemplateMockup from './TemplateMockup.svelte';
   import {
@@ -314,14 +315,6 @@
   const ms = (n: number) => (reduceMotion ? 0 : n);
 
   // Tema claro u oscuro: lo elegido se guarda; la primera vez sigue al sistema.
-  const THEME_KEY = 'omniserv-galeria-tema';
-  function initialTheme(): 'light' | 'dark' {
-    try {
-      const saved = localStorage.getItem(THEME_KEY);
-      if (saved === 'light' || saved === 'dark') return saved;
-    } catch { /* almacenamiento bloqueado: se usa el del sistema */ }
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
   let theme = $state<'light' | 'dark'>(initialTheme());
   // Cambio de tema como gota: dentro de un círculo que nace del botón ya se ve la página con el tema
   // nuevo y fuera sigue la anterior (View Transitions). Sin capas de color encima: nunca hay gris ni vacío.
@@ -699,7 +692,14 @@
           <button type="button" class="link" onclick={() => scrollToId('como-funciona')}>Cómo funciona</button>
           <button type="button" class="link" onclick={openPlan}>Arma tu plan</button>
         </nav>
-        <p class="foot-copy">© {new Date().getFullYear()} OmniServ</p>
+        <div class="foot-copy">
+          <span>© {new Date().getFullYear()} OmniServ</span>
+          <nav class="foot-legal" aria-label="Legal">
+            <a href="/terminos">Términos de uso</a>
+            <a href="/privacidad">Aviso de privacidad</a>
+            <a href="/cookies">Cookies</a>
+          </nav>
+        </div>
       </div>
     </footer>
   </div>
@@ -1005,7 +1005,11 @@
   .foot-brand .brand { color: var(--ink); }
   .foot-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
   .foot .link { margin-top: 0; min-height: 44px; }
-  .foot-copy { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+  .foot-copy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 8px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+  .foot-legal { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  .foot-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-3); text-decoration: none; }
+  .foot-legal a:hover { color: var(--ink); text-decoration: underline; }
+  .foot-legal a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Tablet y celular (vertical): título arriba, ventana abierta al centro para apreciar el desfile 3D,
      indicadores y los dos botones empujados hasta el final del hero. */
