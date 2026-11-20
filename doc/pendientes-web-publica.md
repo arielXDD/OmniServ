@@ -1,0 +1,42 @@
+# Pendientes de la web pública (omniserv-web)
+
+Lo que falta llenar o decidir antes de publicar el sitio. Marca cada punto con `[x]` al terminarlo.
+
+_Creado: 19 de noviembre de 2026._
+
+## 1. Datos de la empresa (obligatorio)
+
+Archivo: `omniserv-web/src/lib/legal.ts`, constante `EMPRESA`. Al llenarla se actualizan las tres páginas legales.
+
+- [ ] `razonSocial`: razón social del responsable (hoy dice `[Razón social del responsable]`).
+- [ ] `domicilio`: domicilio fiscal completo.
+- [ ] `correo`: correo de contacto para privacidad, derechos ARCO y cancelaciones.
+- [ ] `ciudadJurisdiccion`: ciudad y estado de los tribunales para controversias.
+- [ ] Cambiar `ACTUALIZADO` a la fecha en que se publiquen los textos.
+
+## 2. Revisión legal
+
+Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe revisarlos un abogado.
+
+- [ ] **Aviso de privacidad** (`/privacidad`): datos recabados, finalidades, terceros (Mercado Pago, hospedaje, correo) y derechos ARCO con plazo de 20 días hábiles.
+- [ ] **Términos de uso** (`/terminos`). Hay que decidir:
+  - [ ] Política de cancelación. La propuesta: se puede cancelar cuando sea, el servicio sigue hasta el fin del periodo pagado y no hay reembolsos proporcionales.
+  - [ ] Límite de responsabilidad. La propuesta: lo pagado en los últimos 3 meses.
+  - [ ] Si se aceptan los términos con la frase actual del formulario de pago ("Al pagar aceptas…") o con una casilla obligatoria.
+- [ ] **Política de cookies** (`/cookies`): confirmar que la lista de lo que se guarda sigue siendo cierta.
+
+## 3. Hosting en producción
+
+- [ ] El servidor debe responder con `index.html` en `/terminos`, `/privacidad`, `/cookies` y en cualquier ruta desconocida (fallback de SPA). Así esas rutas y la 404 funcionan. Hoy el repo no tiene configuración de hosting; en desarrollo ya funciona con Vite.
+- [ ] Opcional: que las rutas desconocidas respondan con estado HTTP 404 real.
+
+## 4. Si el sitio cambia
+
+- [ ] Si se agrega analítica, píxeles o cualquier rastreo, hay que pedir consentimiento antes de activarlo. Además hay que convertir `AvisoCookies.svelte` en un aviso con aceptar y rechazar, y actualizar `/cookies` y `/privacidad`.
+- [ ] Opcional: alojar las tipografías en el propio sitio para que Google Fonts deje de recibir la IP de los visitantes. Si se hace, hay que quitar ese punto de `/cookies`.
+
+## 5. Otros pendientes del rediseño
+
+- [ ] `omniserv-pos/src/lib/offerings.ts` es una copia y conserva los nombres viejos de los módulos ("Escaparate y Catálogo Web", etc.): hay que igualarlos con `omniserv-web`.
+- [ ] La miniatura de la plantilla "Apartados para recoger" sale en blanco en el catálogo.
+- [ ] El aviso de cookies toma el tema al cargar: si se cambia el tema con el aviso abierto, se queda con el anterior hasta cerrarlo (menor).
