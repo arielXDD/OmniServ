@@ -540,7 +540,7 @@
   <button type="button" class="mini" tabindex="-1" onclick={() => launch(t as any)}>
     <span class="mini-top">
       <span class="tile {cat.id}"><Icon size={15} /></span>
-      <span class="mini-meta">{cat.title} · {t.surface === 'phone' ? 'Teléfono' : 'Web'}</span>
+      <span class="mini-meta"><span class="cat-name {cat.id}">{cat.title}</span> · {t.surface === 'phone' ? 'Teléfono' : 'Web'}</span>
     </span>
     <span class="mini-title">{t.name}</span>
     <span class="mini-go">{('studio' in t && (t as any).studio) ? 'Personalizar' : 'Probar'} <ArrowRight size={13} /></span>
@@ -698,7 +698,7 @@
                   <span class="card-info">
                     <span class="card-meta">
                       <span class="tile {cat.id}"><Icon size={14} aria-hidden="true" /></span>
-                      {cat.title}
+                      <span class="cat-name {cat.id}">{cat.title}</span>
                       <span class="card-dev">
                         {#if t.surface === 'phone'}<Smartphone size={13} aria-hidden="true" /> Teléfono{:else}<Monitor size={13} aria-hidden="true" /> Web{/if}
                       </span>
@@ -1026,6 +1026,11 @@
   .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
   .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
   .tile.digital { background: var(--t-teal-bg); color: var(--t-teal); }
+  /* El nombre de la categoría lleva el mismo color que su ícono. */
+  .cat-name.comercio { color: var(--t-blue); }
+  .cat-name.servicios { color: var(--t-green); }
+  .cat-name.ventas { color: var(--t-amber); }
+  .cat-name.digital { color: var(--t-teal); }
 
   .empty { display: grid; justify-items: start; gap: 12px; padding: 32px 0; color: var(--ink-2); }
   .empty p { margin: 0; }
