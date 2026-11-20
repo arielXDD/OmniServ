@@ -1,40 +1,13 @@
 <script lang="ts">
-  import {
-    Package,
-    Search,
-    Download,
-    FileText,
-    ArrowLeft,
-    CheckCircle2,
-    Building2,
-    DollarSign,
-    Layers,
-    ShoppingCart,
-    Plus,
-    Minus,
-    Trash2,
-    Send,
-    Truck,
-    Shield,
-    TrendingDown,
-    Boxes,
-    FileSpreadsheet,
-    Mail,
-    Phone,
-    User,
-    Eye,
-    X
-  } from 'lucide-svelte';
+  import { ArrowLeft, Search, Plus, Minus, Trash2, X, Check, ArrowRight } from 'lucide-svelte';
   import StudioPanel from '../lib/StudioPanel.svelte';
   import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
-  interface Props {
-    onBack?: () => void;
-  }
-
+  // Plantilla "Catálogo mayorista y cotizador": precios por volumen, ficha técnica y solicitud de cotización.
+  // Productos, precios y existencias son de ejemplo.
+  interface Props { onBack?: () => void }
   let { onBack }: Props = $props();
 
-  // --- Personalización de plantilla ---
   const featureCatalog = [
     { id: 'buscador', label: 'Buscador y filtros por categoría' },
     { id: 'escala', label: 'Escala de precios por volumen' },
@@ -42,10 +15,10 @@
   ];
   const storageKey = 'omniserv.plantilla.catalogo-b2b';
   const defaultLook: Look = {
-    font: 'sans', palette: 'violet', ink: '#1e1b2e', paper: '#f8fafc', accent: '#7c3aed',
-    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
-    businessName: 'OmniServ B2B Distribución',
-    tagline: 'Catálogo de Mayoreo con Escala de Descuentos por Volumen',
+    font: 'spacegrotesk', palette: 'omniserv', ink: '#111820', paper: '#eff1f2', accent: '#111820',
+    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
+    businessName: 'Distribuidora Norte',
+    tagline: 'Ferretería y material eléctrico al mayoreo',
     logo: '', cover: '',
     features: { buscador: true, escala: true, ficha: true },
   };
@@ -54,1680 +27,485 @@
   const on = (id: string) => look.features[id] !== false;
   function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
-  interface PriceTier {
-    minQty: number;
-    unitPrice: number;
-    discountPct: number;
-  }
-
-  interface B2BProduct {
-    id: string;
-    sku: string;
-    name: string;
-    category: 'ferreteria' | 'refacciones' | 'electricidad' | 'plomeria';
-    description: string;
-    imageUrl: string;
-    packaging: string; // ej. Caja con 50 piezas
-    stockAvailable: number;
-    minOrderQty: number;
-    retailPrice: number;
-    priceTiers: PriceTier[];
-    specSheet: {
-      material: string;
-      brand: string;
-      origin: string;
-      warranty: string;
-    };
-  }
-
-  const b2bCatalog: B2BProduct[] = [
+  type Tier = { minQty: number; unitPrice: number };
+  type Category = 'herramienta' | 'plomeria' | 'electrico';
+  type Product = {
+    id: string; sku: string; name: string; category: Category; description: string; image: string; alt: string;
+    packaging: string; step: number; stock: number; retail: number; tiers: Tier[];
+    spec: [string, string][];
+  };
+  const categories: { id: 'todos' | Category; label: string }[] = [
+    { id: 'todos', label: 'Todo' },
+    { id: 'herramienta', label: 'Herramienta' },
+    { id: 'plomeria', label: 'Plomería' },
+    { id: 'electrico', label: 'Eléctrico' },
+  ];
+  const catalog: Product[] = [
     {
-      id: 'b2b-1',
-      sku: 'DISC-CORTE-115',
-      name: 'Disco de Corte Fino para Metal 4-1/2" (115mm x 1.0mm)',
-      category: 'ferreteria',
-      description: 'Disco abrasivo de óxido de aluminio reforzado con doble malla de fibra de vidrio. Alto rendimiento para acero y acero inoxidable.',
-      imageUrl: 'https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?auto=format&fit=crop&w=800&q=80',
-      packaging: 'Caja con 50 unidades',
-      stockAvailable: 2400,
-      minOrderQty: 50,
-      retailPrice: 28.00,
-      priceTiers: [
-        { minQty: 50, unitPrice: 22.50, discountPct: 20 },
-        { minQty: 250, unitPrice: 18.00, discountPct: 35 },
-        { minQty: 1000, unitPrice: 14.50, discountPct: 48 }
-      ],
-      specSheet: {
-        material: 'Óxido de Aluminio Grano 60',
-        brand: 'OmniForce Pro',
-        origin: 'México',
-        warranty: '12 meses contra defectos de fabricación'
-      }
+      id: 'pinza', sku: 'HN-PZ-08', name: 'Pinza de electricista 8"', category: 'herramienta',
+      description: 'Acero al cromo-vanadio, mango bimaterial aislado a 1000 V y corte de alambre hasta 2.5 mm.',
+      image: '/plantillas/fotos/ferre-pinzas.webp', alt: 'Pinzas de varios tipos colgadas en un exhibidor',
+      packaging: 'Caja con 12', step: 12, stock: 1440, retail: 189,
+      tiers: [{ minQty: 12, unitPrice: 142 }, { minQty: 72, unitPrice: 126 }, { minQty: 240, unitPrice: 112 }],
+      spec: [['Material', 'Acero Cr-V forjado'], ['Aislamiento', '1000 V'], ['Largo', '203 mm'], ['Garantía', '1 año']],
     },
     {
-      id: 'b2b-2',
-      sku: 'ACEITE-SINT-5W30',
-      name: 'Aceite de Motor 100% Sintético 5W-30 (Garrafa 5L)',
-      category: 'refacciones',
-      description: 'Lubricante sintético de alto desempeño con certificación API SP / ILSAC GF-6A. Protección avanzada contra el desgaste y ahorro de combustible.',
-      imageUrl: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=80',
-      packaging: 'Caja master con 4 garrafas de 5L',
-      stockAvailable: 320,
-      minOrderQty: 4,
-      retailPrice: 780.00,
-      priceTiers: [
-        { minQty: 4, unitPrice: 620.00, discountPct: 20 },
-        { minQty: 24, unitPrice: 540.00, discountPct: 30 },
-        { minQty: 80, unitPrice: 485.00, discountPct: 38 }
-      ],
-      specSheet: {
-        material: 'Bases Sintéticas Grupo III + Aditivos Anti-fricción',
-        brand: 'LubeMax Ultra',
-        origin: 'Estados Unidos',
-        warranty: 'Certificado de lote vigente'
-      }
+      id: 'manguera', sku: 'PL-MF-40', name: 'Manguera flexible para lavabo 40 cm', category: 'plomeria',
+      description: 'Malla de acero inoxidable, conexión 1/2" × 1/2" con empaque incluido. Presión de trabajo 10 bar.',
+      image: '/plantillas/fotos/ferre-mangueras.webp', alt: 'Mangueras flexibles enrolladas en un muro de exhibición',
+      packaging: 'Bolsa con 25', step: 25, stock: 3200, retail: 68,
+      tiers: [{ minQty: 25, unitPrice: 49 }, { minQty: 150, unitPrice: 43 }, { minQty: 500, unitPrice: 38 }],
+      spec: [['Malla', 'Acero inoxidable 304'], ['Conexión', '1/2" × 1/2"'], ['Presión', '10 bar'], ['Garantía', '2 años']],
     },
     {
-      id: 'b2b-3',
-      sku: 'CABLE-THW-12AWG',
-      name: 'Carrete Cable Eléctrico THW-LS Calibre 12 AWG (100m)',
-      category: 'electricidad',
-      description: 'Conductor de cobre suave 100% puro con aislamiento de PVC antiflama, resistente a 90°C y baja emisión de humos densos.',
-      imageUrl: 'https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?auto=format&fit=crop&w=800&q=80',
-      packaging: 'Carrete individual 100 metros',
-      stockAvailable: 150,
-      minOrderQty: 2,
-      retailPrice: 1150.00,
-      priceTiers: [
-        { minQty: 2, unitPrice: 920.00, discountPct: 20 },
-        { minQty: 10, unitPrice: 810.00, discountPct: 29 },
-        { minQty: 50, unitPrice: 725.00, discountPct: 37 }
-      ],
-      specSheet: {
-        material: 'Cobre Electrolítico 99.99%',
-        brand: 'VoltPro Industrial',
-        origin: 'México (NOM-001-SEDE)',
-        warranty: '5 años de vida útil certificada'
-      }
+      id: 'juego', sku: 'HN-JG-48', name: 'Juego de herramienta mixto, 48 piezas', category: 'herramienta',
+      description: 'Llaves combinadas, desarmadores, pinzas, nivel y brocas en estuche rígido. Para mostrador o kit de obra.',
+      image: '/plantillas/fotos/ferre-herramientas.webp', alt: 'Herramientas de mano ordenadas sobre una superficie clara',
+      packaging: 'Caja con 4', step: 4, stock: 160, retail: 1290,
+      tiers: [{ minQty: 4, unitPrice: 985 }, { minQty: 20, unitPrice: 910 }, { minQty: 60, unitPrice: 845 }],
+      spec: [['Piezas', '48'], ['Estuche', 'Polipropileno rígido'], ['Llaves', '8 a 19 mm'], ['Garantía', '1 año']],
     },
     {
-      id: 'b2b-4',
-      sku: 'VALVULA-ESF-34',
-      name: 'Válvula de Esfera Roscable Latón Forjado 3/4" NPT',
-      category: 'plomeria',
-      description: 'Paso completo, cuerpo de latón niquelado resistente a corrosión con sello de PTFE. Presión de trabajo 600 WOG.',
-      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
-      packaging: 'Caja con 20 piezas',
-      stockAvailable: 600,
-      minOrderQty: 20,
-      retailPrice: 145.00,
-      priceTiers: [
-        { minQty: 20, unitPrice: 112.00, discountPct: 22 },
-        { minQty: 100, unitPrice: 94.00, discountPct: 35 },
-        { minQty: 400, unitPrice: 79.00, discountPct: 45 }
-      ],
-      specSheet: {
-        material: 'Latón CW617N Forjado',
-        brand: 'HydroFlow Pro',
-        origin: 'Italia / México',
-        warranty: '3 años de garantía hidrostática'
-      }
-    }
+      id: 'lampara', sku: 'EL-LD-18', name: 'Lámpara LED de techo 18 W', category: 'electrico',
+      description: 'Luz blanca neutra 4000 K, 1600 lm, base de aluminio y difusor opalino. Instalación sobre caja de registro.',
+      image: '/plantillas/fotos/ferre-lamparas.webp', alt: 'Pasillo de tienda con lámparas encendidas en los anaqueles',
+      packaging: 'Caja con 10', step: 10, stock: 820, retail: 249,
+      tiers: [{ minQty: 10, unitPrice: 189 }, { minQty: 60, unitPrice: 168 }, { minQty: 200, unitPrice: 151 }],
+      spec: [['Potencia', '18 W'], ['Flujo', '1600 lm'], ['Temperatura', '4000 K'], ['Garantía', '2 años']],
+    },
   ];
 
-  interface QuoteLine {
-    product: B2BProduct;
-    quantity: number;
+  const peso = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+  const tierFor = (p: Product, qty: number) => [...p.tiers].reverse().find((t) => qty >= t.minQty) ?? p.tiers[0];
+  const off = (p: Product, t: Tier) => Math.round((1 - t.unitPrice / p.retail) * 100);
+
+  let category = $state<'todos' | Category>('todos');
+  let query = $state('');
+  let lines = $state<{ id: string; qty: number }[]>([]);
+  let drawer = $state(false);
+  let detail = $state<Product | null>(null);
+  let folio = $state('');
+  let company = $state('');
+  let rfc = $state('');
+  let contact = $state('');
+  let email = $state('');
+  let city = $state('');
+  let notes = $state('');
+  let errors = $state<Record<string, string>>({});
+
+  const visible = $derived(catalog.filter((p) => {
+    const q = query.trim().toLowerCase();
+    return (category === 'todos' || p.category === category) && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+  }));
+  const quote = $derived(lines.map((l) => {
+    const p = catalog.find((x) => x.id === l.id)!;
+    const t = tierFor(p, l.qty);
+    const next = p.tiers.find((x) => x.minQty > l.qty);
+    return { p, qty: l.qty, t, next };
+  }));
+  const subtotal = $derived(quote.reduce((s, l) => s + l.t.unitPrice * l.qty, 0));
+  const savings = $derived(quote.reduce((s, l) => s + (l.p.retail - l.t.unitPrice) * l.qty, 0));
+  const units = $derived(lines.reduce((s, l) => s + l.qty, 0));
+
+  function add(p: Product) {
+    const l = lines.find((x) => x.id === p.id);
+    if (l) l.qty += p.step;
+    else lines.push({ id: p.id, qty: p.step });
+    drawer = true;
   }
-
-  let selectedCategory = $state<string>('todos');
-  let searchQuery = $state('');
-  let quoteLines = $state<QuoteLine[]>([]);
-  let isQuoteDrawerOpen = $state(false);
-  let quoteSent = $state(false);
-  let quoteFolio = $state('');
-
-  // Formulario corporativo B2B
-  let companyName = $state('');
-  let rfcTaxId = $state('');
-  let contactName = $state('');
-  let contactEmail = $state('');
-  let contactPhone = $state('');
-  let deliveryCity = $state('');
-  let quoteNotes = $state('');
-
-  // Modal de Ficha Técnica
-  let selectedDetailProduct = $state<B2BProduct | null>(null);
-
-  const filteredCatalog = $derived(
-    b2bCatalog.filter(p => {
-      const matchCat = selectedCategory === 'todos' || p.category === selectedCategory;
-      const matchSearch = !searchQuery ||
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.specSheet.brand.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchCat && matchSearch;
-    })
-  );
-
-  function getEffectivePrice(product: B2BProduct, qty: number): { price: number; discountPct: number } {
-    let bestTier = product.priceTiers[0];
-    for (const tier of product.priceTiers) {
-      if (qty >= tier.minQty) {
-        bestTier = tier;
-      }
-    }
-    return { price: bestTier.unitPrice, discountPct: bestTier.discountPct };
+  function setQty(id: string, qty: number) {
+    if (qty <= 0) lines = lines.filter((l) => l.id !== id);
+    else lines = lines.map((l) => (l.id === id ? { ...l, qty } : l));
   }
-
-  const quoteSubtotal = $derived(
-    quoteLines.reduce((sum, line) => {
-      const { price } = getEffectivePrice(line.product, line.quantity);
-      return sum + price * line.quantity;
-    }, 0)
-  );
-
-  const quoteTax = $derived(quoteSubtotal * 0.16);
-  const quoteTotal = $derived(quoteSubtotal + quoteTax);
-  const totalVolumeUnits = $derived(quoteLines.reduce((sum, line) => sum + line.quantity, 0));
-
-  function addProductToQuote(product: B2BProduct, qty: number = product.minOrderQty) {
-    const existing = quoteLines.find(l => l.product.id === product.id);
-    if (existing) {
-      existing.quantity += qty;
-    } else {
-      quoteLines = [...quoteLines, { product, quantity: qty }];
-    }
-    isQuoteDrawerOpen = true;
-  }
-
-  function updateLineQty(productId: string, newQty: number) {
-    const prod = b2bCatalog.find(p => p.id === productId);
-    if (!prod) return;
-    if (newQty < prod.minOrderQty) {
-      removeLine(productId);
-      return;
-    }
-    quoteLines = quoteLines.map(l => l.product.id === productId ? { ...l, quantity: newQty } : l);
-  }
-
-  function removeLine(productId: string) {
-    quoteLines = quoteLines.filter(l => l.product.id !== productId);
-  }
-
-  function handleSendQuote(e: Event) {
+  function send(e: SubmitEvent) {
     e.preventDefault();
-    if (quoteLines.length === 0 || !companyName || !contactEmail) return;
-    quoteFolio = 'COT-B2B-' + Math.floor(100000 + Math.random() * 900000);
-    quoteSent = true;
-    isQuoteDrawerOpen = false;
+    const next: Record<string, string> = {};
+    if (company.trim().length < 2) next.company = 'Escribe la razón social o el nombre comercial.';
+    if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/i.test(rfc.trim())) next.rfc = 'Escribe un RFC válido (12 o 13 caracteres).';
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) next.email = 'Escribe un correo válido.';
+    errors = next;
+    if (Object.keys(next).length) return;
+    folio = `COT-${2400 + units}`;
+    drawer = false;
   }
-
-  function resetNewQuote() {
-    quoteSent = false;
-    quoteLines = [];
-    companyName = '';
-    rfcTaxId = '';
-    contactName = '';
-    contactEmail = '';
-    contactPhone = '';
-    deliveryCity = '';
-    quoteNotes = '';
+  function restart() {
+    folio = '';
+    lines = [];
   }
 </script>
 
-<div class="b2b-layout" style={lookStyle(look)} {...lookData(look)}>
-  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar catálogo B2B" />
-  <!-- Top Navigation -->
-  <header class="b2b-header">
-    <div class="header-inner">
-      <div class="header-left">
-        {#if onBack}
-          <button type="button" class="btn-back" onclick={onBack}>
-            <ArrowLeft size={16} />
-            <span>Volver</span>
-          </button>
-        {/if}
-        <div class="b2b-brand">
-          <div class="b2b-logo">
-            {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Building2 size={22} />{/if}
-          </div>
-          <div>
-            <div class="brand-row">
-              <span class="brand-name">{look.businessName || 'OmniServ B2B Distribución'}</span>
-              <span class="badge-enterprise">PLAN EMPRESARIAL / MAYORISTA</span>
-            </div>
-            <p class="brand-sub">{look.tagline}</p>
-          </div>
-        </div>
-      </div>
+<svelte:head>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" />
+</svelte:head>
 
-      <div class="header-right">
-        <button
-          type="button"
-          class="btn-quote-cart"
-          onclick={() => (isQuoteDrawerOpen = true)}
-        >
-          <FileText size={18} />
-          <span>Mi Cotización ({totalVolumeUnits} u.)</span>
-          {#if quoteLines.length > 0}
-            <span class="quote-pill">${Math.round(quoteTotal).toLocaleString()}</span>
-          {/if}
-        </button>
-      </div>
+<div class="norte" style={lookStyle(look)} {...lookData(look)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar catálogo mayorista" />
+
+  {#if onBack}
+    <div class="demo">
+      <button type="button" onclick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+      <span>Plantilla de ejemplo · Catálogo mayorista y cotizador</span>
+    </div>
+  {/if}
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <span class="brand">
+        {#if look.logo}<img src={look.logo} alt="" class="brand-logo" />{:else}<span class="mark" aria-hidden="true"></span>{/if}
+        {look.businessName}
+      </span>
+      <nav class="links" aria-label="Secciones">
+        <a href="#catalogo">Catálogo</a>
+        <a href="#como">Cómo comprar</a>
+      </nav>
+      <button type="button" class="quote-btn" onclick={() => (drawer = true)}>
+        Cotización <span class="count">{lines.length}</span>
+      </button>
     </div>
   </header>
 
-  <!-- Quote Confirmed Screen -->
-  {#if quoteSent}
-    <div class="success-wrap">
-      <div class="success-box">
-        <div class="success-icon-box">
-          <CheckCircle2 size={48} color="#16a34a" />
-        </div>
-        <span class="badge-sent">SOLICITUD DE COTIZACIÓN REGISTRADA</span>
-        <h2>Folio: {quoteFolio}</h2>
-        <p class="co-info">Empresa: <strong>{companyName}</strong> (RFC: {rfcTaxId || 'N/A'})</p>
-        <p class="desc">
-          Hemos enviado la cotización formal con precios por escala y tiempos de entrega a <strong>{contactEmail}</strong>. Un ejecutivo corporativo se pondrá en contacto en breve.
-        </p>
-
-        <!-- Quote Summary Table -->
-        <div class="quote-table-summary">
-          <div class="table-head-row">
-            <span>SKU / PRODUCTO</span>
-            <span>CANTIDAD</span>
-            <span>P. UNITARIO</span>
-            <span>SUBTOTAL</span>
+  <main>
+    {#if folio}
+      <section class="wrap sent" aria-labelledby="sent-t">
+        <span class="ok" aria-hidden="true"><Check size={26} /></span>
+        <h1 id="sent-t">Cotización {folio} enviada.</h1>
+        <p class="lede">Un asesor la revisa y te manda el PDF con vigencia de 15 días a {email}. Los precios ya incluyen tu escala por volumen.</p>
+        <p class="sent-total"><span>Subtotal sin IVA</span><strong>{peso(subtotal)}</strong></p>
+        <button type="button" class="btn lg" onclick={restart}>Armar otra cotización</button>
+      </section>
+    {:else}
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">{look.tagline}</p>
+            <h1>Precio de mayoreo desde la primera caja.</h1>
+            <p class="lede">Arma tu cotización en línea, ve el precio por volumen al momento y recíbela en PDF con tu RFC.</p>
+            <a class="btn lg" href="#catalogo">Ver catálogo <ArrowRight size={18} aria-hidden="true" /></a>
+            <dl class="facts">
+              <div><dt>Entrega en el Bajío</dt><dd>48 h</dd></div>
+              <div><dt>Crédito para clientes</dt><dd>30 días</dd></div>
+              <div><dt>Productos en almacén</dt><dd>2,300</dd></div>
+            </dl>
           </div>
-          <div class="table-body">
-            {#each quoteLines as line}
-              {@const { price, discountPct } = getEffectivePrice(line.product, line.quantity)}
-              <div class="table-row">
-                <div class="col-sku-name">
-                  <strong>{line.product.sku}</strong>
-                  <span>{line.product.name}</span>
-                </div>
-                <div class="col-qty">{line.quantity} u.</div>
-                <div class="col-price">${price.toFixed(2)} (-{discountPct}%)</div>
-                <div class="col-subtotal">${(price * line.quantity).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-              </div>
-            {/each}
-          </div>
-
-          <div class="table-foot-totals">
-            <div class="foot-row">
-              <span>Subtotal:</span>
-              <span>${quoteSubtotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-            </div>
-            <div class="foot-row">
-              <span>IVA (16%):</span>
-              <span>${quoteTax.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-            </div>
-            <div class="foot-row grand">
-              <span>Total Estimado:</span>
-              <span>${quoteTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-            </div>
-          </div>
+          <figure class="hero-photo"><img src="/plantillas/fotos/mayoreo-almacen.webp" alt="Pasillo de almacén con perfiles de acero en racks" /></figure>
         </div>
+      </section>
 
-        <div class="success-acts">
-          <button type="button" class="btn-primary" onclick={resetNewQuote}>
-            Realizar otra cotización
-          </button>
-          {#if onBack}
-            <button type="button" class="btn-outline" onclick={onBack}>
-              Volver a la Galería de Plantillas
-            </button>
-          {/if}
-        </div>
-      </div>
-    </div>
-  {:else}
-    <!-- Search & Category Filters -->
-    {#if on('buscador')}
-    <section class="toolbar-section">
-      <div class="toolbar-inner">
-        <!-- Search bar -->
-        <div class="search-wrap">
-          <Search size={18} class="search-ico" />
-          <input
-            type="text"
-            placeholder="Buscar por SKU, nombre de artículo, marca o ficha técnica..."
-            bind:value={searchQuery}
-          />
-        </div>
-
-        <!-- Filter Chips -->
-        <div class="filter-chips">
-          <button
-            type="button"
-            class="chip-btn"
-            class:active={selectedCategory === 'todos'}
-            onclick={() => (selectedCategory = 'todos')}
-          >
-            Todos ({b2bCatalog.length})
-          </button>
-          <button
-            type="button"
-            class="chip-btn"
-            class:active={selectedCategory === 'ferreteria'}
-            onclick={() => (selectedCategory = 'ferreteria')}
-          >
-            Ferretería Industrial
-          </button>
-          <button
-            type="button"
-            class="chip-btn"
-            class:active={selectedCategory === 'refacciones'}
-            onclick={() => (selectedCategory = 'refacciones')}
-          >
-            Autopartes & Lubricantes
-          </button>
-          <button
-            type="button"
-            class="chip-btn"
-            class:active={selectedCategory === 'electricidad'}
-            onclick={() => (selectedCategory = 'electricidad')}
-          >
-            Conductores & Eléctrico
-          </button>
-          <button
-            type="button"
-            class="chip-btn"
-            class:active={selectedCategory === 'plomeria'}
-            onclick={() => (selectedCategory = 'plomeria')}
-          >
-            Válvulas & Plomería
-          </button>
-        </div>
-      </div>
-    </section>
-    {/if}
-
-    <!-- Main B2B Products Grid -->
-    <main class="b2b-main">
-      <div class="catalog-grid">
-        {#each filteredCatalog as prod}
-          {@const inQuote = quoteLines.find(l => l.product.id === prod.id)}
-          <div class="b2b-card">
-            <!-- Top Image & Quick Badges -->
-            <div class="card-visual" style="background-image: url('{prod.imageUrl}')">
-              <div class="visual-glass-header">
-                <span class="sku-badge">{prod.sku}</span>
-                <span class="stock-badge">
-                  <Boxes size={12} /> Stock: {prod.stockAvailable} u.
-                </span>
-              </div>
-            </div>
-
-            <!-- Content -->
-            <div class="card-body">
-              <h3 class="prod-title">{prod.name}</h3>
-              <p class="prod-desc">{prod.description}</p>
-              
-              <div class="packaging-row">
-                <span class="pkg-label">Presentación:</span>
-                <span class="pkg-val">{prod.packaging} · Min: {prod.minOrderQty} u.</span>
-              </div>
-
-              <!-- Price Tiers Matrix -->
-              {#if on('escala')}
-              <div class="tiers-matrix">
-                <div class="matrix-head">ESCALA DE PRECIOS POR VOLUMEN</div>
-                <div class="tiers-row">
-                  {#each prod.priceTiers as tier}
-                    <div class="tier-cell">
-                      <span class="t-min">Desde {tier.minQty} u.</span>
-                      <span class="t-price">${tier.unitPrice.toFixed(2)}</span>
-                      <span class="t-disc">-{tier.discountPct}%</span>
-                    </div>
+      <section class="catalog" id="catalogo" aria-labelledby="cat-t">
+        <div class="wrap">
+          <div class="cat-head">
+            <h2 id="cat-t">Catálogo</h2>
+            {#if on('buscador')}
+              <div class="tools">
+                <div class="chips" role="group" aria-label="Categoría">
+                  {#each categories as c (c.id)}
+                    <button type="button" aria-pressed={category === c.id} onclick={() => (category = c.id)}>{c.label}</button>
                   {/each}
                 </div>
+                <label class="search">
+                  <Search size={17} aria-hidden="true" />
+                  <span class="sr-only">Buscar por nombre o SKU</span>
+                  <input type="search" bind:value={query} placeholder="Nombre o SKU" />
+                </label>
               </div>
-              {/if}
-            </div>
-
-            <!-- Card Actions -->
-            <div class="card-footer">
-              {#if on('ficha')}
-              <button
-                type="button"
-                class="btn-spec-sheet"
-                onclick={() => (selectedDetailProduct = prod)}
-              >
-                <FileSpreadsheet size={15} />
-                <span>Ficha Técnica</span>
-              </button>
-              {/if}
-
-              <button
-                type="button"
-                class="btn-add-quote"
-                onclick={() => addProductToQuote(prod, prod.minOrderQty)}
-              >
-                <Plus size={16} />
-                <span>{inQuote ? 'Agregar más' : 'Cotizar Mayoreo'}</span>
-              </button>
-            </div>
+            {/if}
           </div>
-        {/each}
-      </div>
-    </main>
-  {/if}
 
-  <!-- Modal Ficha Técnica -->
-  {#if on('ficha') && selectedDetailProduct}
-    <div class="modal-overlay" role="presentation" onclick={() => (selectedDetailProduct = null)}>
+          {#if visible.length === 0}<p class="empty">Ningún producto coincide con la búsqueda.</p>{/if}
+          <ul class="products">
+            {#each visible as p (p.id)}
+              <li class="product">
+                <figure class="p-photo"><img src={p.image} alt={p.alt} loading="lazy" /></figure>
+                <div class="p-main">
+                  <span class="sku">{p.sku}</span>
+                  <h3>{p.name}</h3>
+                  <p class="p-desc">{p.description}</p>
+                  <p class="p-meta"><span>{p.packaging}</span><span>{p.stock.toLocaleString('es-MX')} en almacén</span><span>Público {peso(p.retail)}</span></p>
+                  {#if on('ficha')}<button type="button" class="link" onclick={() => (detail = p)}>Ficha técnica</button>{/if}
+                </div>
+                {#if on('escala')}
+                  <table class="tiers">
+                    <caption class="sr-only">Precio por volumen de {p.name}</caption>
+                    <thead><tr><th scope="col">Desde</th><th scope="col">Unitario</th><th scope="col">Ahorro</th></tr></thead>
+                    <tbody>
+                      {#each p.tiers as t (t.minQty)}
+                        <tr><td>{t.minQty} pzas</td><td>{peso(t.unitPrice)}</td><td>{off(p, t)}%</td></tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                {/if}
+                <button type="button" class="btn add" onclick={() => add(p)}><Plus size={16} aria-hidden="true" /> {p.packaging.split(' con ')[0]}</button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      </section>
+
+      <section class="how" id="como" aria-labelledby="como-t">
+        <div class="wrap how-grid">
+          <h2 id="como-t">Cómo comprar</h2>
+          <ol>
+            <li><strong>Arma la cotización</strong><span>Agrega cajas completas; el precio baja solo al llegar a cada escala.</span></li>
+            <li><strong>Recíbela en PDF</strong><span>Con tu RFC, vigencia de 15 días y tiempo de entrega por producto.</span></li>
+            <li><strong>Confirma y paga</strong><span>Transferencia o crédito a 30 días si ya eres cliente. Surtimos al confirmar el pago.</span></li>
+          </ol>
+        </div>
+      </section>
+    {/if}
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <span>{look.businessName} · Ciudad Industrial, León</span>
+      <span class="credits">Fotos: Paul Andreas Røstad (CC BY-SA 4.0), Pittigrilli (CC BY 4.0), Wilfredor (CC0), vía Wikimedia Commons.</span>
+    </div>
+  </footer>
+
+  {#if detail}
+    <div class="overlay" role="presentation" onclick={() => (detail = null)}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <div class="spec-modal" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
-        <div class="modal-head">
-          <div>
-            <span class="modal-sku">{selectedDetailProduct.sku}</span>
-            <h2 class="modal-title">{selectedDetailProduct.name}</h2>
-          </div>
-          <button type="button" class="btn-close-modal" onclick={() => (selectedDetailProduct = null)}>
-            <X size={20} />
-          </button>
-        </div>
-
-        <div class="modal-body">
-          <div class="modal-banner-img" style="background-image: url('{selectedDetailProduct.imageUrl}')"></div>
-
-          <div class="specs-table-box">
-            <h4>Especificaciones Industriales:</h4>
-            <div class="spec-grid">
-              <div class="spec-item">
-                <span class="s-k">Marca:</span>
-                <span class="s-v">{selectedDetailProduct.specSheet.brand}</span>
-              </div>
-              <div class="spec-item">
-                <span class="s-k">Material / Composición:</span>
-                <span class="s-v">{selectedDetailProduct.specSheet.material}</span>
-              </div>
-              <div class="spec-item">
-                <span class="s-k">País de Origen / Norma:</span>
-                <span class="s-v">{selectedDetailProduct.specSheet.origin}</span>
-              </div>
-              <div class="spec-item">
-                <span class="s-k">Garantía Corporativa:</span>
-                <span class="s-v">{selectedDetailProduct.specSheet.warranty}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-order-min">
-            <span>Empaque de distribución: <strong>{selectedDetailProduct.packaging}</strong></span>
-            <span>Mínimo de orden: <strong>{selectedDetailProduct.minOrderQty} unidades</strong></span>
-          </div>
-        </div>
-
-        <div class="modal-foot">
-          <button
-            type="button"
-            class="btn-modal-add"
-            onclick={() => {
-              if (selectedDetailProduct) {
-                addProductToQuote(selectedDetailProduct, selectedDetailProduct.minOrderQty);
-                selectedDetailProduct = null;
-              }
-            }}
-          >
-            <Plus size={16} />
-            <span>Agregar lote mínimo a la cotización ({selectedDetailProduct.minOrderQty} u.)</span>
-          </button>
-        </div>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="det-t" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <button type="button" class="close" onclick={() => (detail = null)} aria-label="Cerrar"><X size={20} /></button>
+        <span class="sku">{detail.sku}</span>
+        <h2 id="det-t">{detail.name}</h2>
+        <p class="p-desc">{detail.description}</p>
+        <dl class="spec">
+          {#each detail.spec as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
+          <div><dt>Empaque</dt><dd>{detail.packaging}</dd></div>
+        </dl>
+        <button type="button" class="btn lg block" onclick={() => { if (detail) { add(detail); detail = null; } }}>Agregar {detail.packaging.toLowerCase()}</button>
       </div>
     </div>
   {/if}
 
-  <!-- Quote Drawer (Panel lateral de cotización) -->
-  {#if isQuoteDrawerOpen}
-    <div class="drawer-overlay" role="presentation" onclick={() => (isQuoteDrawerOpen = false)}>
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <div class="drawer-panel" role="dialog" aria-modal="true" tabindex="-1" onclick={e => e.stopPropagation()}>
-        <div class="drawer-head">
-          <div class="drawer-title-group">
-            <FileText size={20} />
-            <h3>Cotización de Mayoreo B2B</h3>
+  {#if drawer}
+    <button type="button" class="scrim" onclick={() => (drawer = false)} aria-label="Cerrar cotización"></button>
+    <aside class="drawer" aria-label="Cotización">
+      <div class="drawer-head">
+        <h2>Cotización</h2>
+        <button type="button" class="close" onclick={() => (drawer = false)} aria-label="Cerrar"><X size={20} /></button>
+      </div>
+      {#if quote.length === 0}
+        <p class="drawer-empty">Agrega productos del catálogo para cotizar.</p>
+      {:else}
+        <div class="drawer-body">
+          <ul class="lines">
+            {#each quote as l (l.p.id)}
+              <li>
+                <div class="l-top">
+                  <span class="l-name">{l.p.name}</span>
+                  <button type="button" class="trash" onclick={() => setQty(l.p.id, 0)} aria-label="Quitar {l.p.name}"><Trash2 size={16} /></button>
+                </div>
+                <div class="l-row">
+                  <div class="stepper">
+                    <button type="button" onclick={() => setQty(l.p.id, l.qty - l.p.step)} aria-label="Quitar una caja"><Minus size={14} /></button>
+                    <output>{l.qty}</output>
+                    <button type="button" onclick={() => setQty(l.p.id, l.qty + l.p.step)} aria-label="Agregar una caja"><Plus size={14} /></button>
+                  </div>
+                  <span class="l-unit">{peso(l.t.unitPrice)} c/u</span>
+                  <span class="l-total">{peso(l.t.unitPrice * l.qty)}</span>
+                </div>
+                {#if l.next}<p class="hint">Con {l.next.minQty - l.qty} piezas más baja a {peso(l.next.unitPrice)} c/u.</p>{/if}
+              </li>
+            {/each}
+          </ul>
+          <div class="sums">
+            <p><span>Subtotal sin IVA</span><span>{peso(subtotal)}</span></p>
+            <p class="save"><span>Ahorro contra precio público</span><span>{peso(savings)}</span></p>
+            <p class="grand"><span>Total con IVA</span><span>{peso(subtotal * 1.16)}</span></p>
           </div>
-          <button type="button" class="btn-close" onclick={() => (isQuoteDrawerOpen = false)}>
-            <X size={20} />
-          </button>
-        </div>
-
-        {#if quoteLines.length === 0}
-          <div class="empty-drawer">
-            <Boxes size={40} color="var(--muted)" />
-            <h4>Tu lista de cotización está vacía</h4>
-            <p>Selecciona productos del catálogo para armar tu pedido mayorista con precios por volumen.</p>
-          </div>
-        {:else}
-          <form class="drawer-body" onsubmit={handleSendQuote}>
-            <div class="lines-list">
-              {#each quoteLines as line}
-                {@const { price, discountPct } = getEffectivePrice(line.product, line.quantity)}
-                <div class="quote-item-card">
-                  <div class="item-head">
-                    <div>
-                      <span class="item-sku">{line.product.sku}</span>
-                      <h4 class="item-name">{line.product.name}</h4>
-                    </div>
-                    <button
-                      type="button"
-                      class="btn-remove"
-                      onclick={() => removeLine(line.product.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-
-                  <div class="item-tier-applied">
-                    <span>Precio escala: <strong>${price.toFixed(2)}</strong> c/u (-{discountPct}%)</span>
-                    <span>Subtotal: <strong>${(price * line.quantity).toFixed(2)}</strong></span>
-                  </div>
-
-                  <!-- Volume adjustment control -->
-                  <div class="volume-control">
-                    <span class="vol-label">Unidades:</span>
-                    <div class="qty-stepper">
-                      <button
-                        type="button"
-                        class="btn-step"
-                        onclick={() => updateLineQty(line.product.id, line.quantity - line.product.minOrderQty)}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <input
-                        type="number"
-                        min={line.product.minOrderQty}
-                        step={line.product.minOrderQty}
-                        bind:value={line.quantity}
-                        class="qty-input"
-                      />
-                      <button
-                        type="button"
-                        class="btn-step"
-                        onclick={() => updateLineQty(line.product.id, line.quantity + line.product.minOrderQty)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              {/each}
-            </div>
-
-            <!-- Company Form Data -->
-            <div class="company-form">
-              <h4>Datos de la Empresa para la Cotización</h4>
-
-              <div class="form-grid">
-                <div class="field">
-                  <label for="co-name" class="label">Razón Social / Nombre Comercial *</label>
-                  <input
-                    id="co-name"
-                    type="text"
-                    required
-                    placeholder="Ej. Construcciones del Norte S.A. de C.V."
-                    bind:value={companyName}
-                  />
-                </div>
-
-                <div class="field">
-                  <label for="co-rfc" class="label">RFC / ID Fiscal (opcional)</label>
-                  <input
-                    id="co-rfc"
-                    type="text"
-                    placeholder="CNO120415XXX"
-                    bind:value={rfcTaxId}
-                  />
-                </div>
-
-                <div class="field">
-                  <label for="co-contact" class="label">Contacto Responsable *</label>
-                  <input
-                    id="co-contact"
-                    type="text"
-                    required
-                    placeholder="Ing. Fernando Gómez"
-                    bind:value={contactName}
-                  />
-                </div>
-
-                <div class="field">
-                  <label for="co-email" class="label">Correo Corporativo *</label>
-                  <input
-                    id="co-email"
-                    type="email"
-                    required
-                    placeholder="compras@construcciones.com"
-                    bind:value={contactEmail}
-                  />
-                </div>
-
-                <div class="field">
-                  <label for="co-phone" class="label">Teléfono / WhatsApp *</label>
-                  <input
-                    id="co-phone"
-                    type="tel"
-                    required
-                    placeholder="81 8345 6789"
-                    bind:value={contactPhone}
-                  />
-                </div>
-
-                <div class="field">
-                  <label for="co-city" class="label">Ciudad de Entrega / Destino</label>
-                  <input
-                    id="co-city"
-                    type="text"
-                    placeholder="Monterrey, N.L."
-                    bind:value={deliveryCity}
-                  />
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="co-notes" class="label">Instrucciones o Condiciones de Entrega:</label>
-                <textarea
-                  id="co-notes"
-                  rows="2"
-                  placeholder="Requerimiento de maniobra, factura crédito a 30 días, etc."
-                  bind:value={quoteNotes}
-                ></textarea>
-              </div>
-            </div>
-
-            <!-- Drawer Footer Summary -->
-            <div class="drawer-foot">
-              <div class="totals-box">
-                <div class="row">
-                  <span>Subtotal Volumen:</span>
-                  <span>${quoteSubtotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-                </div>
-                <div class="row">
-                  <span>IVA Trasladado (16%):</span>
-                  <span>${quoteTax.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-                </div>
-                <div class="row grand">
-                  <span>Total Formal:</span>
-                  <span>${quoteTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
-                </div>
-              </div>
-
-              <button type="submit" class="btn-submit-b2b">
-                <Send size={16} />
-                <span>Solicitar Cotización Formal en PDF</span>
-              </button>
-            </div>
+          <form class="form" onsubmit={send} novalidate>
+            <label class="field full"><span>Razón social</span><input bind:value={company} autocomplete="organization" aria-invalid={!!errors.company} aria-describedby="e-co" />{#if errors.company}<small id="e-co" class="err">{errors.company}</small>{/if}</label>
+            <label class="field"><span>RFC</span><input bind:value={rfc} maxlength="13" autocapitalize="characters" aria-invalid={!!errors.rfc} aria-describedby="e-rfc" />{#if errors.rfc}<small id="e-rfc" class="err">{errors.rfc}</small>{/if}</label>
+            <label class="field"><span>Ciudad de entrega</span><input bind:value={city} autocomplete="address-level2" /></label>
+            <label class="field"><span>Contacto</span><input bind:value={contact} autocomplete="name" /></label>
+            <label class="field"><span>Correo</span><input type="email" bind:value={email} autocomplete="email" aria-invalid={!!errors.email} aria-describedby="e-em" />{#if errors.email}<small id="e-em" class="err">{errors.email}</small>{/if}</label>
+            <label class="field full"><span>Notas <small>opcional</small></span><textarea rows="2" bind:value={notes}></textarea></label>
+            <button type="submit" class="btn lg block full">Enviar cotización</button>
           </form>
-        {/if}
-      </div>
-    </div>
+        </div>
+      {/if}
+    </aside>
   {/if}
 </div>
 
 <style>
-  .b2b-layout {
-    min-height: 100vh;
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font);
+  .norte {
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --soft: color-mix(in srgb, var(--ink) 5%, var(--paper));
+    --blue: #1f4fd1;
+    min-height: 100vh; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px;
   }
-  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .wrap { width: min(1240px, 100% - 64px); margin-inline: auto; }
+  h1, h2, h3 { margin: 0; font-family: var(--font); font-weight: 600; letter-spacing: -0.025em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  :is(a, button, input, textarea):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 
-  /* Header */
-  .b2b-header {
-    background: var(--surface);
-    border-bottom: 2px solid var(--ink);
-    padding: 14px 24px;
-    position: sticky;
-    top: 0;
-    z-index: 30;
-  }
-  .header-inner {
-    max-width: 1280px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-  .btn-back {
-    padding: 8px 14px;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 700;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
-  }
-  .btn-back:hover {
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-  }
+  .demo { display: flex; align-items: center; gap: 16px; padding: 6px 16px; background: #111; color: #c9c9c9; font: 500 13px/1 system-ui, sans-serif; }
+  .demo button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #262626; color: #fff; font: inherit; cursor: pointer; }
+  .demo button:hover { background: #333; }
 
-  .b2b-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .nav { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--ink); }
+  .nav-row { display: flex; align-items: center; gap: 32px; min-height: 64px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
+  .mark { width: 18px; height: 18px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 50%, 0 50%); }
+  .brand-logo { width: 32px; height: 32px; object-fit: cover; border-radius: 4px; }
+  .links { display: flex; gap: 28px; margin-left: auto; }
+  .links a, .link {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 0.95rem var(--sans); text-decoration: none; cursor: pointer;
+    background-image: linear-gradient(currentColor, currentColor); background-size: 0 1px; background-repeat: no-repeat; background-position: 0 78%; transition: background-size 220ms ease;
   }
-  .b2b-logo {
-    width: 42px;
-    height: 42px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
-    flex: none;
-    overflow: hidden;
-  }
-  .brand-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .brand-name {
-    font-size: 16px;
-    font-weight: 900;
-    letter-spacing: -0.3px;
-  }
-  .badge-enterprise {
-    font-size: 9.5px;
-    font-weight: 800;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    color: var(--accent);
-    border: 1.5px solid var(--ink);
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
-  .brand-sub {
-    font-size: 12px;
-    color: var(--muted);
-    margin: 2px 0 0;
-  }
+  .links a:hover, .link:hover { background-size: 100% 1px; }
+  .link { color: var(--blue); }
+  .quote-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--radius); background: transparent; color: var(--ink); font: 600 0.92rem var(--sans); cursor: pointer; transition: background-color 150ms, color 150ms; }
+  .quote-btn:hover { background: var(--ink); color: var(--paper); }
+  .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 2px; background: var(--blue); color: #fff; font: 500 0.78rem var(--mono); }
 
-  .btn-quote-cart {
-    padding: 9px 18px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 13.5px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px var(--muted);
-  }
-  .btn-quote-cart:hover {
-    background: var(--ink);
-  }
-  .quote-pill {
-    background: #fde047;
-    color: var(--ink);
-    font-size: 12px;
-    font-weight: 900;
-    font-family: var(--font-mono, monospace);
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--btn-bg); border-radius: var(--radius); background: var(--btn-bg); color: var(--btn-fg); font: 600 0.95rem/1 var(--sans); text-decoration: none; cursor: pointer; transition: opacity 150ms, transform 120ms; }
+  .btn:hover { opacity: 0.86; }
+  .btn:active { transform: translateY(1px); }
+  .btn.lg { min-height: 54px; padding: 0 26px; font-size: 1rem; }
+  .btn.block { width: 100%; }
 
-  /* Toolbar */
-  .toolbar-section {
-    background: var(--surface);
-    border-bottom: 2px solid var(--ink);
-    padding: 16px 24px;
-  }
-  .toolbar-inner {
-    max-width: 1280px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .search-wrap {
-    position: relative;
-    flex: 1;
-    max-width: 460px;
-    display: flex;
-    align-items: center;
-  }
-  :global(.search-ico) {
-    position: absolute;
-    left: 12px;
-    color: var(--muted);
-  }
-  .search-wrap input {
-    width: 100%;
-    padding: 10px 14px 10px 38px;
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-size: 13.5px;
-    background: var(--paper);
-  }
-  .filter-chips {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .chip-btn {
-    padding: 8px 14px;
-    background: var(--surface);
-    border: 2px solid var(--line);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 12.5px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .chip-btn:hover {
-    border-color: var(--ink);
-  }
-  .chip-btn.active {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
-    box-shadow: 2px 2px 0px var(--muted);
-  }
+  .hero { border-bottom: 1px solid var(--ink); }
+  .hero-grid { display: grid; grid-template-columns: 6fr 6fr; min-height: min(660px, calc(100svh - 104px)); }
+  .hero-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 56px 56px 56px 0; border-right: 1px solid var(--ink); animation: rise 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .eyebrow { margin: 0 0 18px; font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
+  h1 { font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: 0.98; text-wrap: balance; }
+  .lede { margin: 22px 0 32px; max-width: 32rem; font-size: 1.08rem; line-height: 1.6; color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin: 48px 0 0; border-top: 1px solid var(--ink); }
+  .facts div { padding: 14px 16px 0 0; }
+  .facts div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+  .facts dt { font-size: 0.85rem; color: var(--muted); }
+  .facts dd { margin: 4px 0 0; font-family: var(--font); font-size: 1.9rem; font-weight: 600; }
+  .hero-photo { margin: 0; overflow: hidden; animation: appear 900ms ease 120ms both; }
+  .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 
-  /* Main Grid */
-  .b2b-main {
-    max-width: 1280px;
-    margin: 32px auto;
-    padding: 0 24px 80px;
-  }
-  .catalog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 28px;
-  }
+  .catalog { padding: 88px 0; scroll-margin-top: 64px; }
+  .cat-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
+  .cat-head h2 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--ink); font: 500 0.92rem var(--sans); cursor: pointer; transition: border-color 150ms, background-color 150ms, color 150ms; }
+  .chips button:hover { border-color: var(--ink); }
+  .chips button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); }
+  .search:focus-within { border-color: var(--ink); }
+  .search input { width: 180px; min-height: 40px; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
+  .empty { color: var(--muted); }
 
-  /* Card */
-  .b2b-card {
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 4px 4px 0px var(--ink);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-  .b2b-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 6px 6px 0px var(--ink);
-  }
+  .products { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .product { display: grid; grid-template-columns: 180px minmax(0, 1fr) 300px auto; gap: 32px; align-items: start; padding: 28px 0; border-bottom: 1px solid var(--line); }
+  .p-photo { margin: 0; aspect-ratio: 1; overflow: hidden; background: var(--soft); border-radius: var(--radius); }
+  .p-photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .product:hover .p-photo img { transform: scale(1.03); }
+  .sku { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+  .p-main h3 { margin: 6px 0 8px; font-size: 1.5rem; line-height: 1.1; }
+  .p-desc { margin: 0; line-height: 1.55; color: var(--muted); }
+  .p-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 4px; font-size: 0.88rem; }
+  .p-meta span + span::before { content: '·'; margin-right: 18px; color: var(--muted); }
+  .tiers { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
+  .tiers th { padding: 0 0 8px; text-align: left; font-weight: 500; font-size: 0.8rem; color: var(--muted); border-bottom: 1px solid var(--ink); }
+  .tiers td { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tiers td:nth-child(2) { font-weight: 600; }
+  .tiers td:last-child { color: #1d7a46; }
+  .add { align-self: start; min-width: 112px; white-space: nowrap; }
 
-  .card-visual {
-    height: 180px;
-    background-size: cover;
-    background-position: center;
-    border-bottom: 2px solid var(--ink);
-    position: relative;
-  }
-  .visual-glass-header {
-    background: rgba(15, 23, 42, 0.75);
-    backdrop-filter: blur(6px);
-    padding: 8px 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid rgba(255,255,255,0.2);
-  }
-  .sku-badge {
-    font-family: var(--font-mono, monospace);
-    font-size: 11px;
-    font-weight: 800;
-    color: #fde047;
-  }
-  .stock-badge {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    color: var(--paper);
-    font-weight: 700;
-  }
+  .how { padding: 88px 0; background: var(--ink); color: var(--paper); }
+  .how-grid { display: grid; grid-template-columns: 4fr 8fr; gap: 56px; }
+  .how h2 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .how ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .how li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 4px 16px; padding: 22px 0; border-top: 1px solid color-mix(in srgb, var(--paper) 25%, transparent); }
+  .how li::before { content: '0' counter(step); grid-row: span 2; font-family: var(--mono); color: color-mix(in srgb, var(--paper) 60%, transparent); }
+  .how strong { font-family: var(--font); font-size: 1.3rem; font-weight: 600; }
+  .how li span { color: color-mix(in srgb, var(--paper) 72%, transparent); line-height: 1.55; }
 
-  .card-body {
-    padding: 18px 20px;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  .prod-title {
-    font-size: 15.5px;
-    font-weight: 800;
-    line-height: 1.35;
-    margin-bottom: 8px;
-    color: var(--ink);
-  }
-  .prod-desc {
-    font-size: 12.5px;
-    color: var(--muted);
-    line-height: 1.45;
-    margin-bottom: 14px;
-    flex: 1;
-  }
+  .sent { max-width: 680px; padding: 80px 0 104px; }
+  .ok { display: grid; place-items: center; width: 54px; height: 54px; margin-bottom: 22px; border-radius: 999px; background: var(--ink); color: var(--paper); }
+  .sent-total { display: flex; justify-content: space-between; padding: 16px 0; margin: 0 0 28px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .sent-total strong { font-family: var(--font); font-size: 1.6rem; }
 
-  .packaging-row {
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 6px 10px;
-    font-size: 11.5px;
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 14px;
-  }
-  .pkg-label {
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .pkg-val {
-    font-weight: 800;
-    color: var(--ink);
-  }
+  .foot { padding: 28px 0; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); }
+  .foot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+  .credits { font-size: 0.8rem; }
 
-  /* Matrix */
-  .tiers-matrix {
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    background: var(--surface);
-    overflow: hidden;
-  }
-  .matrix-head {
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 10px;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    padding: 4px 8px;
-    text-align: center;
-  }
-  .tiers-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .tier-cell {
-    padding: 8px 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    border-right: 1px solid var(--line);
-  }
-  .tier-cell:last-child {
-    border-right: none;
-  }
-  .t-min {
-    font-size: 10.5px;
-    color: var(--muted);
-    font-weight: 700;
-  }
-  .t-price {
-    font-size: 13.5px;
-    font-weight: 900;
-    font-family: var(--font-mono, monospace);
-    color: var(--ink);
-    margin: 2px 0;
-  }
-  .t-disc {
-    font-size: 10px;
-    font-weight: 800;
-    color: #16a34a;
-    background: #dcfce7;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
+  .overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(10, 14, 20, 0.5); }
+  .dialog { position: relative; width: min(520px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 32px; background: var(--paper); border-radius: var(--radius); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.5); }
+  .dialog h2 { margin: 6px 0 10px; font-size: 1.8rem; padding-right: 40px; }
+  .close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer; }
+  .close:hover { background: var(--soft); }
+  .spec { margin: 20px 0 24px; border-top: 1px solid var(--ink); }
+  .spec div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .spec dt { color: var(--muted); }
+  .spec dd { margin: 0; font-weight: 500; text-align: right; }
 
-  .card-footer {
-    padding: 12px 20px 16px;
-    border-top: 1px dashed var(--line);
-    display: flex;
-    gap: 8px;
-  }
-  .btn-spec-sheet {
-    padding: 9px 12px;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 700;
-    font-size: 12.5px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-  .btn-spec-sheet:hover {
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-  }
-  .btn-add-quote {
-    flex: 1;
-    padding: 9px 14px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px var(--muted);
-  }
-  .btn-add-quote:hover {
-    background: var(--ink);
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
-  }
+  .scrim { position: fixed; inset: 0; z-index: 50; border: 0; background: rgba(10, 14, 20, 0.4); cursor: pointer; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 51; display: flex; flex-direction: column; width: min(480px, 100%); background: var(--paper); box-shadow: -30px 0 60px -30px rgba(0, 0, 0, 0.4); animation: slide 240ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--ink); }
+  .drawer-head h2 { font-size: 1.5rem; }
+  .drawer-head .close { position: static; }
+  .drawer-empty { padding: 24px; color: var(--muted); }
+  .drawer-body { flex: 1; overflow: auto; padding: 0 24px 24px; }
+  .lines { list-style: none; margin: 0; padding: 0; }
+  .lines li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .l-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .l-name { font-weight: 600; }
+  .trash { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .trash:hover { color: #b42318; }
+  .l-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); }
+  .stepper button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+  .stepper button:hover { background: var(--soft); }
+  .stepper output { min-width: 44px; text-align: center; font-weight: 600; }
+  .l-unit { font-size: 0.88rem; color: var(--muted); }
+  .l-total { margin-left: auto; font-weight: 600; }
+  .hint { margin: 8px 0 0; font-size: 0.85rem; color: var(--blue); }
+  .sums { padding: 16px 0; font-variant-numeric: tabular-nums; }
+  .sums p { display: flex; justify-content: space-between; margin: 0; padding: 5px 0; color: var(--muted); }
+  .sums .save { color: #1d7a46; }
+  .sums .grand { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--ink); color: var(--ink); font-weight: 600; font-size: 1.1rem; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 8px; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field.full, .form .full { grid-column: 1 / -1; }
+  .field > span { font-size: 0.86rem; font-weight: 600; }
+  .field small { font-weight: 400; color: var(--muted); }
+  .field input, .field textarea { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none; background: var(--surface); font: inherit; font-size: 16px; color: var(--ink); }
+  .field :is(input, textarea):focus { border-color: var(--ink); box-shadow: none; }
+  .err { color: #b42318; font-size: 0.85rem; }
 
-  /* Spec Modal */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.65);
-    backdrop-filter: blur(4px);
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+  @media (max-width: 1080px) {
+    .product { grid-template-columns: 140px minmax(0, 1fr); }
+    .tiers { grid-column: 2; }
+    .add { grid-column: 2; justify-self: start; }
   }
-  .spec-modal {
-    width: 100%;
-    max-width: 580px;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 6px 6px 0px var(--ink);
-    display: flex;
-    flex-direction: column;
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-  .modal-head {
-    padding: 16px 20px;
-    border-bottom: 2px solid var(--ink);
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-  .modal-sku {
-    font-family: var(--font-mono, monospace);
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-    padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--surface));
-  }
-  .modal-title {
-    font-size: 17px;
-    font-weight: 800;
-    margin: 6px 0 0;
-  }
-  .btn-close-modal {
-    width: 32px;
-    height: 32px;
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-
-  .modal-body {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .modal-banner-img {
-    height: 180px;
-    background-size: cover;
-    background-position: center;
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-  }
-  .specs-table-box {
-    background: var(--paper);
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    padding: 14px;
-  }
-  .specs-table-box h4 {
-    font-size: 13px;
-    font-weight: 800;
-    margin-bottom: 10px;
-  }
-  .spec-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .spec-item {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-  }
-  .s-k {
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .s-v {
-    font-weight: 800;
-    color: var(--ink);
-  }
-  .modal-order-min {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    background: #fef9c3;
-    padding: 8px 12px;
-    border: 1.5px solid #ca8a04;
-    border-radius: 4px;
-  }
-
-  .modal-foot {
-    padding: 16px 20px;
-    border-top: 2px solid var(--ink);
-  }
-  .btn-modal-add {
-    width: 100%;
-    padding: 12px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 13.5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-
-  /* Drawer */
-  .drawer-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.5);
-    z-index: 50;
-    display: flex;
-    justify-content: flex-end;
-  }
-  .drawer-panel {
-    width: 100%;
-    max-width: 480px;
-    height: 100%;
-    background: var(--surface);
-    border-left: 2px solid var(--ink);
-    display: flex;
-    flex-direction: column;
-    box-shadow: -4px 0px 0px var(--ink);
-  }
-  .drawer-head {
-    padding: 16px 20px;
-    border-bottom: 2px solid var(--ink);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .drawer-title-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .drawer-title-group h3 {
-    font-size: 16.5px;
-    font-weight: 800;
-  }
-  .btn-close {
-    width: 32px;
-    height: 32px;
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-
-  .empty-drawer {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 24px;
-    text-align: center;
-    gap: 10px;
-  }
-  .empty-drawer h4 {
-    font-size: 16px;
-    font-weight: 800;
-  }
-  .empty-drawer p {
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  .drawer-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    padding: 20px;
-    gap: 20px;
-  }
-  .lines-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .quote-item-card {
-    background: var(--paper);
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    padding: 12px;
-  }
-  .item-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .item-sku {
-    font-family: var(--font-mono, monospace);
-    font-size: 11px;
-    font-weight: 800;
-    color: var(--accent);
-  }
-  .item-name {
-    font-size: 13px;
-    font-weight: 800;
-    margin-top: 2px;
-  }
-  .btn-remove {
-    color: #ef4444;
-    cursor: pointer;
-  }
-  .item-tier-applied {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    padding: 6px 8px;
-    border-radius: 4px;
-    margin-bottom: 10px;
-  }
-  .volume-control {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .vol-label {
-    font-size: 12px;
-    font-weight: 700;
-  }
-  .qty-stepper {
-    display: flex;
-    align-items: center;
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    background: var(--surface);
-  }
-  .btn-step {
-    width: 28px;
-    height: 28px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-  .qty-input {
-    width: 70px;
-    border: none;
-    text-align: center;
-    font-weight: 800;
-    font-family: var(--font-mono, monospace);
-    font-size: 13px;
-  }
-
-  /* Form */
-  .company-form {
-    border-top: 2px dashed var(--line);
-    padding-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .company-form h4 {
-    font-size: 13.5px;
-    font-weight: 800;
-  }
-  .form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .label {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .field input, .field textarea {
-    padding: 8px 10px;
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    font-size: 12.5px;
-  }
-
-  .drawer-foot {
-    border-top: 2px solid var(--ink);
-    padding-top: 16px;
-  }
-  .totals-box {
-    background: var(--paper);
-    border: 1.5px solid var(--line);
-    border-radius: 4px;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 12px;
-  }
-  .totals-box .row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-  }
-  .totals-box .row.grand {
-    border-top: 1px solid var(--line);
-    padding-top: 6px;
-    margin-top: 2px;
-    font-size: 15px;
-    font-weight: 900;
-  }
-  .btn-submit-b2b {
-    width: 100%;
-    padding: 12px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 13.5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    cursor: pointer;
-    box-shadow: 3px 3px 0px var(--muted);
-  }
-  .btn-submit-b2b:hover {
-    background: var(--ink);
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px var(--ink);
-  }
-
-  /* Success Screen */
-  .success-wrap {
-    max-width: 680px;
-    margin: 40px auto;
-    padding: 0 24px;
-  }
-  .success-box {
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 6px 6px 0px var(--ink);
-    padding: 32px 24px;
-    text-align: center;
-  }
-  .success-icon-box {
-    margin-bottom: 12px;
-  }
-  .badge-sent {
-    display: inline-block;
-    background: #dcfce7;
-    color: #166534;
-    border: 1.5px solid #16a34a;
-    font-size: 10.5px;
-    font-weight: 900;
-    padding: 3px 10px;
-    border-radius: 20px;
-    margin-bottom: 8px;
-  }
-  .success-box h2 {
-    font-size: 24px;
-    font-weight: 900;
-    margin-bottom: 4px;
-  }
-  .co-info {
-    font-size: 13px;
-    color: var(--ink);
-    margin-bottom: 8px;
-  }
-  .desc {
-    font-size: 13px;
-    color: var(--muted);
-    margin-bottom: 24px;
-  }
-
-  .quote-table-summary {
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    text-align: left;
-    margin-bottom: 24px;
-    overflow: hidden;
-  }
-  .table-head-row {
-    background: var(--ink);
-    color: var(--paper);
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr;
-    padding: 8px 12px;
-    font-size: 11px;
-    font-weight: 800;
-  }
-  .table-body {
-    display: flex;
-    flex-direction: column;
-  }
-  .table-row {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr;
-    padding: 10px 12px;
-    border-bottom: 1px dashed var(--line);
-    font-size: 12px;
-    align-items: center;
-  }
-  .col-sku-name {
-    display: flex;
-    flex-direction: column;
-  }
-  .col-sku-name strong {
-    font-family: var(--font-mono, monospace);
-    font-size: 11px;
-  }
-  .col-qty, .col-price, .col-subtotal {
-    font-weight: 700;
-  }
-  .col-subtotal {
-    font-weight: 900;
-    font-family: var(--font-mono, monospace);
-  }
-
-  .table-foot-totals {
-    padding: 12px;
-    background: var(--surface);
-    border-top: 2px solid var(--ink);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .foot-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-  }
-  .foot-row.grand {
-    font-size: 15px;
-    font-weight: 900;
-    border-top: 1px solid var(--line);
-    padding-top: 6px;
-    margin-top: 2px;
-  }
-
-  .success-acts {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .btn-primary {
-    padding: 12px;
-    background: var(--ink);
-    color: var(--paper);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  .btn-outline {
-    padding: 12px;
-    background: var(--surface);
-    color: var(--ink);
-    border: 2px solid var(--ink);
-    border-radius: 4px;
-    font-weight: 800;
-    font-size: 14px;
-    cursor: pointer;
-  }
-
   @media (max-width: 900px) {
-    .b2b-header {
-      padding: 12px 16px;
-    }
-    .header-inner {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-    }
-    .btn-quote-cart {
-      width: 100%;
-      justify-content: center;
-    }
-    .toolbar-section {
-      padding: 12px 16px;
-    }
-    .toolbar-inner {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-    }
-    .search-wrap {
-      max-width: none;
-      width: 100%;
-    }
-    .filter-chips {
-      overflow-x: auto;
-      flex-wrap: nowrap;
-      padding-bottom: 4px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .chip-btn {
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-    .b2b-main {
-      padding: 20px 16px 48px;
-    }
-    .catalog-grid {
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
-    }
-    .table-head-row, .table-row {
-      grid-template-columns: 1.5fr 1fr 1fr 1fr;
-      font-size: 11px;
-    }
+    .wrap { width: calc(100% - 40px); }
+    .links { display: none; }
+    .quote-btn { margin-left: auto; }
+    .hero-grid, .how-grid { grid-template-columns: 1fr; min-height: 0; gap: 32px; }
+    .hero-copy { padding: 40px 0; border-right: 0; }
+    .hero-photo { aspect-ratio: 4 / 3; margin-bottom: 20px; }
+    .catalog, .how { padding: 64px 0; }
   }
-
-  @media (max-width: 640px) {
-    .header-left {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .btn-back {
-      width: 100%;
-      justify-content: center;
-    }
-    .b2b-brand {
-      width: 100%;
-    }
-    .catalog-grid {
-      grid-template-columns: 1fr;
-    }
-    .drawer-panel {
-      max-width: 100%;
-      border-left: none;
-    }
-    .spec-modal {
-      max-height: 94vh;
-      border-radius: 4px;
-    }
-    .modal-overlay {
-      padding: 10px;
-    }
-    .spec-grid {
-      grid-template-columns: 1fr;
-    }
-    .form-grid {
-      grid-template-columns: 1fr;
-    }
-    .table-head-row, .table-row {
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
-    .col-price {
-      display: none;
-    }
-    .success-wrap {
-      padding: 0 12px;
-    }
+  @media (max-width: 560px) {
+    .wrap { width: calc(100% - 32px); }
+    .demo span { display: none; }
+    .facts { grid-template-columns: 1fr 1fr 1fr; }
+    .facts dd { font-size: 1.4rem; }
+    .product { grid-template-columns: 1fr; gap: 16px; }
+    .p-photo { aspect-ratio: 16 / 9; }
+    .tiers, .add { grid-column: 1; }
+    .add { width: 100%; }
+    .tools, .search, .search input { width: 100%; }
+    .form { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-copy, .hero-photo, .drawer { animation: none; }
+    .p-photo img, .btn, .links a, .link { transition: none; }
+    .product:hover .p-photo img { transform: none; }
   }
 </style>
