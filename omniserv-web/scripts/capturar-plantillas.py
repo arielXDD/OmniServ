@@ -36,6 +36,7 @@ def main():
             b = p.chromium.launch()
             pg = b.new_page(viewport=vp, device_scale_factor=1)
             pg.add_init_script("localStorage.setItem('omniserv-galeria-tema','light');localStorage.setItem('omniserv-aviso-cookies','1')")
+            pg.add_init_script("localStorage.setItem('omniserv.app.%s', JSON.stringify({splashOnOpen:false}))" % tid)  # sin pantalla de arranque en la miniatura
             open_gallery(pg)
             pg.locator(f'.card[data-id="{tid}"]').click()
             pg.wait_for_selector('.gal', state='detached')
@@ -46,7 +47,7 @@ def main():
                 pg.wait_for_timeout(9000)  # instalación simulada (~3 s) y que se cierre su aviso (5 s)
             # Fuera de la miniatura: el botón flotante del editor y el marco/barra de estado propios
             # (la tarjeta ya dibuja su celular).
-            pg.add_style_tag(content='.studio-launcher{display:none!important}'
+            pg.add_style_tag(content='.studio-launcher,.launcher{display:none!important}'
                              '.device-frame{border:0!important;border-radius:0!important;box-shadow:none!important}'
                              '.device-frame>.status-bar{display:none!important}')
             pg.wait_for_timeout(200)

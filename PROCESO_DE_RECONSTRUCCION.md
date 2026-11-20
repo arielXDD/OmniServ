@@ -638,6 +638,32 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - Ver la sección 7 de `doc/pendientes-web-publica.md`.
 
+### 2026-11-20: Sesión · Bloques funcionales y panel "App" para las apps móviles
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): llevar la personalización por bloques a las demás plantillas y darle un toque propio a las apps móviles.
+
+**Hecho**
+- Editor: 5 bloques funcionales (`lib/builder/AppBlocks.svelte`):
+  - Tienda: carrito o apartado.
+  - Reservas: servicio, persona, día y hora.
+  - Existencias por sucursal.
+  - Cotizador por volumen: escala y RFC.
+  - Pedido en mesa.
+- Biblioteca separada en "Secciones" y "Funciones".
+- Nuevos puntos de partida: tienda, citas, mayoreo, vitrina, menú y apartados, con botón "Editar este sitio" en cada plantilla.
+- `lib/AppStudio.svelte`: panel "App" en Menú QR, Apartados e Inventario móvil:
+  - Ícono con letras o logo, forma y color, y nombre en la pantalla de inicio.
+  - Pantalla de arranque (color, eslogan, mostrarla al abrir).
+  - Tema claro u oscuro (invierte tinta y papel), letra más grande, vibración al tocar.
+  - Barra de pestañas con nombres, solo íconos o flotante (inventario).
+  - Vista de la pantalla de inicio del teléfono: al tocar el ícono se abre la app con su arranque.
+- Miniaturas sin pantalla de arranque ni botón "App".
+- Verificado: `pnpm check` 0 errores; vistas previas de los 6 puntos de partida; cotizador y reserva probados; panel App probado (arranque, tema oscuro, pantalla de inicio, barra flotante).
+
+**Pendiente / notas**
+- Ver la sección 9 de `doc/pendientes-web-publica.md`.
+
 ### 2026-11-20: Sesión · Editor de sitios por bloques
 
 **Plan de la sesión**

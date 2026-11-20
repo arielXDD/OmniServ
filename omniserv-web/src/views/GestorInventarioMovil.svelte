@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ArrowLeft, Search, ScanLine, Boxes, History, ClipboardCheck, Plus, Minus, X, Check, KeyRound, MapPin } from 'lucide-svelte';
   import StudioPanel from '../lib/StudioPanel.svelte';
-  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
+  import { loadLook, saveLook, lookStyle, lookData, appLook, isDarkPaper, type Look } from '../lib/studioLook';
+  import AppStudio, { loadApp, type AppLook } from '../lib/AppStudio.svelte';
 
   // Plantilla "Inventario y almacén móvil": simulador de la app del teléfono para abarrotes y carnes.
   // No canjea códigos reales (eso pasa en la app OmniServ con POST /activation/redeem; hallazgo C4):
@@ -28,6 +29,9 @@
   $effect(() => saveLook(storageKey, look));
   const on = (id: string) => look.features[id] !== false;
   function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
+  // Identidad de la app (ícono, arranque, tema, letra grande, vibración): panel "App".
+  let app = $state<AppLook>(loadApp('inventario-movil', defaultLook.businessName, isDarkPaper(defaultLook.paper)));
+  const skin = $derived(appLook(look, app.dark));
 
   type Unit = 'kg' | 'pza' | 'caja';
   type Item = { id: string; code: string; name: string; cat: string; unit: Unit; stock: number; min: number; cost: number; place: string; lot?: string; exp?: string };
@@ -102,6 +106,7 @@
 
 <div class="inv-page">
   <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar inventario móvil" />
+  <AppStudio id="inventario-movil" bind:app name={look.businessName} tagline={look.tagline} logo={look.logo} ink={skin.ink} paper={skin.paper} accent={skin.accent} hasTabs />
   {#if onBack || onClosePortal}
     <div class="demo-bar">
       <button type="button" onclick={handleExit}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
@@ -115,9 +120,9 @@
       <p>Existencias contra el mínimo, entradas y mermas con el lector, kardex y conteo cíclico. Funciona sin conexión y sincroniza al volver la señal.</p>
     </div>
 
-    <div class="device-frame" style={lookStyle(look)} {...lookData(look)}>
+    <div class="device-frame" style={lookStyle(skin)} {...lookData(skin)}>
       <div class="status-bar"><span>9:41</span><span class="island" aria-hidden="true"></span><span>5G</span></div>
-      <div class="app">
+      <div class="app" data-app-root style:zoom={app.bigText ? 1.12 : 1}>
         {#if !active}
           <section class="gate">
             <span class="gate-ico" aria-hidden="true"><KeyRound size={26} /></span>
@@ -213,7 +218,7 @@
             {/if}
           </main>
 
-          <nav class="tabs" aria-label="Secciones">
+          <nav class="tabs tabs-{app.tabs}" aria-label="Secciones">
             <button type="button" aria-current={tab === 'stock' ? 'page' : undefined} onclick={() => (tab = 'stock')}><Boxes size={20} />Existencias</button>
             {#if on('escaner')}<button type="button" class="scan-tab" aria-current={tab === 'scan' ? 'page' : undefined} onclick={() => (tab = 'scan')}><ScanLine size={22} />Escanear</button>{/if}
             {#if on('kardex')}<button type="button" aria-current={tab === 'moves' ? 'page' : undefined} onclick={() => (tab = 'moves')}><History size={20} />Kardex</button>{/if}
@@ -365,6 +370,9 @@
   .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 8px 10px 18px; border-top: 1px solid var(--ln); background: var(--paper); flex: none; }
   .tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; border: 0; background: transparent; color: var(--mut); font: 500 11px var(--font); cursor: pointer; }
   .tabs button[aria-current='page'] { color: var(--ink); }
+  .tabs-icons button { font-size: 0; gap: 0; }
+  .tabs-floating { margin: 0 14px 14px; padding: 6px; border: 0; border-radius: 22px; background: var(--soft-2); box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.6); }
+  .tabs-floating button { font-size: 0; gap: 0; min-height: 46px; }
   .tabs .scan-tab :global(svg) { padding: 8px; width: 40px; height: 40px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); margin-top: -12px; }
 
   .sheet-wrap { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.5); }

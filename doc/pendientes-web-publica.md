@@ -62,3 +62,9 @@ Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe 
 - [ ] Falta "Publicar": generar la página pública a partir del JSON con el mismo `BlockView.svelte`.
 - [ ] Los formularios del editor son de demostración: hay que conectarlos a los módulos (pedido, cotización, contacto).
 - [ ] Ideas siguientes: más bloques (mapa, menú de navegación, pie editable, precios con pestañas), varias páginas por sitio y estilos por bloque (colores propios).
+
+## 9. Editor en todas las plantillas de sitio y panel "App" (20/11/2026)
+
+- [ ] Portal del cliente y Recepción de vehículos son pantallas de app (cuenta del cliente y mostrador del taller), no sitios: siguen con el panel "Personalizar" y no tienen versión por bloques.
+- [ ] El panel "App" (ícono, arranque, tema, letra grande, vibración, pestañas) se guarda en el navegador. Para la app real de Flutter hay que llevar estos ajustes a la configuración del negocio (ícono y nombre se definen al compilar; tema, letra y vibración pueden ir en ajustes).
+- [ ] Las 10 apps del negocio usan su propio editor lateral; aún no tienen el panel "App".

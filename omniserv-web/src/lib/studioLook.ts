@@ -71,7 +71,7 @@ export const lookExtras: Required<Pick<Look, 'theme' | 'density' | 'buttons' | '
 
 const fontFamilyOf = (id: string) => studioFonts.find((f) => f.id === id)?.family ?? studioFonts[0].family;
 
-function isDarkPaper(hex: string): boolean {
+export function isDarkPaper(hex: string): boolean {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return false;
   const n = parseInt(m[1], 16);
@@ -144,4 +144,9 @@ export function saveLook(storageKey: string, look: Look) {
   } catch {
     /* almacenamiento lleno o modo privado */
   }
+}
+
+/** Look para la app móvil: si el tema pedido (oscuro o claro) no coincide con el papel, se invierten tinta y papel. */
+export function appLook(look: Look, dark: boolean): Look {
+  return dark === isDarkPaper(look.paper) ? look : { ...look, ink: look.paper, paper: look.ink, theme: dark ? 'oscuro' : 'claro' };
 }

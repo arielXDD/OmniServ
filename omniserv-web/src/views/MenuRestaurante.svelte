@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ArrowLeft, Plus, Minus, X, Bell, Check, Flame } from 'lucide-svelte';
   import StudioPanel from '../lib/StudioPanel.svelte';
-  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
+  import { loadLook, saveLook, lookStyle, lookData, appLook, isDarkPaper, type Look } from '../lib/studioLook';
+  import AppStudio, { loadApp, type AppLook } from '../lib/AppStudio.svelte';
 
   // Plantilla "Menú digital con QR": el comensal escanea el QR de su mesa, arma su pedido y lo manda a cocina.
   // Platillos y precios de ejemplo.
@@ -26,6 +27,9 @@
   $effect(() => saveLook(storageKey, look));
   const on = (id: string) => look.features[id] !== false;
   function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
+  // Identidad de la app (ícono, arranque, tema, letra grande, vibración): panel "App".
+  let app = $state<AppLook>(loadApp('menu-qr', defaultLook.businessName, isDarkPaper(defaultLook.paper)));
+  const skin = $derived(appLook(look, app.dark));
 
   type Cat = 'tacos' | 'para-compartir' | 'bebidas' | 'postres';
   const cats: { id: Cat; label: string }[] = [
@@ -86,8 +90,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Inter+Tight:wght@400;500;600&display=swap" />
 </svelte:head>
 
-<div class="comal" style={lookStyle(look)} {...lookData(look)}>
+<div class="comal" style={lookStyle(skin)} {...lookData(skin)}>
   <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar menú digital" />
+  <AppStudio id="menu-qr" bind:app name={look.businessName} tagline={look.tagline} logo={look.logo} ink={skin.ink} paper={skin.paper} accent={skin.accent} />
   {#if onBack}
     <div class="demo">
       <button type="button" onclick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
@@ -96,7 +101,7 @@
     </div>
   {/if}
 
-  <div class="app">
+  <div class="app" data-app-root style:zoom={app.bigText ? 1.12 : 1}>
     <header class="top">
       <figure class="cover"><img src={look.cover || '/plantillas/fotos/comida-comal.webp'} alt="Tortillas haciéndose sobre el comal" /></figure>
       <div class="id">

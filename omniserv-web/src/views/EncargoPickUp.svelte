@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ArrowLeft, Plus, Minus, X, Check, Search, Clock } from 'lucide-svelte';
   import StudioPanel from '../lib/StudioPanel.svelte';
-  import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
+  import { loadLook, saveLook, lookStyle, lookData, appLook, isDarkPaper, type Look } from '../lib/studioLook';
+  import AppStudio, { loadApp, type AppLook } from '../lib/AppStudio.svelte';
 
   // Plantilla "Apartados para recoger": el cliente aparta desde el celular, el stock se reserva por unas horas
   // y paga en mostrador al recoger. Artículos y existencias de ejemplo.
@@ -26,6 +27,9 @@
   $effect(() => saveLook(storageKey, look));
   const on = (id: string) => look.features[id] !== false;
   function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
+  // Identidad de la app (ícono, arranque, tema, letra grande, vibración): panel "App".
+  let app = $state<AppLook>(loadApp('encargo', defaultLook.businessName, isDarkPaper(defaultLook.paper)));
+  const skin = $derived(appLook(look, app.dark));
 
   const branches = [
     { id: 'centro', name: 'Centro', zone: 'Mercado Hidalgo', ready: 'Listo en 20 min', hours: 'Hoy hasta 19:30' },
@@ -80,8 +84,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter+Tight:wght@400;500;600&display=swap" />
 </svelte:head>
 
-<div class="aparta" style={lookStyle(look)} {...lookData(look)}>
+<div class="aparta" style={lookStyle(skin)} {...lookData(skin)}>
   <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar apartados" />
+  <AppStudio id="encargo" bind:app name={look.businessName} tagline={look.tagline} logo={look.logo} ink={skin.ink} paper={skin.paper} accent={skin.accent} />
   {#if onBack || onClosePortal}
     <div class="demo">
       <button type="button" onclick={handleExit}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
@@ -90,7 +95,7 @@
     </div>
   {/if}
 
-  <div class="app">
+  <div class="app" data-app-root style:zoom={app.bigText ? 1.12 : 1}>
     {#if code}
       <section class="done" aria-labelledby="done-t">
         <p class="eyebrow">{look.businessName}</p>
