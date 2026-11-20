@@ -94,7 +94,7 @@
       id: 'inv-1',
       sku: 'CAR-ARR-01',
       barcode: '750100234001',
-      name: 'Arrachera Marinada Premium Suave',
+      name: 'Arrachera marinada',
       category: 'carnes',
       unit: 'kg',
       stock: 14.85,
@@ -110,7 +110,7 @@
       id: 'inv-2',
       sku: 'CAR-RIB-02',
       barcode: '750100234002',
-      name: 'Rib Eye Corte Grueso Choice',
+      name: 'Rib eye corte grueso',
       category: 'carnes',
       unit: 'kg',
       stock: 32.4,
@@ -126,7 +126,7 @@
       id: 'inv-3',
       sku: 'CAR-MOL-03',
       barcode: '750100234003',
-      name: 'Carne Molida Especial 90/10',
+      name: 'Carne molida 90/10',
       category: 'carnes',
       unit: 'kg',
       stock: 6.2,
@@ -142,7 +142,7 @@
       id: 'inv-4',
       sku: 'ABA-ACE-01',
       barcode: '750103045012',
-      name: 'Aceite Vegetal Mixto 1L (Caja x 12)',
+      name: 'Aceite vegetal 1 L, caja con 12',
       category: 'abarrotes',
       unit: 'caja',
       stock: 48,
@@ -158,7 +158,7 @@
       id: 'inv-5',
       sku: 'ABA-ARR-02',
       barcode: '750103045099',
-      name: 'Arroz Super Extra 1kg Costal 25kg',
+      name: 'Arroz súper extra, costal de 25 kg',
       category: 'abarrotes',
       unit: 'pza',
       stock: 5,
@@ -174,7 +174,7 @@
       id: 'inv-6',
       sku: 'LAC-QUE-01',
       barcode: '750221349001',
-      name: 'Queso Oaxaca Artesanal de Hebra',
+      name: 'Queso Oaxaca de hebra',
       category: 'lacteos',
       unit: 'kg',
       stock: 8.5,
@@ -190,7 +190,7 @@
       id: 'inv-7',
       sku: 'BEB-REF-01',
       barcode: '750105530005',
-      name: 'Refresco Cola Familiar 3 Litros',
+      name: 'Refresco de cola 3 L',
       category: 'bebidas',
       unit: 'pza',
       stock: 84,
@@ -249,7 +249,7 @@
     {
       id: 'mov-101',
       sku: 'CAR-ARR-01',
-      name: 'Arrachera Marinada Premium',
+      name: 'Arrachera marinada',
       type: 'entrada',
       qty: 30.0,
       unit: 'kg',
@@ -260,7 +260,7 @@
     {
       id: 'mov-102',
       sku: 'CAR-ARR-01',
-      name: 'Arrachera Marinada Premium',
+      name: 'Arrachera marinada',
       type: 'salida',
       qty: 15.15,
       unit: 'kg',
@@ -271,7 +271,7 @@
     {
       id: 'mov-103',
       sku: 'CAR-MOL-03',
-      name: 'Carne Molida Especial 90/10',
+      name: 'Carne molida 90/10',
       type: 'merma',
       qty: 1.5,
       unit: 'kg',
@@ -282,7 +282,7 @@
     {
       id: 'mov-104',
       sku: 'ABA-ACE-01',
-      name: 'Aceite Vegetal Mixto 1L',
+      name: 'Aceite vegetal 1 L',
       type: 'entrada',
       qty: 24,
       unit: 'caja',
@@ -411,17 +411,17 @@
   // app del teléfono (POST /activation/redeem); aquí solo se muestran demostraciones.
   const DEMO_TEMPLATES: Record<string, { name: string; type: string; summary: string }> = {
     inventario: {
-      name: 'Gestor de Almacén & Inventario Físico',
+      name: 'Inventario y almacén',
       type: 'inventario',
       summary: 'Módulos de pesaje, kardex, auditoría, mermas y escaneo de códigos para abarrotes y carnes.'
     },
     caja: {
-      name: 'Punto de Venta & Caja Móvil',
+      name: 'Caja móvil',
       type: 'caja',
       summary: 'Módulos de turnos de efectivo, cobro con tarjeta, tickets y cortes de caja.'
     },
     full: {
-      name: 'Paquete Completo Operación Pro',
+      name: 'Paquete completo',
       type: 'full',
       summary: 'Todos los servicios de mostrador, almacén, agenda de citas y auditoría sincronizados.'
     }
@@ -595,7 +595,7 @@
           <Smartphone size={13} />
           Teléfono
         </span>
-        <h1 class="template-title">Gestor de Inventario & Almacén Móvil</h1>
+        <h1 class="template-title">Inventario y almacén móvil</h1>
       </div>
     </div>
     <div class="topbar-right">
@@ -798,7 +798,7 @@
     <main class="preview-stage">
       <div class="preview-notice-bar">
         <span class="dot-live"></span>
-        <span>Terminal móvil interactiva — prueba el escáner de códigos, ajustes de inventario o activación con clave demo.</span>
+        <span>Vista previa: prueba el escáner, los ajustes de inventario o la activación con clave.</span>
       </div>
 
       <!-- Smartphone Mockup Container -->

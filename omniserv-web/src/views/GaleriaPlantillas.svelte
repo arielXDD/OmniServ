@@ -971,7 +971,7 @@
   .card-stage.comercio { --tint: var(--t-blue); }
   .card-stage.servicios { --tint: var(--t-green); }
   .card-stage.ventas { --tint: var(--t-amber); }
-  .card-stage.digital { --tint: var(--t-violet); }
+  .card-stage.digital { --tint: var(--t-teal); }
   .card-stage :global(.device-wrap) { height: auto; padding: 0; transform: translateY(var(--rise)); }
   .card-stage :global(.phone),
   .card-stage :global(.laptop-lid) { box-shadow: var(--device-shadow); }
@@ -1010,7 +1010,7 @@
   .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
   .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
   .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
-  .tile.digital { background: var(--t-violet-bg); color: var(--t-violet); }
+  .tile.digital { background: var(--t-teal-bg); color: var(--t-teal); }
 
   .empty { display: grid; justify-items: start; gap: 12px; padding: 32px 0; color: var(--ink-2); }
   .empty p { margin: 0; }

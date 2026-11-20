@@ -46,4 +46,11 @@ Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe 
 - [ ] Las fotos de `omniserv-web/public/plantillas/fotos/` son de Wikimedia Commons (CC BY / CC BY-SA). Son de ejemplo: el crédito está en el pie de cada plantilla y debe quedarse mientras se usen. Para producción conviene cambiarlas por fotos propias.
 - [ ] Nombres (Miga, Tallo, Ceniza), colonias, horarios y precios son de ejemplo. Cuando un negocio active la plantilla deben salir de sus datos (panel o API).
 - [ ] Los formularios de encargo, pedido y cotización son de demostración: muestran la confirmación sin enviar nada. Hay que conectarlos a los módulos Pedido para recoger, Apartado y Cotizador cuando existan en la API.
-- [ ] `omniserv-pos` tiene su propia copia de `TiendaCliente.svelte` y no recibió el rediseño.
+- [ ] `omniserv-pos` tiene su propia copia de `TiendaCliente.svelte` (y de `studioLook.ts`) y no recibió el rediseño.
+
+## 7. Rediseño de las plantillas existentes (19/11/2026)
+
+- [ ] Las fotos nuevas de `public/plantillas/fotos/` (salon-*, ferre-*, mayoreo-*, taller-*, comida-*) son de Wikimedia Commons; cada plantilla lleva su crédito en el pie. Para producción conviene cambiarlas por fotos propias de cada negocio.
+- [ ] Los negocios de ejemplo (Barbería Nogal, Salón Ámbar, Distribuidora Norte, Ferretería La Paloma, Taller Robles, Taquería El Comal) y sus precios, horarios y existencias son inventados.
+- [ ] Inventario móvil y las 10 apps del negocio (`PlantillaNegocio.svelte`) recibieron el sistema refinado (bordes, sombras, paletas y textos) pero conservan su estructura; se podrían rehacer pantalla por pantalla como las demás.
+- [ ] Quien ya personalizó una plantilla conserva sus colores viejos en el navegador hasta que pulse "Restablecer".

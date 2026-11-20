@@ -615,6 +615,29 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - Ver la sección 6 de `doc/pendientes-web-publica.md` (fotos de ejemplo con crédito, datos de demostración, formularios sin conectar, copia de la tienda en `omniserv-pos`).
 
+### 2026-11-19: Sesión · Rediseño de todas las plantillas existentes
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): llevar las plantillas existentes (web y teléfono) al nivel de las nuevas.
+
+**Hecho**
+- Se rehicieron desde cero, cada una con su tipografía, paleta y fotos, y conservando la personalización:
+  - Tienda en línea: Barbería Nogal.
+  - Reservas y citas: Salón Ámbar, con tira de días.
+  - Catálogo mayorista: Distribuidora Norte, con escala por volumen y aviso de la siguiente escala.
+  - Vitrina de existencias: buscador al frente y existencias por sucursal y pasillo.
+  - Portal del cliente.
+  - Recepción de vehículos: con diagrama de daños.
+  - Menú QR: Taquería El Comal.
+  - Apartados para recoger: con código de retiro.
+- Inventario móvil y las 10 apps del negocio: sistema refinado, paletas compartidas más sobrias en `lib/studioLook.ts` (sin violeta, mismos id), tipografía por app y textos en mayúscula inicial.
+- 16 fotos con licencia libre de Wikimedia Commons (descargadas con autorización del usuario), convertidas a webp y acreditadas en cada plantilla.
+- Miniaturas regeneradas. "Digital" en la galería pasa de violeta a verde azulado.
+- Verificado: `pnpm check` 0 errores; capturas a 1440 y 390; sin desborde horizontal; flujos probados (cita, apartado, pedido a cocina).
+
+**Pendiente / notas**
+- Ver la sección 7 de `doc/pendientes-web-publica.md`.
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |
