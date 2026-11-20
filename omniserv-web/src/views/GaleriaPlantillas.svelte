@@ -1044,6 +1044,8 @@
 
   .card-plan {
     font-size: 0.82rem; line-height: 1.4; color: var(--ink-3);
+    /* Separador punteado entre la descripción y "Se activa con". */
+    margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line-2);
     display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
   }
   .card-plan strong { font-weight: 600; color: var(--ink-2); }
