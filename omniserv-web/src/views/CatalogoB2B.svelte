@@ -144,6 +144,7 @@
   {#if onBack}
     <div class="demo">
       <button type="button" onclick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+      <a class="edit-link" href="?editor=mayoreo">Editar este sitio</a>
       <span>Plantilla de ejemplo · Catálogo mayorista y cotizador</span>
     </div>
   {/if}
@@ -345,6 +346,8 @@
   .demo { display: flex; align-items: center; gap: 16px; padding: 6px 16px; background: #111; color: #c9c9c9; font: 500 13px/1 system-ui, sans-serif; }
   .demo button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #262626; color: #fff; font: inherit; cursor: pointer; }
   .demo button:hover { background: #333; }
+  .edit-link { order: 3; margin-left: auto; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 6px; background: #262626; color: #fff; text-decoration: none; }
+  .edit-link:hover { background: #333; }
 
   .nav { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--ink); }
   .nav-row { display: flex; align-items: center; gap: 32px; min-height: 64px; }

@@ -5,7 +5,7 @@
   } from 'lucide-svelte';
   import BlockView from '../lib/builder/BlockView.svelte';
   import {
-    blockDefs, defOf, newBlock, uid, headingFonts, bodyFonts, fontsHref, themePresets, libraryPhotos, compressImage,
+    blockDefs, defOf, newBlock, uid, appBlockTypes, headingFonts, bodyFonts, fontsHref, themePresets, libraryPhotos, compressImage,
     type Block, type BlockType, type Page, type Field,
   } from '../lib/builder/model';
   import { presets } from '../lib/builder/presets';
@@ -85,6 +85,10 @@
   const btnRadius = $derived(page.theme.buttons === 'pill' ? '999px' : page.theme.buttons === 'soft' ? '10px' : '0px');
   const maxw = $derived(page.theme.width === 'narrow' ? '960px' : page.theme.width === 'wide' ? '1280px' : '1120px');
   const widths = { desktop: '100%', tablet: '820px', phone: '390px' };
+  const libGroups = [
+    { name: 'Secciones', defs: blockDefs.filter((x) => !appBlockTypes.includes(x.type)) },
+    { name: 'Funciones', defs: blockDefs.filter((x) => appBlockTypes.includes(x.type)) },
+  ];
 
   // ── Operaciones sobre bloques ──────────────────────────────────────────────
   function addBlock(type: BlockType, at = selIndex >= 0 ? selIndex + 1 : page.blocks.length) {
@@ -281,8 +285,10 @@
 
         {#if leftTab === 'add'}
           <p class="help">Arrastra un bloque a la página o tócalo para agregarlo {sel ? 'debajo del seleccionado' : 'al final'}.</p>
+          {#each libGroups as g (g.name)}
+          <h3 class="lib-h">{g.name}</h3>
           <div class="lib">
-            {#each blockDefs as d (d.type)}
+            {#each g.defs as d (d.type)}
               <button type="button" class="tile" draggable="true" ondragstart={(e) => dragStart(e, { kind: 'new', type: d.type })} ondragend={dragEnd} onclick={() => addBlock(d.type)}>
                 <span class="tile-ico ico-{d.type}" aria-hidden="true"></span>
                 <strong>{d.label}</strong>
@@ -290,6 +296,7 @@
               </button>
             {/each}
           </div>
+          {/each}
         {:else if leftTab === 'layers'}
           <p class="help">Arrastra para cambiar el orden. El ojo oculta el bloque en celular.</p>
           <ol class="layers">
@@ -601,6 +608,18 @@
   .ico-video::before { inset: 6px; background: #3a3c40; }
   .ico-video::after { left: 50%; top: 50%; width: 0; height: 0; transform: translate(-30%, -50%); border-left: 10px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; background: none; border-radius: 0; }
   .ico-spacer::before { left: 10px; right: 10px; top: 21px; height: 1.5px; }
+  .lib-h { margin: 14px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--t2); }
+  .lib-h:first-of-type { margin-top: 0; }
+  .ico-shop::before { left: 8px; top: 6px; width: 26%; height: 22px; box-shadow: 34px 0 0 #cfd0cb, 68px 0 0 #cfd0cb; }
+  .ico-shop::after { right: 8px; bottom: 5px; width: 34%; height: 9px; background: #3a3c40; border-radius: 99px; }
+  .ico-booking::before { left: 8px; top: 7px; width: 13%; height: 13px; box-shadow: 22px 0 0 #3a3c40, 44px 0 0 #cfd0cb, 66px 0 0 #cfd0cb, 88px 0 0 #cfd0cb; }
+  .ico-booking::after { left: 8px; top: 26px; width: 20%; height: 9px; box-shadow: 34px 0 0 #cfd0cb, 68px 0 0 #cfd0cb; }
+  .ico-stock::before { left: 8px; right: 8px; top: 7px; height: 11px; border: 2px solid #3a3c40; background: #fff; }
+  .ico-stock::after { left: 8px; top: 26px; width: 22%; height: 9px; background: #8fd19e; box-shadow: 40px 0 0 #f3d37a, 80px 0 0 #f2a7a0; }
+  .ico-wholesale::before { left: 8px; right: 8px; top: 8px; height: 3px; box-shadow: 0 8px 0 #9fa19b, 0 16px 0 #cfd0cb; }
+  .ico-wholesale::after { right: 8px; bottom: 6px; width: 28%; height: 9px; background: #3a3c40; border-radius: 99px; }
+  .ico-order::before { left: 8px; right: 30px; top: 9px; height: 3px; box-shadow: 0 11px 0 #cfd0cb, 0 22px 0 #cfd0cb; }
+  .ico-order::after { right: 8px; top: 7px; width: 12px; height: 12px; background: #3a3c40; border-radius: 99px; box-shadow: 0 16px 0 #3a3c40; }
 
   .layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .layers li { display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--l); border-radius: 10px; background: #fff; cursor: grab; }

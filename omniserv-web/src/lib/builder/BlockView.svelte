@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { embedUrl, type Block } from './model';
+  import { embedUrl, appBlockTypes, type Block } from './model';
+  import AppBlocks from './AppBlocks.svelte';
 
   // Pinta un bloque. Con `editing`, los textos se editan sobre la página (al salir del campo se guardan).
   let { block, editing = false, onText }: {
@@ -145,6 +146,9 @@
       {#if embedUrl(d.url)}
         <div class="video"><iframe src={embedUrl(d.url)} title={d.title || 'Video'} loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
       {:else}<div class="empty-pic" style="aspect-ratio: 16/9">Pega un enlace de YouTube o Vimeo en el panel de la derecha</div>{/if}
+    {:else if appBlockTypes.includes(block.type)}
+      {#if d.title || editing}<h2 use:edit={['title']}>{d.title}</h2>{/if}
+      <AppBlocks {block} {editing} />
     {:else if block.type === 'spacer'}
       <hr class:line={d.line === 'line'} />
     {/if}

@@ -3,7 +3,10 @@
 
 export type BlockType =
   | 'hero' | 'text' | 'image' | 'gallery' | 'features' | 'menu' | 'cards' | 'stats'
-  | 'cta' | 'visit' | 'faq' | 'form' | 'quote' | 'video' | 'spacer';
+  | 'cta' | 'visit' | 'faq' | 'form' | 'quote' | 'video' | 'spacer'
+  // Bloques funcionales: traen la lógica de las plantillas (carrito, citas, existencias, cotización, pedido).
+  | 'shop' | 'booking' | 'stock' | 'wholesale' | 'order';
+export const appBlockTypes: BlockType[] = ['shop', 'booking', 'stock', 'wholesale', 'order'];
 
 export type Bg = 'page' | 'soft' | 'ink' | 'accent';
 export type BlockStyle = {
@@ -173,12 +176,80 @@ export const blockDefs: BlockDef[] = [
     make: () => ({ url: '', title: 'Así trabajamos' }),
   },
   {
+    type: 'shop', label: 'Tienda', hint: 'Catálogo con carrito o apartado',
+    fields: [
+      { key: 'title', label: 'Título', kind: 'text' },
+      { key: 'mode', label: 'Cómo se compra', kind: 'select', options: [{ value: 'carrito', label: 'Carrito y pago' }, { value: 'apartado', label: 'Apartar y pagar al recoger' }] },
+      { key: 'items', label: 'Productos', kind: 'list', item: [{ key: 'image', label: 'Imagen', kind: 'image' }, { key: 'name', label: 'Nombre', kind: 'text' }, { key: 'note', label: 'Detalle', kind: 'text' }, { key: 'price', label: 'Precio', kind: 'text' }], add: { image: '', name: 'Nuevo producto', note: '', price: '$100' } },
+      { key: 'done', label: 'Mensaje al confirmar', kind: 'text' },
+    ],
+    make: () => ({ title: 'Productos', mode: 'carrito', done: 'Te escribimos para confirmar la entrega.', items: [
+      { image: pic('salon-tijeras'), name: 'Shampoo de romero 250 ml', note: 'Uso diario', price: '$240' },
+      { image: '', name: 'Aceite para barba 30 ml', note: 'Aroma a cedro', price: '$310' },
+      { image: '', name: 'Pomada mate 100 g', note: 'Fijación media', price: '$260' },
+    ] }),
+  },
+  {
+    type: 'booking', label: 'Reservas', hint: 'Servicio, día, hora y datos',
+    fields: [
+      { key: 'title', label: 'Título', kind: 'text' },
+      { key: 'items', label: 'Servicios', kind: 'list', item: [{ key: 'name', label: 'Servicio', kind: 'text' }, { key: 'minutes', label: 'Duración', kind: 'text' }, { key: 'price', label: 'Precio', kind: 'text' }], add: { name: 'Nuevo servicio', minutes: '30 min', price: '$200' } },
+      { key: 'staff', label: 'Personal (separado por comas)', kind: 'text' },
+      { key: 'times', label: 'Horarios (separados por comas)', kind: 'text' },
+      { key: 'closed', label: 'Día de descanso', kind: 'select', options: [{ value: '1', label: 'Lunes' }, { value: '0', label: 'Domingo' }, { value: '-1', label: 'Ninguno' }] },
+    ],
+    make: () => ({ title: 'Aparta tu cita', staff: 'Quien esté libre, Ana, Diego', times: '10:00, 10:45, 11:30, 12:15, 13:30, 15:00, 16:15, 17:30', closed: '1', items: [
+      { name: 'Corte y peinado', minutes: '45 min', price: '$380' }, { name: 'Color de raíz', minutes: '1 h 30 min', price: '$950' },
+    ] }),
+  },
+  {
+    type: 'stock', label: 'Existencias', hint: 'Buscador con stock por sucursal',
+    fields: [
+      { key: 'title', label: 'Título', kind: 'text' },
+      { key: 'branches', label: 'Sucursales (separadas por comas)', kind: 'text' },
+      { key: 'items', label: 'Artículos', kind: 'list', item: [{ key: 'image', label: 'Imagen', kind: 'image' }, { key: 'name', label: 'Nombre', kind: 'text' }, { key: 'code', label: 'Código', kind: 'text' }, { key: 'price', label: 'Precio', kind: 'text' }, { key: 'stock', label: 'Existencias por sucursal (ej. 24, 6, 0)', kind: 'text' }, { key: 'place', label: 'Pasillo o ubicación', kind: 'text' }], add: { image: '', name: 'Nuevo artículo', code: '', price: '$0', stock: '0, 0, 0', place: '' } },
+    ],
+    make: () => ({ title: '¿Lo tenemos? Búscalo antes de venir.', branches: 'Centro, Norte, Sur', items: [
+      { image: pic('ferre-pinzas'), name: 'Pinza de electricista 8 pulgadas', code: '7501031', price: '$189', stock: '24, 6, 0', place: 'Pasillo 3' },
+      { image: pic('ferre-mangueras'), name: 'Manguera flexible 40 cm', code: '7501188', price: '$68', stock: '3, 41, 12', place: 'Pasillo 7' },
+    ] }),
+  },
+  {
+    type: 'wholesale', label: 'Cotizador por volumen', hint: 'Escala de precios y cotización con RFC',
+    fields: [
+      { key: 'title', label: 'Título', kind: 'text' },
+      { key: 'items', label: 'Productos', kind: 'list', item: [{ key: 'image', label: 'Imagen', kind: 'image' }, { key: 'name', label: 'Nombre', kind: 'text' }, { key: 'sku', label: 'SKU', kind: 'text' }, { key: 'pack', label: 'Piezas por caja', kind: 'text' }, { key: 'tiers', label: 'Escala (desde:precio, separadas por comas)', kind: 'text' }], add: { image: '', name: 'Nuevo producto', sku: '', pack: '10', tiers: '10:100, 50:90, 200:80' } },
+      { key: 'done', label: 'Mensaje al enviar', kind: 'text' },
+    ],
+    make: () => ({ title: 'Precio de mayoreo desde la primera caja', done: 'Te mandamos el PDF de la cotización en minutos.', items: [
+      { image: pic('ferre-herramientas'), name: 'Juego de herramienta, 48 piezas', sku: 'HN-JG-48', pack: '4', tiers: '4:985, 20:910, 60:845' },
+      { image: pic('ferre-lamparas'), name: 'Lámpara LED de techo 18 W', sku: 'EL-LD-18', pack: '10', tiers: '10:189, 60:168, 200:151' },
+    ] }),
+  },
+  {
+    type: 'order', label: 'Pedido en mesa', hint: 'Menú que manda el pedido a cocina',
+    fields: [
+      { key: 'title', label: 'Título', kind: 'text' },
+      { key: 'table', label: 'Mesa (o "Para llevar")', kind: 'text' },
+      { key: 'items', label: 'Platillos', kind: 'list', item: [{ key: 'image', label: 'Imagen', kind: 'image' }, { key: 'cat', label: 'Categoría', kind: 'text' }, { key: 'name', label: 'Nombre', kind: 'text' }, { key: 'note', label: 'Descripción', kind: 'text' }, { key: 'price', label: 'Precio', kind: 'text' }], add: { image: '', cat: 'Otros', name: 'Nuevo platillo', note: '', price: '$50' } },
+    ],
+    make: () => ({ title: 'Menú', table: 'Mesa 4', items: [
+      { image: pic('comida-tacos'), cat: 'Tacos', name: 'Tacos al pastor', note: 'Orden de 5', price: '$95' },
+      { image: pic('comida-asada'), cat: 'Tacos', name: 'Tacos de asada', note: 'Orden de 4', price: '$120' },
+      { image: '', cat: 'Bebidas', name: 'Agua de horchata', note: 'Medio litro', price: '$38' },
+    ] }),
+  },
+  {
     type: 'spacer', label: 'Separador', hint: 'Espacio o línea entre secciones',
     fields: [{ key: 'line', label: 'Estilo', kind: 'select', options: [{ value: 'line', label: 'Línea' }, { value: 'space', label: 'Solo espacio' }] }],
     make: () => ({ line: 'line' }),
   },
 ];
 export const defOf = (t: BlockType) => blockDefs.find((d) => d.type === t)!;
+
+export const num = (v: string) => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0;
+export const peso = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: n % 1 ? 2 : 0 });
+export const csv = (v: string) => String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const defaultStyle = (over: Partial<BlockStyle> = {}): BlockStyle => ({ bg: 'page', align: 'left', space: 'm', hidePhone: false, hideDesktop: false, ...over });
@@ -191,7 +262,8 @@ export const libraryPhotos = [
   'pan-puertas', 'pan-horno', 'pan-canastos', 'pan-pala', 'cafe-espresso', 'cafe-tamper', 'cafe-tostador',
   'flor-tallos', 'flor-ramo', 'flor-botones', 'forja-martillo', 'forja-tenazas', 'forja-yunque', 'forja-barra',
   'salon-barberia', 'salon-tijeras', 'ferre-herramientas', 'ferre-lamparas', 'mayoreo-almacen',
-  'taller-manos', 'taller-herramientas', 'comida-tacos', 'comida-asada', 'comida-molcajete',
+  'taller-manos', 'taller-herramientas', 'taller-elevador', 'comida-tacos', 'comida-asada', 'comida-molcajete', 'comida-salsa', 'comida-comal',
+  'ferre-pinzas', 'ferre-mangueras',
 ].map((n) => `/plantillas/fotos/${n}.webp`);
 
 // Convierte un enlace de YouTube o Vimeo en su dirección para insertar; cualquier otra cosa se ignora.

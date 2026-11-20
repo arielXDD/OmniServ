@@ -85,6 +85,7 @@
   {#if onBack || onClosePortal}
     <div class="demo">
       <button type="button" onclick={handleExit}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+      <a class="edit-link" href="?editor=apartados">Editar este sitio</a>
       <span>Plantilla de ejemplo · Apartados para recoger</span>
     </div>
   {/if}
@@ -198,6 +199,8 @@
   .demo { display: flex; align-items: center; gap: 16px; padding: 6px 16px; background: #111; color: #c9c9c9; font: 500 13px/1 system-ui, sans-serif; }
   .demo button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #262626; color: #fff; font: inherit; cursor: pointer; }
   .demo button:hover { background: #333; }
+  .edit-link { order: 3; margin-left: auto; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 6px; background: #262626; color: #fff; text-decoration: none; }
+  .edit-link:hover { background: #333; }
 
   .app { position: relative; max-width: 520px; min-height: calc(100vh - 44px); margin: 0 auto; padding: 0 20px 112px; background: var(--paper); }
   .head { padding: 28px 0 8px; }
