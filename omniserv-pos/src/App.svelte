@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import {
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
-    LogOut, Sparkles, Store, Sliders,
+    LogOut, Sparkles, Store, Sliders, Globe,
   } from 'lucide-svelte';
   import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh } from './lib/api';
   import type { LoginResponse, MFASetup } from './lib/types';
@@ -21,6 +21,7 @@
   import Config from './views/Config.svelte';
   // Vistas pesadas fuera del paquete inicial: se descargan al abrirlas.
   const loadTienda = () => import('./views/TiendaCliente.svelte');
+  const loadSitio = () => import('./views/SitioWeb.svelte');
   import SectionSkeleton from './views/SectionSkeleton.svelte';
   import NotFound from './views/NotFound.svelte';
 
@@ -544,6 +545,7 @@
     if (hasMod('crm')) items.push({ id: 'clientes', label: 'Clientes' });
     if (hasMod('inventory')) items.push({ id: 'inventario', label: 'Inventario' });
     items.push({ id: 'reportes', label: 'Reportes' });
+    if (hasMod('escaparate')) items.push({ id: 'sitio', label: 'Sitio web' });
     items.push({ id: 'config', label: 'Ajustes' });
     return items;
   })());
@@ -645,6 +647,7 @@
                 {:else if n.id === 'clientes'}<Users size={17} />
                 {:else if n.id === 'inventario'}<Package size={17} />
                 {:else if n.id === 'config'}<Settings size={17} />
+                {:else if n.id === 'sitio'}<Globe size={17} />
                 {:else}<BarChart2 size={17} />{/if}
                 {n.label}
               </button>
@@ -678,7 +681,7 @@
       {#if tab !== 'pos'}
         <header>
           <div>
-            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : 'Reportes'}</h2>
+            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : tab === 'sitio' ? 'Sitio web' : 'Reportes'}</h2>
             <p>{user.full_name} · {shift ? 'turno abierto' : 'sin turno'}</p>
           </div>
           <div class="hdr-actions">
@@ -732,6 +735,8 @@
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
           <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} />
+        {:else if tab === 'sitio'}
+          {#await loadSitio() then { default: SitioWeb }}<SitioWeb webUrl={WEB_URL} />{/await}
         {:else if tab === 'tienda'}
           {#await loadTienda() then { default: TiendaCliente }}
             <TiendaCliente

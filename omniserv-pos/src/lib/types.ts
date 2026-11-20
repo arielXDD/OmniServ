@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'admin' | 'cajero' | 'tecnico' | 'solo_agenda';
 
-export type Tab = 'inicio' | 'pos' | 'citas' | 'clientes' | 'inventario' | 'reportes' | 'config' | 'tienda';
+export type Tab = 'inicio' | 'pos' | 'citas' | 'clientes' | 'inventario' | 'reportes' | 'config' | 'tienda' | 'sitio';
 
 export interface Staff {
   id: string;
