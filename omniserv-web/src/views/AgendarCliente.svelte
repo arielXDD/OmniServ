@@ -1,22 +1,10 @@
 <script lang="ts">
-  import {
-    Calendar,
-    Clock,
-    User,
-    Phone,
-    Mail,
-    CheckCircle2,
-    Scissors,
-    Sparkles,
-    ShieldCheck,
-    ChevronRight,
-    MapPin,
-    ArrowLeft,
-    Star
-  } from 'lucide-svelte';
+  import { ArrowLeft, Check, Clock } from 'lucide-svelte';
   import StudioPanel from '../lib/StudioPanel.svelte';
   import { loadLook, saveLook, lookStyle, lookData, type Look } from '../lib/studioLook';
 
+  // Plantilla "Reservas y citas": servicio, persona, día y hora, datos y confirmación.
+  // Servicios, personal y horarios son de ejemplo; en producción vienen de la agenda del negocio.
   interface Props {
     catalog?: any[];
     staff?: any[];
@@ -24,26 +12,20 @@
     onBack?: () => void;
     onClosePortal?: () => void;
   }
-
   let { onBack, onClosePortal }: Props = $props();
+  const handleBack = () => (onBack ? onBack() : onClosePortal?.());
 
-  const handleBack = () => {
-    if (onBack) onBack();
-    else if (onClosePortal) onClosePortal();
-  };
-
-  // --- Personalización de plantilla ---
   const featureCatalog = [
     { id: 'especialista', label: 'Paso: elegir especialista' },
-    { id: 'instrucciones', label: 'Campo de instrucciones especiales' },
-    { id: 'garantia', label: 'Sello de garantía / cancelación' },
+    { id: 'instrucciones', label: 'Campo de notas para la cita' },
+    { id: 'garantia', label: 'Aviso de cancelación sin costo' },
   ];
   const storageKey = 'omniserv.plantilla.agendar-cliente';
   const defaultLook: Look = {
-    font: 'sans', palette: 'omniserv', ink: '#17181a', paper: '#f6f5f2', accent: '#17181a',
-    radius: 10, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
-    businessName: 'Studio Barber & Spa',
-    tagline: 'Reserva tu cita en línea en segundos',
+    font: 'outfit', palette: 'omniserv', ink: '#1b1e24', paper: '#f2f2ee', accent: '#1b1e24',
+    radius: 12, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
+    businessName: 'Salón Ámbar',
+    tagline: 'Corte, color y peinado · Narvarte',
     logo: '', cover: '',
     features: { especialista: true, instrucciones: true, garantia: true },
   };
@@ -52,1083 +34,358 @@
   const on = (id: string) => look.features[id] !== false;
   function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
 
-  interface Service {
-    id: string;
-    name: string;
-    duration: string;
-    price: number;
-    description: string;
-    icon: string;
-    popular?: boolean;
-  }
-
+  type Service = { id: string; name: string; minutes: number; price: number; description: string };
   const services: Service[] = [
-    {
-      id: 'srv-1',
-      name: 'Corte y peinado',
-      duration: '45 min',
-      price: 250,
-      description: 'Asesoría de imagen personalizada, corte con tijera/máquina, lavado revitalizante y peinado.',
-      icon: 'scissors',
-      popular: true
-    },
-    {
-      id: 'srv-2',
-      name: 'Barba con toalla caliente',
-      duration: '35 min',
-      price: 180,
-      description: 'Perfilado con navaja tradicional, exfoliación, tratamiento con aceites esenciales y toalla al vapor.',
-      icon: 'sparkles'
-    },
-    {
-      id: 'srv-3',
-      name: 'Corte, barba y mascarilla',
-      duration: '75 min',
-      price: 380,
-      description: 'Corte estilizado + Ritual de barba completo + Mascarilla purificante facial + Bebida de cortesía.',
-      icon: 'sparkles',
-      popular: true
-    },
-    {
-      id: 'srv-4',
-      name: 'Tratamiento de hidratación',
-      duration: '50 min',
-      price: 320,
-      description: 'Terapia nutritiva de keratina y colágeno para reparar puntas y devolver brillo natural.',
-      icon: 'shield'
-    }
+    { id: 'corte', name: 'Corte y peinado', minutes: 45, price: 380, description: 'Lavado, corte con tijera y peinado con secadora.' },
+    { id: 'color', name: 'Color de raíz', minutes: 90, price: 950, description: 'Tinte sin amoniaco en raíz, matiz y peinado.' },
+    { id: 'balayage', name: 'Balayage', minutes: 180, price: 2400, description: 'Aclarado a mano alzada, matiz, tratamiento y peinado.' },
+    { id: 'tratamiento', name: 'Tratamiento de hidratación', minutes: 50, price: 520, description: 'Mascarilla con calor y sellado de puntas.' },
   ];
-
-  const specialists = [
-    { id: 'esp-1', name: 'Carlos Mendoza', role: 'Estilista principal', rating: 4.9, reviews: 142 },
-    { id: 'esp-2', name: 'Valeria Ramos', role: 'Colorista y barbera', rating: 5.0, reviews: 98 },
-    { id: 'esp-3', name: 'Cualquier especialista disponible', role: 'Asignación automática más rápida', rating: 4.9, reviews: 300 }
+  const people = [
+    { id: 'any', name: 'Quien esté libre', role: 'La primera hora disponible', initials: '·' },
+    { id: 'ana', name: 'Ana Villaseñor', role: 'Corte y color', initials: 'AV' },
+    { id: 'diego', name: 'Diego Paredes', role: 'Corte y peinado', initials: 'DP' },
   ];
+  const times = ['10:00', '10:45', '11:30', '12:15', '13:30', '15:00', '16:15', '17:30', '18:15'];
+  // Horas ocupadas de ejemplo, distintas por día, para que la tira no se vea vacía.
+  const busy = (d: number, t: string) => (d * 7 + times.indexOf(t) * 3) % 5 === 0;
 
-  const availableTimes = [
-    '10:00 AM', '11:00 AM', '12:30 PM', '02:00 PM', '03:30 PM', '05:00 PM', '06:30 PM', '07:30 PM'
-  ];
+  const today = new Date();
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    return d;
+  });
+  const dayName = (d: Date, i: number) => (i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : d.toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', ''));
+  const closed = (d: Date) => d.getDay() === 1; // lunes cerrado
+  const peso = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+  const hours = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 
-  let selectedService = $state<Service>(services[0]);
-  let selectedSpecialist = $state(specialists[0].id);
-  let selectedDate = $state('2026-09-25');
-  let selectedTime = $state('11:00 AM');
-
+  let service = $state(services[0]);
+  let person = $state('any');
+  let dayIndex = $state(days.findIndex((d) => !closed(d)));
+  let time = $state<string | null>(null);
   let clientName = $state('');
   let clientPhone = $state('');
   let clientEmail = $state('');
   let clientNotes = $state('');
-
-  let bookingConfirmed = $state(false);
+  let errors = $state<Record<string, string>>({});
   let bookingId = $state('');
 
-  function handleConfirmBooking(e: Event) {
-    e.preventDefault();
-    if (!clientName || !clientPhone) return;
-    bookingId = 'AG-' + Math.floor(100000 + Math.random() * 900000);
-    bookingConfirmed = true;
-  }
+  const day = $derived(days[dayIndex]);
+  const dayLabel = $derived(day.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }));
+  const who = $derived(people.find((p) => p.id === person)!);
 
-  function resetBooking() {
-    bookingConfirmed = false;
-    clientName = '';
-    clientPhone = '';
-    clientEmail = '';
+  function pickDay(i: number) {
+    dayIndex = i;
+    if (time && busy(i, time)) time = null;
+  }
+  function confirm(e: SubmitEvent) {
+    e.preventDefault();
+    const next: Record<string, string> = {};
+    if (!time) next.time = 'Elige una hora.';
+    if (clientName.trim().length < 2) next.name = 'Escribe tu nombre.';
+    if (clientPhone.replace(/\D/g, '').length < 10) next.phone = 'Escribe un teléfono de 10 dígitos.';
+    errors = next;
+    if (Object.keys(next).length) return;
+    bookingId = `AM-${String(dayIndex * 97 + times.indexOf(time!) * 13 + 1040)}`;
+  }
+  function again() {
+    bookingId = '';
+    time = null;
     clientNotes = '';
   }
 </script>
 
-<div class="booking-portal" style={lookStyle(look)} {...lookData(look)}>
+<svelte:head>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Inter+Tight:wght@400;500;600&display=swap" />
+</svelte:head>
+
+<div class="ambar" style={lookStyle(look)} {...lookData(look)}>
   <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar agenda de citas" />
-  <!-- Header -->
-  <header class="top-nav">
-    <div class="nav-content">
-      {#if onBack || onClosePortal}
-        <button type="button" class="btn-back" onclick={handleBack}>
-          <ArrowLeft size={18} />
-          <span>Volver al Catálogo</span>
-        </button>
-      {/if}
-      <div class="brand">
-        <div class="brand-logo">
-          {#if look.logo}<img src={look.logo} alt="Logo" class="brand-logo-img" />{:else}<Scissors size={20} />{/if}
-        </div>
-        <div>
-          <span class="brand-name">{look.businessName || 'Studio Barber & Spa'}</span>
-          <span class="badge-tech">Reserva en línea</span>
-        </div>
-      </div>
-      <div class="shop-status">
-        <span class="status-dot"></span> Hoy de 9:00 a 20:30
-      </div>
+
+  {#if onBack || onClosePortal}
+    <div class="demo">
+      <button type="button" onclick={handleBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+      <span>Plantilla de ejemplo · Reservas y citas</span>
+    </div>
+  {/if}
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <span class="brand">
+        {#if look.logo}<img src={look.logo} alt="" class="brand-logo" />{/if}
+        {look.businessName || 'Salón Ámbar'}
+      </span>
+      <span class="open"><span class="dot" aria-hidden="true"></span>Martes a domingo, 10:00 a 19:00</span>
     </div>
   </header>
 
-  <main class="main-container">
-    {#if bookingConfirmed}
-      <!-- Success Confirmation Screen -->
-      <div class="confirmation-card">
-        <div class="confirm-icon">
-          <CheckCircle2 size={56} color="#16a34a" />
-        </div>
-        <div class="badge-success">CITA CONFIRMADA EXITOSAMENTE</div>
-        <h2>¡Listo, te esperamos pronto!</h2>
-        <p class="confirm-desc">Hemos reservado tu horario y enviado la confirmación vía WhatsApp y correo.</p>
-
-        <div class="ticket-box">
-          <div class="ticket-row">
-            <span class="ticket-label">Código de Reserva:</span>
-            <span class="ticket-val mono">{bookingId}</span>
-          </div>
-          <div class="ticket-row">
-            <span class="ticket-label">Servicio:</span>
-            <span class="ticket-val bold">{selectedService.name}</span>
-          </div>
-          <div class="ticket-row">
-            <span class="ticket-label">Fecha y Hora:</span>
-            <span class="ticket-val">{selectedDate} · {selectedTime}</span>
-          </div>
-          <div class="ticket-row">
-            <span class="ticket-label">Especialista:</span>
-            <span class="ticket-val">{specialists.find(s => s.id === selectedSpecialist)?.name}</span>
-          </div>
-          <div class="ticket-row">
-            <span class="ticket-label">Total a Pagar en Local:</span>
-            <span class="ticket-val price">${selectedService.price} MXN</span>
-          </div>
-          <div class="ticket-row">
-            <span class="ticket-label">Cliente:</span>
-            <span class="ticket-val">{clientName} ({clientPhone})</span>
-          </div>
-        </div>
-
-        <div class="location-box">
-          <MapPin size={18} />
-          <span>Av. Reforma 450, Piso 2, Ciudad de México (Estacionamiento incluido)</span>
-        </div>
-
-        <div class="confirm-actions">
-          <button type="button" class="btn-primary" onclick={resetBooking}>
-            Hacer otra reservación
-          </button>
-          {#if onBack || onClosePortal}
-            <button type="button" class="btn-outline" onclick={handleBack}>
-              Regresar al Selector de Plantillas
-            </button>
-          {/if}
-        </div>
-      </div>
+  <main class="wrap">
+    {#if bookingId}
+      <section class="done" aria-labelledby="done-t">
+        <span class="mark" aria-hidden="true"><Check size={28} /></span>
+        <h1 id="done-t">Tu cita está apartada.</h1>
+        <p class="lede">Te mandamos la confirmación por WhatsApp al {clientPhone}. Si necesitas moverla, responde a ese mensaje.</p>
+        <dl class="ticket">
+          <div><dt>Folio</dt><dd>{bookingId}</dd></div>
+          <div><dt>Servicio</dt><dd>{service.name}</dd></div>
+          <div><dt>Cuándo</dt><dd>{dayLabel}, {time}</dd></div>
+          <div><dt>Con</dt><dd>{who.name}</dd></div>
+          <div><dt>Pagas en el salón</dt><dd>{peso(service.price)}</dd></div>
+        </dl>
+        <button type="button" class="btn lg" onclick={again}>Apartar otra cita</button>
+      </section>
     {:else}
-      <!-- Booking Workflow -->
-      <div class="booking-grid">
-        <!-- Left: Selection Steps -->
-        <div class="booking-flow">
-          <!-- Step 1: Select Service -->
-          <section class="step-card">
-            <div class="step-header">
-              <span class="step-number">1</span>
-              <div>
-                <h3>Elige el servicio</h3>
-                <p class="step-subtitle">Elige el tratamiento o experiencia que deseas recibir</p>
-              </div>
-            </div>
+      <div class="head">
+        <p class="eyebrow">{look.tagline}</p>
+        <h1>Aparta tu cita en cuatro pasos.</h1>
+      </div>
 
-            <div class="services-list">
-              {#each services as srv}
-                <button
-                  type="button"
-                  class="service-item"
-                  class:active={selectedService.id === srv.id}
-                  onclick={() => selectedService = srv}
-                >
-                  <div class="srv-left">
-                    <div class="srv-icon-box">
-                      <Scissors size={20} />
-                    </div>
-                    <div class="srv-info">
-                      <div class="srv-title-row">
-                        <span class="srv-name">{srv.name}</span>
-                        {#if srv.popular}
-                          <span class="badge-pop">POPULAR</span>
-                        {/if}
-                      </div>
-                      <p class="srv-desc">{srv.description}</p>
-                      <div class="srv-meta">
-                        <Clock size={13} /> <span>{srv.duration}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="srv-price">
-                    <span class="price-val">${srv.price}</span>
-                    <span class="price-curr">MXN</span>
-                  </div>
-                </button>
+      <form class="layout" onsubmit={confirm} novalidate>
+        <div class="steps">
+          <section class="step" aria-labelledby="s1">
+            <h2 id="s1"><span>01</span> Servicio</h2>
+            <div class="services">
+              {#each services as s (s.id)}
+                <label class="svc" class:on={service.id === s.id}>
+                  <input type="radio" name="servicio" value={s.id} checked={service.id === s.id} onchange={() => (service = s)} />
+                  <span class="svc-main">
+                    <span class="svc-name">{s.name}</span>
+                    <span class="svc-desc">{s.description}</span>
+                  </span>
+                  <span class="svc-side">
+                    <span class="svc-price">{peso(s.price)}</span>
+                    <span class="svc-time"><Clock size={13} aria-hidden="true" /> {hours(s.minutes)}</span>
+                  </span>
+                </label>
               {/each}
             </div>
           </section>
 
-          <!-- Step 2: Select Specialist -->
           {#if on('especialista')}
-          <section class="step-card">
-            <div class="step-header">
-              <span class="step-number">2</span>
-              <div>
-                <h3>Elige quién te atiende</h3>
-                <p class="step-subtitle">Profesionales certificados listos para atenderte</p>
+            <section class="step" aria-labelledby="s2">
+              <h2 id="s2"><span>02</span> Quién te atiende</h2>
+              <div class="people">
+                {#each people as p, i (p.id)}
+                  <label class="person" class:on={person === p.id}>
+                    <input type="radio" name="persona" value={p.id} bind:group={person} />
+                    <span class="avatar tone-{i}" aria-hidden="true">{p.initials}</span>
+                    <span class="p-text"><span class="p-name">{p.name}</span><span class="p-role">{p.role}</span></span>
+                  </label>
+                {/each}
               </div>
-            </div>
-
-            <div class="specialists-grid">
-              {#each specialists as esp}
-                <button
-                  type="button"
-                  class="specialist-card"
-                  class:active={selectedSpecialist === esp.id}
-                  onclick={() => selectedSpecialist = esp.id}
-                >
-                  <div class="esp-avatar">
-                    <User size={22} />
-                  </div>
-                  <div class="esp-details">
-                    <span class="esp-name">{esp.name}</span>
-                    <span class="esp-role">{esp.role}</span>
-                    <div class="esp-rating">
-                      <Star size={13} fill="#eab308" color="#eab308" />
-                      <span>{esp.rating} ({esp.reviews} opiniones)</span>
-                    </div>
-                  </div>
-                </button>
-              {/each}
-            </div>
-          </section>
+            </section>
           {/if}
 
-          <!-- Step 3: Select Date & Time -->
-          <section class="step-card">
-            <div class="step-header">
-              <span class="step-number">3</span>
-              <div>
-                <h3>Fecha y hora</h3>
-                <p class="step-subtitle">Disponibilidad en tiempo real sincronizada</p>
-              </div>
+          <section class="step" aria-labelledby="s3">
+            <h2 id="s3"><span>{on('especialista') ? '03' : '02'}</span> Día y hora</h2>
+            <div class="days" role="radiogroup" aria-label="Día">
+              {#each days as d, i (i)}
+                <button type="button" role="radio" aria-checked={dayIndex === i} disabled={closed(d)} onclick={() => pickDay(i)}>
+                  <span class="d-name">{dayName(d, i)}</span>
+                  <span class="d-num">{d.getDate()}</span>
+                </button>
+              {/each}
             </div>
+            <div class="times" role="radiogroup" aria-label="Hora" aria-describedby={errors.time ? 'e-time' : undefined}>
+              {#each times as t (t)}
+                <button type="button" role="radio" aria-checked={time === t} disabled={busy(dayIndex, t)} onclick={() => { time = t; errors.time = ''; }}>{t}</button>
+              {/each}
+            </div>
+            {#if errors.time}<p id="e-time" class="err">{errors.time}</p>{/if}
+          </section>
 
-            <div class="datetime-container">
-              <div class="date-picker-group">
-                <span class="input-label">Día</span>
-                <input
-                  type="date"
-                  bind:value={selectedDate}
-                  min="2026-09-22"
-                  class="custom-date-input"
-                />
-              </div>
-
-              <div class="time-picker-group">
-                <span class="input-label">Horarios libres</span>
-                <div class="time-slots">
-                  {#each availableTimes as time}
-                    <button
-                      type="button"
-                      class="time-btn"
-                      class:active={selectedTime === time}
-                      onclick={() => selectedTime = time}
-                    >
-                      {time}
-                    </button>
-                  {/each}
-                </div>
-              </div>
+          <section class="step" aria-labelledby="s4">
+            <h2 id="s4"><span>{on('especialista') ? '04' : '03'}</span> Tus datos</h2>
+            <div class="fields">
+              <label class="field">
+                <span>Nombre</span>
+                <input bind:value={clientName} autocomplete="name" maxlength="60" aria-invalid={!!errors.name} aria-describedby="e-name" />
+                {#if errors.name}<small id="e-name" class="err">{errors.name}</small>{/if}
+              </label>
+              <label class="field">
+                <span>WhatsApp</span>
+                <input type="tel" bind:value={clientPhone} autocomplete="tel" inputmode="tel" aria-invalid={!!errors.phone} aria-describedby="e-phone" />
+                {#if errors.phone}<small id="e-phone" class="err">{errors.phone}</small>{/if}
+              </label>
+              <label class="field full">
+                <span>Correo <small>opcional</small></span>
+                <input type="email" bind:value={clientEmail} autocomplete="email" />
+              </label>
+              {#if on('instrucciones')}
+                <label class="field full">
+                  <span>Notas <small>opcional</small></span>
+                  <textarea rows="2" bind:value={clientNotes} maxlength="200" placeholder="Alergias, referencia de color, largo que quieres conservar…"></textarea>
+                </label>
+              {/if}
             </div>
           </section>
         </div>
 
-        <!-- Right: Summary & Customer Data -->
-        <aside class="booking-sidebar">
-          <form class="summary-card" onsubmit={handleConfirmBooking}>
-            <h3 class="summary-title">Tu cita</h3>
-
-            <div class="summary-breakdown">
-              <div class="summary-item">
-                <span class="s-label">Servicio</span>
-                <span class="s-value">{selectedService.name}</span>
-              </div>
-              <div class="summary-item">
-                <span class="s-label">Duración</span>
-                <span class="s-value">{selectedService.duration}</span>
-              </div>
-              <div class="summary-item">
-                <span class="s-label">Fecha y hora</span>
-                <span class="s-value">{selectedDate} @ {selectedTime}</span>
-              </div>
-              <div class="summary-item">
-                <span class="s-label">Especialista</span>
-                <span class="s-value">{specialists.find(s => s.id === selectedSpecialist)?.name}</span>
-              </div>
-              <div class="divider"></div>
-              <div class="summary-total">
-                <span>Total</span>
-                <span class="total-price">${selectedService.price} MXN</span>
-              </div>
-            </div>
-
-            <div class="customer-form-section">
-              <h4>Tus datos</h4>
-              
-              <div class="field-group">
-                <label for="c-name" class="field-label">Nombre *</label>
-                <div class="input-wrapper">
-                  <User size={16} />
-                  <input
-                    id="c-name"
-                    type="text"
-                    required
-                    placeholder="Ej. Rodrigo Morales"
-                    bind:value={clientName}
-                  />
-                </div>
-              </div>
-
-              <div class="field-group">
-                <label for="c-phone" class="field-label">Teléfono / WhatsApp *</label>
-                <div class="input-wrapper">
-                  <Phone size={16} />
-                  <input
-                    id="c-phone"
-                    type="tel"
-                    required
-                    placeholder="55 1234 5678"
-                    bind:value={clientPhone}
-                  />
-                </div>
-              </div>
-
-              <div class="field-group">
-                <label for="c-email" class="field-label">Correo (opcional)</label>
-                <div class="input-wrapper">
-                  <Mail size={16} />
-                  <input
-                    id="c-email"
-                    type="email"
-                    placeholder="rodrigo@ejemplo.com"
-                    bind:value={clientEmail}
-                  />
-                </div>
-              </div>
-
-              {#if on('instrucciones')}
-              <div class="field-group">
-                <label for="c-notes" class="field-label">Notas para tu cita</label>
-                <textarea
-                  id="c-notes"
-                  rows="2"
-                  placeholder="¿Algún requerimiento o alergia?"
-                  bind:value={clientNotes}
-                ></textarea>
-              </div>
-              {/if}
-
-              <button type="submit" class="btn-submit-booking">
-                Confirmar cita
-              </button>
-
-              {#if on('garantia')}
-              <div class="guarantee-badge">
-                <ShieldCheck size={16} color="#16a34a" />
-                <span>Sin cargos anticipados · Cancela gratis hasta 2h antes</span>
-              </div>
-              {/if}
-            </div>
-          </form>
+        <aside class="summary" aria-label="Resumen de la cita">
+          <h2>Tu cita</h2>
+          <dl>
+            <div><dt>Servicio</dt><dd>{service.name}</dd></div>
+            <div><dt>Duración</dt><dd>{hours(service.minutes)}</dd></div>
+            <div><dt>Día</dt><dd>{dayLabel}</dd></div>
+            <div><dt>Hora</dt><dd>{time ?? 'Sin elegir'}</dd></div>
+            {#if on('especialista')}<div><dt>Con</dt><dd>{who.name}</dd></div>{/if}
+          </dl>
+          <p class="total"><span>Pagas en el salón</span><strong>{peso(service.price)}</strong></p>
+          <button type="submit" class="btn lg block">Apartar cita</button>
+          {#if on('garantia')}<p class="note">Sin anticipo. Puedes cancelar sin costo hasta 2 horas antes.</p>{/if}
         </aside>
-      </div>
+      </form>
     {/if}
   </main>
+
+  <footer class="foot">
+    <div class="wrap">{look.businessName || 'Salón Ámbar'} · Narvarte, CDMX</div>
+  </footer>
 </div>
 
 <style>
-  .booking-portal {
+  .ambar {
+    --sans: 'Inter Tight', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --soft: color-mix(in srgb, var(--ink) 5%, var(--paper));
     min-height: 100vh;
-    background-color: var(--paper);
-    color: var(--ink);
-    font-family: var(--font);
-  }
-  .brand-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-
-  .top-nav {
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-    padding: 1rem 1.5rem;
-    position: sticky;
-    top: 0;
-    z-index: 40;
-  }
-
-  .nav-content {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .btn-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.85rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 0.85rem;
-    cursor: pointer;
-    box-shadow: none;
-    transition: all 0.15s ease;
-  }
-  .btn-back:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: none;
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .brand-logo {
-    background: var(--ink);
-    color: var(--paper);
-    width: 42px;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    flex: none;
-    overflow: hidden;
-  }
-  .brand-name {
-    display: block;
-    font-size: 1.1rem;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-  }
-  .badge-tech {
-    display: inline-block;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    color: var(--accent);
-    font-size: 0.65rem;
-    font-weight: 800;
-    padding: 0.15rem 0.4rem;
-    border: 1.5px solid var(--ink);
-    border-radius: 4px;
-    letter-spacing: 0.04em;
-  }
-
-  .shop-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--muted);
     background: var(--paper);
-    padding: 0.4rem 0.75rem;
-    border-radius: 20px;
-    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
   }
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    background: #22c55e;
-    border-radius: 50%;
-    animation: pulse 2s infinite;
-  }
+  .wrap { width: min(1200px, 100% - 64px); margin-inline: auto; }
+  h1, h2 { margin: 0; font-family: var(--font); font-weight: 500; letter-spacing: -0.025em; }
+  :is(button, input, textarea, label):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-  .main-container {
-    max-width: 1200px;
-    margin: 2rem auto;
-    padding: 0 1.5rem 3rem;
-  }
+  .demo { display: flex; align-items: center; gap: 16px; padding: 6px 16px; background: #111; color: #c9c9c9; font: 500 13px/1 system-ui, sans-serif; }
+  .demo button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #262626; color: #fff; font: inherit; cursor: pointer; }
+  .demo button:hover { background: #333; }
 
-  .booking-grid {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 2rem;
-    align-items: start;
+  .nav { border-bottom: 1px solid var(--line); }
+  .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font); font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; }
+  .brand-logo { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; }
+  .open { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 999px; background: #2f9e62; }
+
+  .head { padding: 56px 0 40px; animation: rise 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .eyebrow { margin: 0 0 14px; font-size: 0.92rem; color: var(--muted); }
+  h1 { font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1; text-wrap: balance; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 8fr) minmax(300px, 4fr); gap: 56px; align-items: start; padding-bottom: 96px; }
+  .steps, .step { min-width: 0; }
+  .step { padding: 32px 0; border-top: 1px solid var(--ink); }
+  .step h2 { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; font-size: 1.6rem; }
+  .step h2 span { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
+
+  .services { display: grid; gap: 8px; }
+  .svc {
+    display: flex; justify-content: space-between; gap: 24px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius);
+    cursor: pointer; transition: border-color 160ms, background-color 160ms;
   }
+  .svc:hover { border-color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
+  .svc.on { border-color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ink); }
+  .svc:has(input:focus-visible), .person:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .svc-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .svc-name { font-weight: 600; font-size: 1.05rem; }
+  .svc-desc { font-size: 0.92rem; line-height: 1.45; color: var(--muted); }
+  .svc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+  .svc-price { font-family: var(--font); font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .svc-time { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+
+  .people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .person {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius);
+    cursor: pointer; transition: border-color 160ms, background-color 160ms;
+  }
+  .person:hover { border-color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
+  .person.on { border-color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ink); }
+  .avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 999px; font-weight: 600; font-size: 0.9rem; }
+  .tone-0 { background: var(--soft); color: var(--muted); font-size: 1.4rem; }
+  .tone-1 { background: #e7d6c3; color: #5a3b1d; }
+  .tone-2 { background: #d3dccf; color: #2e4128; }
+  .p-text { display: flex; flex-direction: column; min-width: 0; }
+  .p-name { font-weight: 600; }
+  .p-role { font-size: 0.85rem; color: var(--muted); }
+
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+  .days button, .times button {
+    border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+    transition: border-color 150ms, background-color 150ms, color 150ms;
+  }
+  .days button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 68px; padding: 8px 4px; }
+  .d-name { font-size: 0.8rem; color: var(--muted); text-transform: capitalize; }
+  .d-num { font-family: var(--font); font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 16px; }
+  .times button { min-height: 48px; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .days button:hover:not(:disabled), .times button:hover:not(:disabled) { border-color: var(--ink); }
+  .days button[aria-checked='true'], .times button[aria-checked='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .days button[aria-checked='true'] .d-name { color: inherit; opacity: 0.75; }
+  .days button:disabled, .times button:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
+
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field > span { font-size: 0.9rem; font-weight: 600; }
+  .field small { font-weight: 400; color: var(--muted); }
+  .field input, .field textarea {
+    width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none;
+    background: var(--surface); font: inherit; font-size: 16px; color: var(--ink); resize: vertical;
+  }
+  .field :is(input, textarea):focus { border-color: var(--ink); box-shadow: none; }
+  .err { margin: 6px 0 0; color: #b42318; font-size: 0.88rem; }
+
+  .summary { position: sticky; top: 24px; margin-top: 32px; padding: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); }
+  .summary h2 { font-size: 1.5rem; margin-bottom: 12px; }
+  .summary dl { margin: 0; }
+  .summary dl div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .summary dt { color: var(--muted); }
+  .summary dd { margin: 0; font-weight: 500; text-align: right; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 20px; }
+  .total strong { font-family: var(--font); font-size: 1.9rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .note { margin: 14px 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--muted); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px;
+    border: 1px solid var(--btn-bg); border-radius: 999px; background: var(--btn-bg); color: var(--btn-fg);
+    font: 600 1rem/1 var(--sans); cursor: pointer; transition: opacity 160ms, transform 120ms;
+  }
+  .btn:hover { opacity: 0.86; }
+  .btn:active { transform: translateY(1px) scale(0.985); }
+  .btn.lg { min-height: 54px; }
+  .btn.block { width: 100%; }
+
+  .done { max-width: 640px; padding: 72px 0 96px; animation: rise 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .mark { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 24px; border-radius: 999px; background: var(--ink); color: var(--paper); }
+  .lede { margin: 18px 0 0; font-size: 1.08rem; line-height: 1.6; color: var(--muted); }
+  .ticket { margin: 32px 0; border-top: 1px solid var(--ink); }
+  .ticket div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .ticket dt { color: var(--muted); }
+  .ticket dd { margin: 0; font-weight: 500; text-align: right; }
+
+  .foot { padding: 28px 0; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); }
 
   @media (max-width: 960px) {
-    .booking-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .booking-flow {
-    display: flex;
-    flex-direction: column;
-    gap: 1.75rem;
-  }
-
-  .step-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
-    padding: 1.5rem;
-  }
-
-  .step-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-  }
-  .step-number {
-    width: 34px;
-    height: 34px;
-    background: var(--ink);
-    color: var(--paper);
-    font-weight: 900;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.1rem;
-  }
-  .step-header h3 {
-    margin: 0;
-    font-size: 1.15rem;
-    font-weight: 800;
-  }
-  .step-subtitle {
-    margin: 0.15rem 0 0;
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
-
-  /* Services List */
-  .services-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .service-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.25rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    cursor: pointer;
-    text-align: left;
-    transition: all 0.15s ease;
-  }
-  .service-item:hover {
-    border-color: var(--ink);
-    background: var(--paper);
-  }
-  .service-item.active {
-    border-color: var(--ink);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    box-shadow: none;
-  }
-  .srv-left {
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-  .srv-icon-box {
-    width: 40px;
-    height: 40px;
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border: 1.5px solid var(--ink);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .service-item.active .srv-icon-box {
-    background: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  }
-  .srv-title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.25rem;
-  }
-  .srv-name {
-    font-weight: 800;
-    font-size: 0.95rem;
-  }
-  .badge-pop {
-    background: #dc2626;
-    color: #ffffff;
-    font-size: 0.65rem;
-    font-weight: 900;
-    padding: 0.1rem 0.4rem;
-    border-radius: 4px;
-    letter-spacing: 0.05em;
-  }
-  .srv-desc {
-    margin: 0 0 0.4rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-    line-height: 1.35;
-  }
-  .srv-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .srv-price {
-    text-align: right;
-    margin-left: 1rem;
-    flex-shrink: 0;
-  }
-  .price-val {
-    display: block;
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: var(--ink);
-  }
-  .price-curr {
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  /* Specialists */
-  .specialists-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 0.85rem;
-  }
-  .specialist-card {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    padding: 0.85rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    cursor: pointer;
-    text-align: left;
-    transition: all 0.15s ease;
-  }
-  .specialist-card:hover {
-    border-color: var(--ink);
-  }
-  .specialist-card.active {
-    border-color: var(--ink);
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    box-shadow: none;
-  }
-  .esp-avatar {
-    width: 44px;
-    height: 44px;
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border: 1.5px solid var(--ink);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .specialist-card.active .esp-avatar {
-    background: var(--accent);
-    color: var(--ink);
-  }
-  .esp-name {
-    display: block;
-    font-weight: 800;
-    font-size: 0.85rem;
-  }
-  .esp-role {
-    display: block;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .esp-rating {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.7rem;
-    font-weight: 700;
-    margin-top: 0.2rem;
-  }
-
-  /* Datetime */
-  .datetime-container {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-  .input-label {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 800;
-    margin-bottom: 0.5rem;
-  }
-  .custom-date-input {
-    width: 100%;
-    max-width: 280px;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 0.95rem;
-    box-shadow: none;
-  }
-  .time-slots {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 0.6rem;
-  }
-  .time-btn {
-    padding: 0.6rem 0.5rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .time-btn:hover {
-    border-color: var(--ink);
-    background: var(--paper);
-  }
-  .time-btn.active {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
-    box-shadow: none;
-  }
-
-  /* Sidebar */
-  .summary-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
-    padding: 1.5rem;
-    position: sticky;
-    top: 5rem;
-  }
-  .summary-title {
-    margin: 0 0 1rem;
-    font-size: 1.1rem;
-    font-weight: 900;
-    border-bottom: 1px dashed var(--line);
-    padding-bottom: 0.75rem;
-  }
-  .summary-breakdown {
-    background: var(--paper);
-    border: 1.5px solid var(--line);
-    border-radius: 8px;
-    padding: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
-  }
-  .summary-item {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.85rem;
-  }
-  .s-label {
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .s-value {
-    font-weight: 800;
-    text-align: right;
-  }
-  .divider {
-    height: 1px;
-    background: var(--line);
-    margin: 0.4rem 0;
-  }
-  .summary-total {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 900;
-    font-size: 1rem;
-  }
-  .total-price {
-    font-size: 1.3rem;
-    color: var(--ink);
-  }
-
-  .customer-form-section h4 {
-    margin: 0 0 1rem;
-    font-size: 0.95rem;
-    font-weight: 800;
-  }
-  .field-group {
-    margin-bottom: 0.85rem;
-  }
-  .field-label {
-    display: block;
-    font-size: 0.8rem;
-    font-weight: 700;
-    margin-bottom: 0.35rem;
-    color: var(--ink);
-  }
-  .input-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    transition: border-color 0.15s;
-  }
-  .input-wrapper:focus-within {
-    border-color: var(--ink);
-    box-shadow: none;
-  }
-  .input-wrapper input {
-    border: none;
-    outline: none;
-    width: 100%;
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-  textarea {
-    width: 100%;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
-    font-family: inherit;
-    resize: none;
-    box-sizing: border-box;
-  }
-  textarea:focus {
-    border-color: var(--ink);
-    outline: none;
-    box-shadow: none;
-  }
-
-  .btn-submit-booking {
-    width: 100%;
-    margin-top: 0.75rem;
-    padding: 0.85rem;
-    background: var(--ink);
-    color: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 0.95rem;
-    cursor: pointer;
-    box-shadow: none;
-    transition: all 0.15s ease;
-  }
-  .btn-submit-booking:hover {
-    background: var(--ink);
-    transform: translate(-1px, -1px);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
-  }
-
-  .guarantee-badge {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.85rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--muted);
-    justify-content: center;
-    text-align: center;
-  }
-
-  /* Confirmation */
-  .confirmation-card {
-    max-width: 620px;
-    margin: 2rem auto;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
-    padding: 2.5rem 2rem;
-    text-align: center;
-  }
-  .confirm-icon {
-    margin-bottom: 1rem;
-  }
-  .badge-success {
-    display: inline-block;
-    background: #dcfce7;
-    color: #166534;
-    font-size: 0.75rem;
-    font-weight: 900;
-    padding: 0.3rem 0.75rem;
-    border: 1.5px solid #16a34a;
-    border-radius: 20px;
-    letter-spacing: 0.05em;
-    margin-bottom: 0.75rem;
-  }
-  .confirmation-card h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.75rem;
-    font-weight: 900;
-  }
-  .confirm-desc {
-    color: var(--muted);
-    font-size: 0.95rem;
-    margin: 0 0 1.75rem;
-  }
-  .ticket-box {
-    background: var(--paper);
-    border: 1px dashed var(--line);
-    border-radius: 12px;
-    padding: 1.25rem 1.5rem;
-    margin-bottom: 1.5rem;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-  }
-  .ticket-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.9rem;
-  }
-  .ticket-label {
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .ticket-val {
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .ticket-val.mono {
-    font-variant-numeric: tabular-nums;
-    font-weight: 900;
-    background: var(--line);
-    padding: 0.1rem 0.4rem;
-    border-radius: 4px;
-  }
-  .ticket-val.price {
-    font-size: 1.1rem;
-    font-weight: 900;
-    color: #16a34a;
-  }
-  .location-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    color: var(--muted);
-    font-weight: 600;
-    margin-bottom: 1.75rem;
-  }
-  .confirm-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .btn-primary {
-    padding: 0.85rem;
-    background: var(--ink);
-    color: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 0.95rem;
-    cursor: pointer;
-    box-shadow: none;
-  }
-  .btn-outline {
-    padding: 0.85rem;
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 0.95rem;
-    cursor: pointer;
-    box-shadow: none;
-  }
-
-  @media (max-width: 960px) {
-    .main-container {
-      padding: 0 1rem 2rem;
-      margin: 1rem auto;
-    }
-    .booking-grid {
-      grid-template-columns: 1fr;
-    }
-    .summary-card {
-      position: static;
-      top: auto;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .top-nav {
-      padding: 0.75rem 1rem;
-    }
-    .nav-content {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.75rem;
-    }
-    .nav-content > div:last-child {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .service-item {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.75rem;
-      padding: 0.85rem 1rem;
-    }
-    .srv-price {
-      text-align: left;
-      margin-left: 0;
-      padding-top: 0.5rem;
-      border-top: 1px dashed var(--line);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .specialists-grid {
-      grid-template-columns: 1fr;
-    }
-    .time-slots {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .custom-date-input {
-      max-width: 100%;
-    }
-    .confirmation-card {
-      padding: 1.5rem 1rem;
-      margin: 1rem auto;
-    }
-    .ticket-row {
-      flex-direction: column;
-      gap: 2px;
-    }
-    .ticket-val {
-      text-align: left;
-    }
+    .wrap { width: calc(100% - 40px); }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .summary { position: static; }
+    .people { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .wrap { width: calc(100% - 32px); }
+    .demo span, .open { display: none; }
+    .head { padding: 36px 0 24px; }
+    .svc { flex-direction: column; gap: 10px; }
+    .svc-side { flex-direction: row; align-items: baseline; gap: 12px; }
+    .fields { grid-template-columns: 1fr; }
+    .summary { padding: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .head, .done { animation: none; }
+    .svc, .person, .days button, .times button, .btn { transition: none; }
   }
 </style>
