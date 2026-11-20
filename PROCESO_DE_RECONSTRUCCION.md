@@ -638,6 +638,31 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - Ver la sección 7 de `doc/pendientes-web-publica.md`.
 
+### 2026-11-20: Sesión · Apps del negocio e inventario móvil rehechos
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): rehacer las plantillas restantes con diseños distintos.
+
+**Hecho**
+- `PlantillaNegocio.svelte`: las 10 apps tienen ahora pantalla y diseño propios:
+  - Caja: total grande, cantidades editables, forma de pago y cobro.
+  - Agenda: siguiente cita y línea de tiempo.
+  - Ruta: progreso, parada actual y pasos.
+  - Comandas: tickets de papel con tiempo que cambia de color.
+  - Corte: conteo por denominación y faltante o sobrante.
+  - Tablero: venta del día con curva contra ayer.
+  - Compras: tabla con recepción.
+  - Turnos: rol semanal en cuadrícula.
+  - Precios: hoja editable con margen recalculado.
+  - Conteo: merma valorizada.
+- Marco de teléfono nuevo, modos foco/lista/tablero aplicados a las pantallas nuevas y radios 0/10/16.
+- `GestorInventarioMovil.svelte`: rehecho como app oscura de escáner. Incluye activación de demostración (sin claves fijas; hallazgo C4 intacto), existencias con indicador contra el mínimo, visor de escaneo, ajuste de entrada/salida/merma, kardex y conteo. Usa el panel "Personalizar" común.
+- Miniaturas regeneradas.
+- Verificado: `pnpm check` 0 errores; capturas de las 11 pantallas; flujos de cobro, conteo de efectivo, precio editable, escaneo y ajuste.
+
+**Pendiente / notas**
+- Ver la sección 7 de `doc/pendientes-web-publica.md`.
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

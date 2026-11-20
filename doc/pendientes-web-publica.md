@@ -52,5 +52,6 @@ Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe 
 
 - [ ] Las fotos nuevas de `public/plantillas/fotos/` (salon-*, ferre-*, mayoreo-*, taller-*, comida-*) son de Wikimedia Commons; cada plantilla lleva su crédito en el pie. Para producción conviene cambiarlas por fotos propias de cada negocio.
 - [ ] Los negocios de ejemplo (Barbería Nogal, Salón Ámbar, Distribuidora Norte, Ferretería La Paloma, Taller Robles, Taquería El Comal) y sus precios, horarios y existencias son inventados.
-- [ ] Inventario móvil y las 10 apps del negocio (`PlantillaNegocio.svelte`) recibieron el sistema refinado (bordes, sombras, paletas y textos) pero conservan su estructura; se podrían rehacer pantalla por pantalla como las demás.
+- [x] Inventario móvil y las 10 apps del negocio rehechas pantalla por pantalla (20/11/2026).
+- [ ] Las apps del negocio conservan su editor propio a la izquierda; las demás plantillas usan el panel flotante "Personalizar". Unificarlo si se quiere una sola experiencia.
 - [ ] Quien ya personalizó una plantilla conserva sus colores viejos en el navegador hasta que pulse "Restablecer".
