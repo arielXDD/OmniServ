@@ -1,10 +1,22 @@
 <script lang="ts">
   import { num, peso, csv, type Block } from './model';
+  import { getSiteSlug } from './context';
+  import { sendRequest, type RequestKind } from './api';
 
   // Lógica de los bloques funcionales del editor: tienda, reservas, existencias, cotizador y pedido en mesa.
-  // Todo es de demostración: confirma en pantalla sin enviar nada (pendiente conectar a la API).
+  // En el sitio publicado (hay slug) cada confirmación se manda al negocio como solicitud;
+  // en el editor y la galería solo se muestra una confirmación de ejemplo.
   let { block, editing = false }: { block: Block; editing?: boolean } = $props();
   const d = $derived(block.data);
+  const slug = getSiteSlug();
+  let sendingReq = $state(false);
+  // Manda la solicitud al negocio (sitio publicado) o devuelve un folio de ejemplo.
+  async function deliver(kind: RequestKind, name: string, contact: string, message: string, payload: Record<string, unknown>, demo: string): Promise<string> {
+    if (!slug) return demo;
+    sendingReq = true;
+    try { return (await sendRequest(slug, { kind, name, contact, message, payload })).folio; }
+    finally { sendingReq = false; }
+  }
   const items = $derived((d.items ?? []) as Record<string, string>[]);
 
   // ── Tienda ────────────────────────────────────────────────────────────────
@@ -18,12 +30,16 @@
   const cartTotal = $derived(Object.entries(cart).reduce((s, [i, n]) => s + num(items[+i]?.price) * n, 0));
   const addTo = (i: number) => { cart = { ...cart, [i]: (cart[i] ?? 0) + 1 }; done = ''; };
   const step = (i: number, k: number) => { const n = (cart[i] ?? 0) + k; const c = { ...cart }; if (n <= 0) delete c[i]; else c[i] = n; cart = c; };
-  function confirmShop(e: SubmitEvent) {
+  async function confirmShop(e: SubmitEvent) {
     e.preventDefault();
     err = buyer.trim().length < 2 || phone.replace(/\D/g, '').length < 10 ? 'Escribe tu nombre y un teléfono de 10 dígitos.' : '';
-    if (err) return;
-    done = `${d.mode === 'apartado' ? 'Código' : 'Folio'} ${4800 + cartCount * 7}`;
-    cart = {}; checkout = false;
+    if (err || sendingReq) return;
+    const lines = Object.entries(cart).map(([i, n]) => ({ producto: items[+i]?.name, cantidad: n, precio: items[+i]?.price }));
+    try {
+      const folio = await deliver(d.mode === 'apartado' ? 'apartado' : 'pedido', buyer.trim(), phone.trim(), '', { lineas: lines, total: cartTotal }, String(4800 + cartCount * 7));
+      done = `${d.mode === 'apartado' ? 'Código' : 'Folio'} ${folio}`;
+      cart = {}; checkout = false;
+    } catch (x) { err = (x as Error).message; }
   }
 
   // ── Reservas ──────────────────────────────────────────────────────────────
@@ -38,11 +54,15 @@
   const days = Array.from({ length: 10 }, (_, i) => { const x = new Date(); x.setDate(x.getDate() + i); return x; });
   const isClosed = (x: Date) => d.closed !== '-1' && x.getDay() === Number(d.closed);
   const busy = (dIdx: number, t: string) => (dIdx * 7 + csv(d.times).indexOf(t) * 3) % 5 === 0;
-  function book(e: SubmitEvent) {
+  async function book(e: SubmitEvent) {
     e.preventDefault();
     bErr = !time ? 'Elige una hora.' : bName.trim().length < 2 || bPhone.replace(/\D/g, '').length < 10 ? 'Escribe tu nombre y WhatsApp de 10 dígitos.' : '';
-    if (bErr) return;
-    booked = `${days[day].toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} a las ${time}`;
+    if (bErr || sendingReq) return;
+    const when = `${days[day].toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} a las ${time}`;
+    try {
+      await deliver('reserva', bName.trim(), bPhone.trim(), '', { servicio: items[svc]?.name, con: csv(d.staff)[who] ?? '', fecha: days[day].toISOString().slice(0, 10), hora: time }, '');
+      booked = when;
+    } catch (x) { bErr = (x as Error).message; }
   }
 
   // ── Existencias ───────────────────────────────────────────────────────────
@@ -66,7 +86,11 @@
   function sendQuote(e: SubmitEvent) {
     e.preventDefault();
     qErr = !quoteTotal ? 'Agrega al menos una caja.' : !/^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/i.test(rfc.trim()) ? 'Escribe un RFC válido.' : !/^\S+@\S+\.\S+$/.test(mail.trim()) ? 'Escribe un correo válido.' : '';
-    if (!qErr) quoted = `COT-${2400 + Object.values(boxes).reduce((s, n) => s + n, 0)}`;
+    if (qErr || sendingReq) return;
+    const lines = items.map((it, i) => ({ sku: it.sku, producto: it.name, piezas: qtyOf(i), unitario: unit(it, qtyOf(i)) })).filter((l) => l.piezas > 0);
+    deliver('cotizacion', rfc.trim().toUpperCase(), mail.trim(), '', { lineas: lines, subtotal: quoteTotal }, String(2400 + Object.values(boxes).reduce((s, n) => s + n, 0)))
+      .then((folio) => (quoted = `COT-${folio}`))
+      .catch((x) => (qErr = (x as Error).message));
   }
 
   // ── Pedido en mesa ────────────────────────────────────────────────────────
@@ -76,6 +100,16 @@
   const orderCount = $derived(Object.values(order).reduce((s, n) => s + n, 0));
   const orderTotal = $derived(Object.entries(order).reduce((s, [i, n]) => s + num(items[+i]?.price) * n, 0));
   const addDish = (i: number) => { order = { ...order, [i]: (order[i] ?? 0) + 1 }; sentKitchen = ''; };
+  let orderErr = $state('');
+  async function sendOrder() {
+    orderErr = '';
+    const lines = Object.entries(order).map(([i, n]) => ({ platillo: items[+i]?.name, cantidad: n }));
+    try {
+      const folio = await deliver('pedido', d.table || 'Mesa', 'En el local', '', { mesa: d.table, lineas: lines, total: orderTotal }, '');
+      sentKitchen = `${d.table}: pagas al final con tu mesero.${folio ? ` Folio ${folio}.` : ''}`;
+      order = {};
+    } catch (x) { orderErr = (x as Error).message; }
+  }
 </script>
 
 <div class="app" class:editing>
@@ -202,10 +236,11 @@
       </ul>
     {/each}
     {#if sentKitchen}<p class="ok" role="status"><strong>Pedido en cocina.</strong> {sentKitchen}</p>{/if}
+    {#if orderErr}<p class="err" role="alert">{orderErr}</p>{/if}
     {#if orderCount}
       <div class="bar">
         <span>{orderCount} platillos · <strong>{peso(orderTotal)}</strong></span>
-        <button type="button" class="btn" onclick={() => { sentKitchen = `${d.table}: pagas al final con tu mesero.`; order = {}; }}>Mandar a cocina</button>
+        <button type="button" class="btn" disabled={sendingReq} onclick={sendOrder}>{sendingReq ? 'Enviando…' : 'Mandar a cocina'}</button>
       </div>
     {/if}
   {/if}

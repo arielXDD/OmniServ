@@ -22,6 +22,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/pos"
 	"github.com/ariel/omniserv-api/internal/modules/reports"
 	"github.com/ariel/omniserv-api/internal/modules/sync"
+	"github.com/ariel/omniserv-api/internal/modules/sites"
 	"github.com/ariel/omniserv-api/internal/modules/tenant"
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
@@ -151,6 +152,9 @@ func main() {
 
 	tenantSvc := tenant.NewService(pool, log)
 	tenantSvc.RegisterRoutes(api, authMW, tenantMW)
+
+	// Sitio web del negocio (editor por bloques), sus imágenes y solicitudes de clientes.
+	sites.NewService(pool, log).RegisterRoutes(api, authMW, tenantMW, limiter)
 
 	// Módulo: Activación de la app móvil por código de plantilla (M1)
 	pepper := cfg.ActivationPepper

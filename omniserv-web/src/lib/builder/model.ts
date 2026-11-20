@@ -162,8 +162,9 @@ export const blockDefs: BlockDef[] = [
   },
   {
     type: 'form', label: 'Formulario', hint: 'Contacto o cotización',
-    fields: [{ key: 'title', label: 'Título', kind: 'text' }, { key: 'text', label: 'Texto', kind: 'textarea' }, { key: 'button', label: 'Botón', kind: 'text' }, { key: 'done', label: 'Mensaje al enviar', kind: 'text' }],
-    make: () => ({ title: 'Escríbenos', text: 'Respondemos el mismo día en horario de atención.', button: 'Enviar', done: 'Gracias, te escribimos pronto.' }),
+    fields: [{ key: 'title', label: 'Título', kind: 'text' }, { key: 'text', label: 'Texto', kind: 'textarea' }, { key: 'button', label: 'Botón', kind: 'text' }, { key: 'done', label: 'Mensaje al enviar', kind: 'text' },
+      { key: 'kind', label: 'Tipo de solicitud', kind: 'select', options: [{ value: 'contacto', label: 'Contacto' }, { value: 'pedido', label: 'Pedido' }, { value: 'cotizacion', label: 'Cotización' }, { value: 'reserva', label: 'Reserva' }] }],
+    make: () => ({ kind: 'contacto', title: 'Escríbenos', text: 'Respondemos el mismo día en horario de atención.', button: 'Enviar', done: 'Gracias, te escribimos pronto.' }),
   },
   {
     type: 'quote', label: 'Testimonio', hint: 'Una frase de un cliente real',
@@ -246,6 +247,16 @@ export const blockDefs: BlockDef[] = [
   },
 ];
 export const defOf = (t: BlockType) => blockDefs.find((d) => d.type === t)!;
+
+/** Variables CSS del tema para envolver la página (editor y sitio publicado). */
+export function themeStyle(t: Theme): string {
+  const hfont = headingFonts.find((f) => f.id === t.heading)?.family ?? headingFonts[0].family;
+  const bfont = bodyFonts.find((f) => f.id === t.body)?.family ?? bodyFonts[0].family;
+  const btn = t.buttons === 'pill' ? '999px' : t.buttons === 'soft' ? '10px' : '0px';
+  const maxw = t.width === 'narrow' ? '960px' : t.width === 'wide' ? '1280px' : '1120px';
+  const weight = t.heading === 'archivo' || t.heading === 'bricolage' ? 650 : 500;
+  return `--ink: ${t.ink}; --paper: ${t.paper}; --accent: ${t.accent}; --hfont: ${hfont}; --bfont: ${bfont}; --radius: ${t.radius}px; --btn-radius: ${btn}; --maxw: ${maxw}; --hweight: ${weight};`;
+}
 
 export const num = (v: string) => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0;
 export const peso = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: n % 1 ? 2 : 0 });

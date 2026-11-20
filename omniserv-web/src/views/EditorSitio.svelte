@@ -9,6 +9,8 @@
     type Block, type BlockType, type Page, type Field,
   } from '../lib/builder/model';
   import { presets } from '../lib/builder/presets';
+  import * as siteApi from '../lib/builder/api';
+  import { Globe } from 'lucide-svelte';
 
   // Editor visual de sitios por bloques (estilo WordPress): agregar, arrastrar, editar sobre la página,
   // subir imágenes, cambiar el diseño global, deshacer y guardar en este navegador.
@@ -227,6 +229,71 @@
     confirmReset = false;
   }
 
+  // ── Publicar en el sitio del negocio ─────────────────────────────────────
+  // El token vive solo en memoria de esta pestaña; nunca se guarda en el navegador.
+  let pub = $state<{
+    open: boolean; step: 'login' | 'mfa' | 'ready'; email: string; pass: string; code: string; mfaToken: string;
+    token: string; slug: string; hasDraft: boolean; published: boolean; busy: string; error: string; done: string;
+  }>({ open: false, step: 'login', email: '', pass: '', code: '', mfaToken: '', token: '', slug: '', hasDraft: false, published: false, busy: '', error: '', done: '' });
+  const siteUrl = $derived(pub.slug ? `${location.origin}/?sitio=${pub.slug}` : '');
+  async function afterLogin(token: string) {
+    const info = await siteApi.getSite(token);
+    pub.token = token; pub.slug = info.slug; pub.hasDraft = !!info.draft; pub.published = info.published; pub.step = 'ready'; pub.pass = ''; pub.code = '';
+  }
+  async function pubLogin(e: SubmitEvent) {
+    e.preventDefault();
+    pub.error = ''; pub.busy = 'Entrando…';
+    try {
+      const r = await siteApi.login(pub.email.trim(), pub.pass);
+      if ('token' in r) await afterLogin(r.token);
+      else if ('mfaToken' in r) { pub.mfaToken = r.mfaToken; pub.step = 'mfa'; }
+      else pub.error = 'Tu cuenta debe activar la verificación en dos pasos desde el punto de venta antes de publicar.';
+    } catch (x) {
+      const err = x as siteApi.ApiError;
+      pub.error = err.status === 403 ? 'Tu plan no incluye Escaparate o tu usuario no es dueño ni administrador.' : err.message;
+    } finally { pub.busy = ''; }
+  }
+  async function pubMfa(e: SubmitEvent) {
+    e.preventDefault();
+    pub.error = ''; pub.busy = 'Verificando…';
+    try { await afterLogin(await siteApi.loginMfa(pub.mfaToken, pub.code.trim())); }
+    catch (x) { pub.error = (x as Error).message; }
+    finally { pub.busy = ''; }
+  }
+  async function pubPublish() {
+    pub.error = ''; pub.done = '';
+    try {
+      pub.busy = 'Subiendo imágenes…';
+      const ready = await siteApi.uploadImages(pub.token, $state.snapshot(page) as Page, (d, t) => { if (t) pub.busy = `Subiendo imágenes ${d} de ${t}…`; });
+      // Las imágenes ya viven en el servidor: el diseño local se queda con sus direcciones (pesa menos).
+      commit((p) => { p.theme = ready.theme; p.blocks = ready.blocks; });
+      pub.busy = 'Guardando…';
+      await siteApi.saveDraft(pub.token, ready);
+      pub.busy = 'Publicando…';
+      await siteApi.publish(pub.token);
+      pub.published = true; pub.hasDraft = true;
+      pub.done = 'Tu sitio está publicado.';
+    } catch (x) {
+      const err = x as siteApi.ApiError;
+      pub.error = err.status === 401 ? 'La sesión expiró: vuelve a iniciar sesión.' : err.message;
+      if (err.status === 401) pub.step = 'login';
+    } finally { pub.busy = ''; }
+  }
+  async function pubLoad() {
+    pub.error = ''; pub.busy = 'Cargando…';
+    try {
+      const info = await siteApi.getSite(pub.token);
+      if (info.draft) { commit((p) => { p.theme = info.draft!.theme; p.blocks = info.draft!.blocks; }); selected = null; pub.done = 'Se cargó el sitio guardado de tu negocio.'; }
+    } catch (x) { pub.error = (x as Error).message; }
+    finally { pub.busy = ''; }
+  }
+  async function pubUnpublish() {
+    pub.error = ''; pub.busy = 'Despublicando…';
+    try { await siteApi.unpublish(pub.token); pub.published = false; pub.done = 'El sitio ya no es visible para tus clientes.'; }
+    catch (x) { pub.error = (x as Error).message; }
+    finally { pub.busy = ''; }
+  }
+
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
     const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
@@ -268,6 +335,7 @@
           </div>
         {/if}
       </div>
+      <button type="button" class="tb" onclick={() => (pub.open = true)}><Globe size={15} /> Publicar</button>
       <button type="button" class="tb primary" onclick={() => { preview = !preview; selected = null; }}>
         {#if preview}<PenLine size={16} /> Editar{:else}<Eye size={16} /> Vista previa{/if}
       </button>
@@ -525,6 +593,42 @@
     {/if}
   </div>
 
+  {#if pub.open}
+    <div class="overlay" role="presentation" onclick={() => (pub.open = false)}>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <div class="dialog narrow" role="dialog" aria-modal="true" aria-labelledby="pub-t" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+        <div class="r-head"><h2 id="pub-t">Publicar el sitio de tu negocio</h2><button type="button" class="ib" onclick={() => (pub.open = false)} aria-label="Cerrar"><X size={17} /></button></div>
+        {#if pub.step === 'login'}
+          <p class="help">Entra con la cuenta de dueño o administrador de tu negocio en OmniServ.</p>
+          <form class="pub-form" onsubmit={pubLogin}>
+            <label class="f"><span>Correo</span><input type="email" bind:value={pub.email} autocomplete="username" required /></label>
+            <label class="f"><span>Contraseña</span><input type="password" bind:value={pub.pass} autocomplete="current-password" required /></label>
+            <button type="submit" class="tb primary big" disabled={!!pub.busy}>{pub.busy || 'Entrar'}</button>
+          </form>
+        {:else if pub.step === 'mfa'}
+          <p class="help">Escribe el código de 6 dígitos de tu app de verificación.</p>
+          <form class="pub-form" onsubmit={pubMfa}>
+            <label class="f"><span>Código</span><input bind:value={pub.code} inputmode="numeric" autocomplete="one-time-code" maxlength="8" required /></label>
+            <button type="submit" class="tb primary big" disabled={!!pub.busy}>{pub.busy || 'Verificar'}</button>
+          </form>
+        {:else}
+          <dl class="pub-info">
+            <div><dt>Dirección</dt><dd><a href={siteUrl} target="_blank" rel="noopener">{siteUrl}</a></dd></div>
+            <div><dt>Estado</dt><dd>{pub.published ? 'Publicado' : 'Sin publicar'}</dd></div>
+          </dl>
+          <div class="pub-actions">
+            <button type="button" class="tb primary big" onclick={pubPublish} disabled={!!pub.busy}>{pub.busy || 'Guardar y publicar este diseño'}</button>
+            {#if pub.hasDraft}<button type="button" class="tb" onclick={pubLoad} disabled={!!pub.busy}>Traer el sitio guardado de mi negocio</button>{/if}
+            {#if pub.published}<button type="button" class="tb danger" onclick={pubUnpublish} disabled={!!pub.busy}>Despublicar</button>{/if}
+          </div>
+          <p class="fine">Las imágenes que subiste se guardan en el servidor de OmniServ. Las solicitudes de tus formularios llegan a tu panel.</p>
+        {/if}
+        {#if pub.error}<p class="err-msg" role="alert">{pub.error}</p>{/if}
+        {#if pub.done}<p class="ok-msg" role="status">{pub.done} {#if pub.published}<a href={siteUrl} target="_blank" rel="noopener">Ver sitio</a>{/if}</p>{/if}
+      </div>
+    </div>
+  {/if}
+
   {#if picker}
     <div class="overlay" role="presentation" onclick={() => (picker = null)}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -708,6 +812,15 @@
 
   .overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, 0.4); }
   .dialog { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 18px; background: #fff; border-radius: 14px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.5); }
+  .dialog.narrow { width: min(460px, 100%); }
+  .pub-form, .pub-actions { display: grid; gap: 10px; margin-top: 12px; }
+  .tb.big { min-height: 42px; justify-content: center; font-size: 14px; }
+  .pub-info { margin: 14px 0 0; display: grid; gap: 8px; }
+  .pub-info div { display: grid; gap: 2px; }
+  .pub-info dt { font-size: 12px; color: var(--t2); }
+  .pub-info dd { margin: 0; font-weight: 600; word-break: break-all; }
+  .pub-info a, .ok-msg a { color: var(--hi); }
+  .ok-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 9px; background: #e8f3ec; color: #1f5a37; font-size: 13px; }
   .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 14px 0; }
   .lib-grid button { padding: 0; aspect-ratio: 4 / 3; overflow: hidden; border: 2px solid transparent; border-radius: 10px; background: #f1f1ee; cursor: pointer; }
   .lib-grid button:hover { border-color: var(--hi); }

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { embedUrl, appBlockTypes, type Block } from './model';
   import AppBlocks from './AppBlocks.svelte';
+  import { getSiteSlug } from './context';
+  import { sendRequest, type RequestKind } from './api';
 
   // Pinta un bloque. Con `editing`, los textos se editan sobre la página (al salir del campo se guardan).
   let { block, editing = false, onText }: {
@@ -10,7 +12,30 @@
   } = $props();
 
   const d = $derived(block.data);
-  let sent = $state(false);
+  let sent = $state('');
+  let fName = $state('');
+  let fContact = $state('');
+  let fMsg = $state('');
+  let fErr = $state('');
+  let sending = $state(false);
+  const slug = getSiteSlug();
+  async function submitForm(e: SubmitEvent) {
+    e.preventDefault();
+    if (editing) return;
+    fErr = fName.trim().length < 2 || fContact.trim().length < 3 ? 'Escribe tu nombre y un teléfono o correo.' : '';
+    if (fErr) return;
+    if (!slug) { sent = d.done; return; }
+    sending = true;
+    try {
+      const r = await sendRequest(slug, { kind: (d.kind || 'contacto') as RequestKind, name: fName.trim(), contact: fContact.trim(), message: fMsg.trim() });
+      sent = `${d.done} Folio ${r.folio}.`;
+      fName = ''; fContact = ''; fMsg = '';
+    } catch (err) {
+      fErr = (err as Error).message;
+    } finally {
+      sending = false;
+    }
+  }
 
   function edit(node: HTMLElement, path: (string | number)[]) {
     let p = path;
@@ -128,12 +153,13 @@
     {:else if block.type === 'form'}
       <div class="form-wrap">
         <div><h2 use:edit={['title']}>{d.title}</h2>{#if d.text || editing}<p class="lede" use:edit={['text']} data-multi="1">{d.text}</p>{/if}</div>
-        <form class="form" onsubmit={(e) => { e.preventDefault(); if (!editing) sent = true; }}>
-          <label><span>Nombre</span><input autocomplete="name" disabled={editing} /></label>
-          <label><span>Teléfono o correo</span><input disabled={editing} /></label>
-          <label class="full"><span>Mensaje</span><textarea rows="3" disabled={editing}></textarea></label>
-          <button class="btn full" type="submit"><span use:edit={['button']}>{d.button}</span></button>
-          {#if sent}<p class="ok full" role="status">{d.done}</p>{/if}
+        <form class="form" onsubmit={submitForm} novalidate>
+          <label><span>Nombre</span><input autocomplete="name" bind:value={fName} maxlength="80" disabled={editing} /></label>
+          <label><span>Teléfono o correo</span><input bind:value={fContact} maxlength="120" disabled={editing} /></label>
+          <label class="full"><span>Mensaje</span><textarea rows="3" bind:value={fMsg} maxlength="2000" disabled={editing}></textarea></label>
+          {#if fErr}<p class="err full" role="alert">{fErr}</p>{/if}
+          <button class="btn full" type="submit" disabled={sending}><span use:edit={['button']}>{sending ? 'Enviando…' : d.button}</span></button>
+          {#if sent}<p class="ok full" role="status">{sent}</p>{/if}
         </form>
       </div>
     {:else if block.type === 'quote'}
@@ -242,6 +268,7 @@
   .form input, .form textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: var(--radius); background: color-mix(in srgb, #fff 60%, transparent); color: inherit; font: inherit; font-size: 16px; box-shadow: none; }
   .bg-ink .form :is(input, textarea) { background: color-mix(in srgb, #fff 8%, transparent); }
   .form .btn { margin-top: 4px; }
+  .err { color: #c0392b; font-size: 0.9rem; }
   .ok { padding: 12px 14px; border-radius: var(--radius); background: color-mix(in srgb, #2f7d4f 15%, transparent); }
   .quote { max-width: 46rem; margin: 0; }
   .center .quote { margin-inline: auto; }
