@@ -12,7 +12,7 @@
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
   // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
@@ -165,6 +165,18 @@
       target: 'tu-cuenta-preview' as ViewMode
     },
     {
+      id: 'editor-sitio',
+      name: 'Sitio a tu medida',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Editor visual por bloques: arrastra secciones, escribe sobre la página, sube tus fotos y cambia colores y letras.',
+      planIncluded: 'Escaparate',
+      features: ['Arrastrar y soltar bloques', 'Edición directa sobre la página', 'Fotos propias o de biblioteca', 'Vista en celular, tablet y escritorio'],
+      badge: 'EDITOR',
+      type: 'interactive',
+      target: 'editor-preview' as ViewMode
+    },
+    {
       id: 'sitio-panaderia',
       name: 'Sitio de panadería y café',
       side: 'consumidor' as const,
@@ -224,7 +236,7 @@
     const q = new URLSearchParams(location.search);
     const t = templates.find((x) => x.id === q.get('t'));
     negocioId = t && 'studio' in t && t.studio ? t.id : null;
-    activeView = q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : (t && !negocioId ? t.target : 'catalog');
+    activeView = q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : q.has('editor') ? 'editor-preview' : (t && !negocioId ? t.target : 'catalog');
   }
   fromUrl();
   function go(search: string) {
@@ -269,6 +281,7 @@
     encargo: 'comercio',
     'tu-cuenta': 'digital',
     'taller-pos': 'servicios',
+    'editor-sitio': 'digital',
     'sitio-panaderia': 'comercio',
     'sitio-floreria': 'comercio',
     'sitio-forja': 'servicios',
@@ -276,6 +289,7 @@
 
   // Cada plantilla se descarga solo al abrirla.
   const previews: Record<Exclude<ViewMode, 'catalog'>, () => Promise<{ default: any }>> = {
+    'editor-preview': () => import('./EditorSitio.svelte'),
     'sitio-panaderia-preview': () => import('./SitioPanaderia.svelte'),
     'sitio-floreria-preview': () => import('./SitioFloreria.svelte'),
     'sitio-forja-preview': () => import('./SitioForja.svelte'),

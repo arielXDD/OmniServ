@@ -638,6 +638,26 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - Ver la sección 7 de `doc/pendientes-web-publica.md`.
 
+### 2026-11-20: Sesión · Editor de sitios por bloques
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): personalización tipo WordPress, con mover elementos, editar textos y agregar imágenes.
+
+**Hecho**
+- `lib/builder/model.ts`, `presets.ts`, `BlockView.svelte` y `views/EditorSitio.svelte`: editor visual con 15 tipos de bloque:
+  - Portada, texto, imagen, galería, columnas, lista de precios, tarjetas, cifras, llamado a la acción, ubicación y horario, preguntas, formulario, testimonio, video y separador.
+- Funciones:
+  - Bloques: arrastrar desde la biblioteca y reordenar (lienzo y capas), subir y bajar, duplicar y eliminar.
+  - Edición: texto directo sobre la página y panel de propiedades con listas editables.
+  - Imágenes: se suben comprimidas a WebP o se eligen de la biblioteca de fotos.
+  - Estilo: por bloque (fondo, alineación, espacio, ocultar en celular o computadora) y diseño global (colores, fuentes de títulos y texto, esquinas, botones, ancho).
+  - Herramientas: deshacer y rehacer (Ctrl+Z, Ctrl+Shift+Z, Ctrl+D, Supr), vista escritorio/tablet/celular con consultas de contenedor, vista previa, autoguardado, exportar e importar JSON y restablecer.
+- Puntos de partida: panadería, florería, taller y página en blanco. Se entra desde la tarjeta "Sitio a tu medida" o desde "Editar este sitio" en los tres sitios.
+- Verificado: `pnpm check` 0 errores; prueba de punta a punta (arrastrar bloque, editar sobre la página, deshacer y rehacer, subir imagen, vista celular, vista previa, persistencia tras recargar).
+
+**Pendiente / notas**
+- Guardar y publicar en la API por negocio: ver la sección 8 de `doc/pendientes-web-publica.md`.
+
 ### 2026-11-20: Sesión · Apps del negocio e inventario móvil rehechos
 
 **Plan de la sesión**

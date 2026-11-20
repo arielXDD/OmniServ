@@ -55,3 +55,10 @@ Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe 
 - [x] Inventario móvil y las 10 apps del negocio rehechas pantalla por pantalla (20/11/2026).
 - [ ] Las apps del negocio conservan su editor propio a la izquierda; las demás plantillas usan el panel flotante "Personalizar". Unificarlo si se quiere una sola experiencia.
 - [ ] Quien ya personalizó una plantilla conserva sus colores viejos en el navegador hasta que pulse "Restablecer".
+
+## 8. Editor de sitios por bloques (`?editor=…`, tarjeta "Sitio a tu medida")
+
+- [ ] Hoy guarda en el navegador (localStorage, unos 5 MB). Para que un negocio publique su sitio hay que guardar la página (JSON) en la API por negocio y servirla en su dominio. Las imágenes subidas deben ir a un almacenamiento de archivos, no dentro del JSON.
+- [ ] Falta "Publicar": generar la página pública a partir del JSON con el mismo `BlockView.svelte`.
+- [ ] Los formularios del editor son de demostración: hay que conectarlos a los módulos (pedido, cotización, contacto).
+- [ ] Ideas siguientes: más bloques (mapa, menú de navegación, pie editable, precios con pestañas), varias páginas por sitio y estilos por bloque (colores propios).

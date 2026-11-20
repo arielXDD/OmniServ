@@ -46,6 +46,7 @@
 <div class="ceniza">
   <div class="demo">
     <button type="button" onclick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+    <a class="edit-link" href="?editor=taller">Editar este sitio</a>
     <span>Plantilla de ejemplo · Sitio de taller a medida</span>
   </div>
 
@@ -196,7 +197,8 @@
 
   .demo { display: flex; align-items: center; gap: 16px; padding: 6px 16px; background: #111; color: #c9c9c9; font: 500 13px/1 system-ui, sans-serif; }
   .demo button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 6px; background: #262626; color: #fff; font: inherit; cursor: pointer; }
-  .demo button:hover { background: #333; }
+  .demo button:hover, .edit-link:hover { background: #333; }
+  .edit-link { order: 3; margin-left: auto; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 6px; background: #262626; color: #fff; text-decoration: none; }
 
   .nav { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--ink); }
   .nav-row { display: flex; align-items: center; gap: 40px; min-height: 64px; }

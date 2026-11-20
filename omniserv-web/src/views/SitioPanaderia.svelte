@@ -52,6 +52,7 @@
 <div class="miga">
   <div class="demo">
     <button type="button" onclick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
+    <a class="edit-link" href="?editor=panaderia">Editar este sitio</a>
     <span>Plantilla de ejemplo · Sitio de panadería y café</span>
   </div>
 
@@ -233,7 +234,8 @@
     display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 6px;
     background: #262626; color: #fff; font: inherit; cursor: pointer;
   }
-  .demo button:hover { background: #333; }
+  .demo button:hover, .edit-link:hover { background: #333; }
+  .edit-link { order: 3; margin-left: auto; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 6px; background: #262626; color: #fff; text-decoration: none; }
 
   .nav { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--line); }
   .nav-row { display: flex; align-items: center; gap: 32px; min-height: 72px; }
