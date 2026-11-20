@@ -638,6 +638,32 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 **Pendiente / notas**
 - Ver la sección 7 de `doc/pendientes-web-publica.md`.
 
+### 2026-11-20: Sesión · Pendientes de la web: publicar sitios, API, POS y Flutter
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): resolver todo lo pendiente de `doc/pendientes-web-publica.md` que no dependa de datos del dueño.
+
+**Hecho**
+- API: migración 022 (`tenant_sites`, `site_assets`, `site_requests` con RLS y funciones públicas SECURITY DEFINER) y módulo `sites`:
+  - Rutas de edición para dueño o administrador con Escaparate.
+  - Rutas públicas con límite por IP.
+  - Validación estricta del JSON con pruebas.
+- Web:
+  - Publicar desde el editor, sitio público `?sitio=<slug>` y formularios reales.
+  - Rutas estáticas y `404.html` al compilar.
+  - Migración de diseños guardados (`rev`) y aviso de cookies que sigue el tema.
+  - Apps del negocio con el panel común y el panel App.
+- POS: copia de la tienda, `offerings` y `studioLook` al día, y sección "Sitio web" con solicitudes.
+- Flutter: Ajustes → Apariencia (letra más grande y vibración al tocar), guardado en el teléfono.
+- Verificado:
+  - API: `go build`, `go vet` y `go test` de sites; prueba de punta a punta contra la base local (rechazo de `javascript:` y de un SVG disfrazado, 401 sin sesión, 404 sin publicar, publicar, imagen pública y solicitud).
+  - Web y POS: `pnpm check` 0 errores; flujo Publicar → sitio público → formulario → solicitud visible en el POS.
+  - Flutter: `flutter analyze` sin problemas y `flutter test` 82 en verde.
+- Nota: en la base local se activó el módulo `escaparate` del negocio demo (`demo-salon`) para probar.
+
+**Pendiente / notas**
+- Ver la sección 11 de `doc/pendientes-web-publica.md` (datos legales, fotos reales, modo oscuro en Flutter).
+
 ### 2026-11-20: Sesión · Bloques funcionales y panel "App" para las apps móviles
 
 **Plan de la sesión**
