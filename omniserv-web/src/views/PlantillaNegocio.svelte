@@ -115,7 +115,9 @@
 </script>
 
 <script lang="ts">
-  import { studioFonts, studioPalettes, migrateLook, LOOK_REV } from '../lib/studioLook';
+  import { studioFonts, studioPalettes, migrateLook, LOOK_REV, appLook, isDarkPaper, type Look } from '../lib/studioLook';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import AppStudio, { loadApp, defaultApp, type AppLook } from '../lib/AppStudio.svelte';
   import {
     ArrowLeft,
     RotateCcw,
@@ -143,28 +145,13 @@
     Tag,
     Trash2,
   } from 'lucide-svelte';
-  import EditorTabs from '../lib/EditorTabs.svelte';
 
   // En celular y tablet: se ve la vista previa o el editor, uno a la vez.
-  let editorTab = $state<'preview' | 'edit'>('preview');
 
   let { templateId, onBack }: { templateId: string; onBack: () => void } = $props();
 
   type Mode = 'foco' | 'lista' | 'tablero';
-  type Look = {
-    font: string;
-    palette: string;
-    ink: string;
-    paper: string;
-    accent: string;
-    radius: number;
-    mode: Mode;
-    businessName: string;
-    tagline: string;
-    logo: string;
-    cover: string;
-    features: Record<string, boolean>;
-  };
+  // Mismo tipo de diseño que el resto de las plantillas (lib/studioLook.ts).
 
   // Las mismas fuentes y paletas que el resto de las plantillas (lib/studioLook.ts).
   const fonts = studioFonts;
@@ -284,9 +271,15 @@
   let look = $state<Look>(fresh('cobro-piso'));
   let imageError = $state('');
 
+  // Al cambiar de app se carga su diseño y su identidad de app; cada cambio se guarda solo.
+  let app = $state<AppLook>(defaultApp('App'));
   $effect(() => {
     look = loadInitial(templateId);
+    const base = fresh(templateId);
+    app = loadApp(templateId, base.businessName, isDarkPaper(base.paper));
   });
+  $effect(() => persist($state.snapshot(look) as Look));
+  const skin = $derived(cardOf(templateId).surface === 'phone' ? appLook(look, app.dark) : look);
 
   function persist(next: Look) {
     try {
@@ -480,189 +473,11 @@
     </div>
   </header>
 
-  <EditorTabs bind:tab={editorTab} />
-
-  <div class="studio-body" data-tab={editorTab}>
-    <!-- Panel de Personalización Neo-Brutalist -->
-    <aside class="customizer-panel">
-      <div class="panel-section-head">
-        <div class="panel-icon-badge">
-          <Sliders size={16} />
-        </div>
-        <div>
-          <h2>Personalizar</h2>
-          <p class="panel-sub">Los cambios se ven al momento en la vista previa.</p>
-        </div>
-      </div>
-
-      <!-- Datos del Negocio -->
-      <div class="custom-card">
-        <h3 class="custom-title"><Building2 size={14} /> Identidad</h3>
-        <div class="field-block">
-          <label for="input-biz-name">Nombre del negocio</label>
-          <input
-            id="input-biz-name"
-            class="omni-input"
-            value={look.businessName}
-            maxlength="48"
-            oninput={(e) => patch({ businessName: (e.currentTarget as HTMLInputElement).value })}
-            placeholder="Ej. Mi Negocio Store"
-          />
-        </div>
-        <div class="field-block">
-          <label for="input-biz-tagline">Subtítulo</label>
-          <input
-            id="input-biz-tagline"
-            class="omni-input"
-            value={look.tagline}
-            maxlength="48"
-            oninput={(e) => patch({ tagline: (e.currentTarget as HTMLInputElement).value })}
-            placeholder="Ej. Sucursal Centro · Caja 1"
-          />
-        </div>
-        <div class="field-block file-group">
-          <label for="input-biz-logo">Logo</label>
-          <div class="file-row">
-            <input
-              id="input-biz-logo"
-              type="file"
-              accept="image/*"
-              class="omni-file"
-              onchange={(e) => onImage('logo', (e.currentTarget as HTMLInputElement).files?.[0])}
-            />
-            {#if look.logo}
-              <button type="button" class="btn-delete-img" onclick={() => patch({ logo: '' })} title="Quitar logo">
-                <Trash2 size={14} />
-              </button>
-            {/if}
-          </div>
-        </div>
-        <div class="field-block file-group">
-          <label for="input-biz-cover">Imagen de portada</label>
-          <div class="file-row">
-            <input
-              id="input-biz-cover"
-              type="file"
-              accept="image/*"
-              class="omni-file"
-              onchange={(e) => onImage('cover', (e.currentTarget as HTMLInputElement).files?.[0])}
-            />
-            {#if look.cover}
-              <button type="button" class="btn-delete-img" onclick={() => patch({ cover: '' })} title="Quitar imagen">
-                <Trash2 size={14} />
-              </button>
-            {/if}
-          </div>
-        </div>
-        {#if imageError}<p class="field-error">{imageError}</p>{/if}
-      </div>
-
-      <!-- Tipografías -->
-      <div class="custom-card">
-        <h3 class="custom-title"><Type size={14} /> Tipografía</h3>
-        <div class="choices-grid">
-          {#each fonts as font (font.id)}
-            <button
-              type="button"
-              class="choice-btn"
-              class:on={look.font === font.id}
-              style:font-family={font.family}
-              onclick={() => patch({ font: font.id })}
-            >
-              {#if look.font === font.id}<Check size={13} />{/if}
-              <span>{font.label}</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <!-- Paletas de Color -->
-      <div class="custom-card">
-        <h3 class="custom-title"><Palette size={14} /> Colores</h3>
-        <div class="palettes-grid">
-          {#each palettes as palette (palette.id)}
-            <button
-              type="button"
-              class="palette-btn"
-              class:on={look.palette === palette.id}
-              onclick={() => applyPalette(palette.id)}
-              title={palette.label}
-            >
-              <div class="palette-swatch-box">
-                <span class="swatch" style:background={palette.paper}></span>
-                <span class="swatch" style:background={palette.ink}></span>
-                <span class="swatch" style:background={palette.accent}></span>
-              </div>
-              <span class="palette-name">{palette.label}</span>
-            </button>
-          {/each}
-        </div>
-        <div class="custom-color-pickers">
-          <span class="color-picker-label">Ajuste fino manual:</span>
-          <div class="pickers-row">
-            <label class="color-chip">
-              <span>Texto</span>
-              <input type="color" value={look.ink} oninput={(e) => patch({ palette: 'custom', ink: (e.currentTarget as HTMLInputElement).value })} />
-            </label>
-            <label class="color-chip">
-              <span>Fondo</span>
-              <input type="color" value={look.paper} oninput={(e) => patch({ palette: 'custom', paper: (e.currentTarget as HTMLInputElement).value })} />
-            </label>
-            <label class="color-chip">
-              <span>Acento</span>
-              <input type="color" value={look.accent} oninput={(e) => patch({ palette: 'custom', accent: (e.currentTarget as HTMLInputElement).value })} />
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Diseño y Bordes -->
-      <div class="custom-card">
-        <h3 class="custom-title"><Layout size={14} /> Distribución y Bordes</h3>
-        <div class="field-subblock">
-          <span class="field-sublabel">Modo de visualización:</span>
-          <div class="choices-grid">
-            <button type="button" class="choice-btn" class:on={look.mode === 'foco'} onclick={() => patch({ mode: 'foco' })}>
-              {#if look.mode === 'foco'}<Check size={13} />{/if} Enfoque / POS
-            </button>
-            <button type="button" class="choice-btn" class:on={look.mode === 'lista'} onclick={() => patch({ mode: 'lista' })}>
-              {#if look.mode === 'lista'}<Check size={13} />{/if} Lista Detallada
-            </button>
-            <button type="button" class="choice-btn" class:on={look.mode === 'tablero'} onclick={() => patch({ mode: 'tablero' })}>
-              {#if look.mode === 'tablero'}<Check size={13} />{/if} Tablero Bento
-            </button>
-          </div>
-        </div>
-        <div class="field-subblock" style="margin-top: 10px;">
-          <span class="field-sublabel">Bordes de tarjeta:</span>
-          <div class="choices-grid">
-            <button type="button" class="choice-btn" class:on={look.radius === 0} onclick={() => patch({ radius: 0 })}>
-              {#if look.radius === 0}<Check size={13} />{/if} Recto (0px)
-            </button>
-            <button type="button" class="choice-btn" class:on={look.radius === 10} onclick={() => patch({ radius: 10 })}>
-              {#if look.radius === 10}<Check size={13} />{/if} Suave (10px)
-            </button>
-            <button type="button" class="choice-btn" class:on={look.radius === 16} onclick={() => patch({ radius: 16 })}>
-              {#if look.radius === 16}<Check size={13} />{/if} Curvo (16px)
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Módulos y Funciones Habilitadas -->
-      <div class="custom-card">
-        <h3 class="custom-title"><CheckSquare size={14} /> Funciones Activas</h3>
-        <div class="checkbox-list">
-          {#each featureCatalog[templateId] ?? [] as feat (feat.id)}
-            <label class="checkbox-label" class:active={on(feat.id)}>
-              <input type="checkbox" checked={on(feat.id)} onchange={() => toggleFeature(feat.id)} />
-              <span class="checkbox-box">{#if on(feat.id)}✓{/if}</span>
-              <span class="checkbox-text">{feat.label}</span>
-            </label>
-          {/each}
-        </div>
-      </div>
-    </aside>
+  <div class="studio-body">
+    <StudioPanel bind:look featureCatalog={featureCatalog[templateId] ?? []} onReset={resetLook} title="Personalizar {card.name}" />
+    {#if card.surface === 'phone'}
+      <AppStudio id={templateId} bind:app name={look.businessName} tagline={look.tagline} logo={look.logo} ink={skin.ink} paper={skin.paper} accent={skin.accent} />
+    {/if}
 
     <!-- Vista Previa / Canvas de la Plantilla -->
     <main class="preview-stage">
@@ -675,9 +490,9 @@
         class="canvas-frame"
         class:is-phone={card.surface === 'phone'}
         data-mode={look.mode}
-        style:--ink={look.ink}
-        style:--paper={look.paper}
-        style:--accent={look.accent}
+        style:--ink={skin.ink}
+        style:--paper={skin.paper}
+        style:--accent={skin.accent}
         style:--radius="{look.radius}px"
         style:--font={fontFamily}
       >
@@ -690,7 +505,7 @@
           </div>
         {/if}
 
-        <div class="canvas-content app-{templateId}">
+        <div class="canvas-content app-{templateId}" data-app-root style:zoom={card.surface === 'phone' && app.bigText ? 1.1 : 1}>
           <header class="brandbar">
             {#if look.logo}
               <img class="brand-logo" src={look.logo} alt="Logo de {look.businessName}" />
@@ -1135,309 +950,9 @@
   .studio-body {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     height: calc(100vh - 65px);
     overflow: hidden;
-  }
-
-  /* PANEL LATERAL DE CONTROLES */
-  .customizer-panel {
-    background: #f8fafc;
-    border-right: 1px solid rgba(15, 23, 42, 0.12);
-    padding: 20px 18px 48px;
-    height: 100%;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .panel-section-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding-bottom: 8px;
-    border-bottom: 2px dashed #cbd5e1;
-  }
-  .panel-icon-badge {
-    width: 34px;
-    height: 34px;
-    background: #0f172a;
-    color: #ffffff;
-    border-radius: 8px;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-shadow: none;
-  }
-  .panel-section-head h2 {
-    font-size: 15px;
-    font-weight: 650;
-    margin: 0;
-    color: #0f172a;
-  }
-  .panel-sub {
-    font-size: 12px;
-    color: #64748b;
-    margin: 2px 0 0;
-    line-height: 1.35;
-  }
-
-  /* TARJETAS DE GRUPOS DE OPCIONES */
-  .custom-card {
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 8px;
-    padding: 14px;
-    box-shadow: none;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .custom-title {
-    font-size: 13.5px;
-    font-weight: 650;
-    color: #0f172a;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-bottom: 1px solid #e2e8f0;
-    padding-bottom: 8px;
-  }
-  .field-block {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .field-block label {
-    font-size: 12px;
-    font-weight: 700;
-    color: #334155;
-  }
-  .omni-input {
-    width: 100%;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 13px;
-    font-family: inherit;
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: none;
-    outline: none;
-    transition: all 0.15s ease;
-  }
-  .omni-input:focus {
-    border-color: #0284c7;
-    box-shadow: none;
-  }
-  .file-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .omni-file {
-    flex: 1;
-    font-size: 12px;
-    color: #475569;
-    border: 1px dashed #0f172a;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: #f8fafc;
-  }
-  .btn-delete-img {
-    padding: 6px 10px;
-    background: #fee2e2;
-    border: 1.5px solid #991b1b;
-    border-radius: 8px;
-    color: #991b1b;
-    cursor: pointer;
-  }
-  .field-error {
-    font-size: 12px;
-    color: #b91c1c;
-    font-weight: 600;
-    margin: 0;
-  }
-
-  /* BOTONES DE SELECCIÓN (CHOICES) */
-  .choices-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
-  }
-  .choice-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 8px 10px;
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #0f172a;
-    cursor: pointer;
-    box-shadow: none;
-    transition: all 0.15s ease;
-  }
-  .choice-btn:hover {
-    background: #f1f5f9;
-    transform: translateY(-1px);
-    box-shadow: none;
-  }
-  .choice-btn.on {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-    box-shadow: none;
-  }
-
-  /* PALETAS DE COLOR */
-  .palettes-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-  .palette-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 8px;
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .palette-btn.on {
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    box-shadow: none;
-    background: #f8fafc;
-  }
-  .palette-swatch-box {
-    width: 100%;
-    height: 18px;
-    display: flex;
-    gap: 3px;
-    border-radius: 8px;
-    overflow: hidden;
-    margin-bottom: 6px;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-  }
-  .palette-swatch-box .swatch {
-    flex: 1;
-    height: 100%;
-  }
-  .palette-name {
-    font-size: 11px;
-    font-weight: 650;
-    color: #0f172a;
-  }
-
-  .custom-color-pickers {
-    margin-top: 6px;
-    border-top: 1px dashed #cbd5e1;
-    padding-top: 8px;
-  }
-  .color-picker-label {
-    font-size: 11px;
-    font-weight: 700;
-    color: #64748b;
-    display: block;
-    margin-bottom: 6px;
-  }
-  .pickers-row {
-    display: flex;
-    gap: 8px;
-  }
-  .color-chip {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 4px 6px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .color-chip input[type="color"] {
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 8px;
-    cursor: pointer;
-  }
-
-  .field-subblock {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .field-sublabel {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #475569;
-  }
-
-  /* LISTA DE CHECKBOXES */
-  .checkbox-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #334155;
-    transition: all 0.1s ease;
-  }
-  .checkbox-label:hover {
-    background: #f1f5f9;
-  }
-  .checkbox-label.active {
-    border-color: #0f172a;
-    background: #ffffff;
-    box-shadow: none;
-    color: #0f172a;
-    font-weight: 700;
-  }
-  .checkbox-label input[type="checkbox"] {
-    display: none;
-  }
-  .checkbox-box {
-    width: 18px;
-    height: 18px;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 650;
-    background: #ffffff;
-    color: #0f172a;
-    flex-shrink: 0;
-  }
-  .checkbox-label.active .checkbox-box {
-    background: #0f172a;
-    color: #ffffff;
   }
 
   /* -------------------------------------------------------------
@@ -1723,15 +1238,6 @@
       grid-template-columns: 1fr;
       height: auto;
       overflow: visible;
-    }
-    .customizer-panel {
-      border-right: none;
-      height: auto;
-      max-height: none;
-    }
-    .studio-body[data-tab='preview'] .customizer-panel,
-    .studio-body[data-tab='edit'] .preview-stage {
-      display: none;
     }
     .preview-stage {
       height: auto;
