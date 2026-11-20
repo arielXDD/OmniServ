@@ -2,7 +2,9 @@
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
   import { tick } from 'svelte';
-  import { mdiStorefrontOutline, mdiAccountGroupOutline, mdiShapeOutline } from '@mdi/js';
+  import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
+  import { templates as planTemplates, offerings, offeringById, verticalById } from '../lib/offerings';
+  import { money } from '../lib/format';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import TemplateMockup from './TemplateMockup.svelte';
   import {
@@ -10,9 +12,8 @@
   } from 'lucide-svelte';
 
   type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
-  // ?plan (desde el POS) o ?contratacion=<pedido> (regreso del pago) abren directo "Arma tu plan".
-  const q = new URLSearchParams(location.search);
-  let activeView = $state<ViewMode>(q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : 'catalog');
+  // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
+  let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
   let filterSurface = $state<'all' | 'phone' | 'web'>('all');
@@ -23,7 +24,7 @@
   const templates = [
     {
       id: 'inventario-movil',
-      name: 'Gestor de Inventario & Almacén Móvil',
+      name: 'Inventario y almacén móvil',
       side: 'negocio' as const,
       surface: 'phone' as const,
       summary: 'App móvil para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras en abarrotes y carnicerías.',
@@ -45,7 +46,7 @@
     })),
     {
       id: 'tienda-ecommerce',
-      name: 'Tienda Online & Escaparate E-commerce',
+      name: 'Tienda en línea',
       side: 'consumidor' as const,
       surface: 'web' as const,
       summary: 'Catálogo de productos y servicios con carrito, cálculo de IVA, selección de envío y pago en línea.',
@@ -54,7 +55,7 @@
         'Catálogo con filtros por categoría',
         'Carrito de compras lateral (Drawer)',
         'Checkout con cálculo de envío y pago',
-        'Diseño Neo-Brutalist responsive'
+        'Se adapta a celular y computadora'
       ],
       badge: 'MÁS POPULAR',
       type: 'interactive',
@@ -62,7 +63,7 @@
     },
     {
       id: 'portal-citas',
-      name: 'Portal de Reservas & Citas en Línea',
+      name: 'Reservas y citas en línea',
       side: 'consumidor' as const,
       surface: 'web' as const,
       summary: 'Agenda pública para que los clientes elijan servicio, especialista, fecha y hora sin llamar.',
@@ -79,7 +80,7 @@
     },
     {
       id: 'menu-qr',
-      name: 'Menú Digital Interactivo & QR para Restaurantes',
+      name: 'Menú digital con QR',
       side: 'consumidor' as const,
       surface: 'phone' as const,
       summary: 'Carta virtual interactiva para comensales en mesa, llamada al mesero y comanda directa a cocina.',
@@ -96,7 +97,7 @@
     },
     {
       id: 'catalogo-b2b',
-      name: 'Catálogo Mayorista B2B & Cotizador de Volumen',
+      name: 'Catálogo mayorista y cotizador',
       side: 'consumidor' as const,
       surface: 'web' as const,
       summary: 'Muestrario digital industrial con escala de precios por volumen, fichas técnicas y generador de cotizaciones en PDF.',
@@ -113,7 +114,7 @@
     },
     {
       id: 'vitrina',
-      name: 'Vitrina Digital & Consulta de Stock',
+      name: 'Vitrina y consulta de existencias',
       side: 'consumidor' as const,
       surface: 'web' as const,
       summary: 'Permite a los clientes consultar qué productos hay en existencia antes de acudir a la tienda.',
@@ -130,7 +131,7 @@
     },
     {
       id: 'encargo',
-      name: 'Encargo Pick-up & Apartados',
+      name: 'Apartados para recoger',
       side: 'consumidor' as const,
       surface: 'phone' as const,
       summary: 'El cliente aparta su pedido desde su celular y pasa a pagar y recoger en mostrador.',
@@ -147,7 +148,7 @@
     },
     {
       id: 'tu-cuenta',
-      name: 'Portal del Cliente & Historial de Compras',
+      name: 'Portal del cliente',
       side: 'consumidor' as const,
       surface: 'web' as const,
       summary: 'Espacio personal para consultar tickets pasados, facturación y puntos de lealtad acumulados.',
@@ -164,7 +165,7 @@
     },
     {
       id: 'taller-pos',
-      name: 'Recepción de Vehículos / Órdenes de Servicio',
+      name: 'Recepción de vehículos',
       side: 'negocio' as const,
       surface: 'web' as const,
       summary: 'Hoja de recepción técnica, inventario de daños, kilometraje y asignación de refacciones para talleres.',
@@ -180,6 +181,36 @@
       target: 'taller-preview' as ViewMode
     },
   ];
+
+  // ?t=<plantilla> abre esa plantilla; ?plan (desde el POS) o ?contratacion=<pedido> (regreso del pago) abren "Arma tu plan".
+  function fromUrl() {
+    const q = new URLSearchParams(location.search);
+    const t = templates.find((x) => x.id === q.get('t'));
+    negocioId = t && 'studio' in t && t.studio ? t.id : null;
+    activeView = q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : (t && !negocioId ? t.target : 'catalog');
+  }
+  fromUrl();
+  function go(search: string) {
+    history.pushState({ app: true }, '', search || '/');
+    fromUrl();
+    window.scrollTo({ top: 0 });
+  }
+  // Volver: si se llegó navegando dentro del sitio, es Atrás del navegador; si se entró por enlace directo, va a la galería.
+  function back() {
+    if (history.state?.app) history.back();
+    else { history.replaceState(null, '', '/'); fromUrl(); }
+  }
+
+  // Con qué parte del plan se activa cada plantilla (fuente: lib/offerings.ts, la misma que usa el cobro).
+  const planTemplateId: Record<string, string> = { 'taller-pos': 'taller' };
+  function includedWith(t: { id: string; planIncluded?: string }): string {
+    const id = planTemplateId[t.id] ?? t.id;
+    const giro = verticalById(id);
+    if (giro) return `Giro ${giro.name}`;
+    const req = planTemplates.find((x) => x.id === id)?.requires;
+    return req?.length ? req.map((r) => offeringById(r).name).join(' + ') : (t.planIncluded ?? '').replace(/^Módulo /, '');
+  }
+  const fromMonthly = money(Math.min(...offerings.map((o) => o.monthlyCents).filter((c) => c > 0)) / 100);
 
   const categoryById: Record<string, 'comercio' | 'servicios' | 'ventas' | 'digital'> = {
     'inventario-movil': 'comercio',
@@ -401,17 +432,15 @@
     return () => io.disconnect();
   });
 
-  function launch(t: { id: string; target?: ViewMode; studio?: boolean }) {
-    if ('studio' in t && (t as any).studio) negocioId = t.id;
-    else if (t.target) activeView = t.target;
+  function launch(t: { id: string }) {
+    go(`?t=${t.id}`);
   }
 
   async function showCatalog(side: 'all' | 'consumidor' | 'negocio' = 'all') {
     filterSide = side;
     if (activeView !== 'catalog') {
       // Desde "Arma tu plan": vuelve a la galería (y limpia ?plan / ?contratacion) antes de bajar al catálogo.
-      activeView = 'catalog';
-      history.replaceState({}, '', '/');
+      go('/');
       await tick();
     }
     document.getElementById('catalogo')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
@@ -419,7 +448,7 @@
 
   function openPlan() {
     if (activeView === 'arma-tu-plan') window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    else { activeView = 'arma-tu-plan'; window.scrollTo({ top: 0 }); }
+    else go('?plan');
   }
 
   // Secciones de "Arma tu plan" en el menú (ids en Contratar.svelte).
@@ -433,6 +462,17 @@
     document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
+  function scrollToId(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  // "Cómo funciona": los tres pasos reales, de la plantilla al negocio activo.
+  const steps = [
+    { title: 'Prueba una plantilla', text: 'Ábrela con datos de ejemplo, sin cuenta y desde el navegador.' },
+    { title: 'Arma tu plan', text: 'Elige tamaño, giro y módulos. Ves el total al momento y pagas solo lo que agregas.' },
+    { title: 'Paga y empieza', text: 'Al aprobarse el pago se crea tu negocio y se activan las plantillas de tu plan.' },
+  ];
+
   function clearFilters() {
     searchQuery = '';
     filterSide = 'all';
@@ -441,6 +481,8 @@
   }
 
 </script>
+
+<svelte:window onpopstate={fromUrl} />
 
 {#snippet miniCard(t: (typeof templates)[number])}
   {@const cat = categoryOf(t.id)}
@@ -470,6 +512,7 @@
           <button type="button" onclick={() => showCatalog('all')}>Catálogo</button>
           <button type="button" onclick={() => showCatalog('negocio')}>Para tu negocio</button>
           <button type="button" onclick={() => showCatalog('consumidor')}>Para tus clientes</button>
+          <button type="button" onclick={() => scrollToId('como-funciona')}>Cómo funciona</button>
         </nav>
       {/if}
       <div class="nav-actions">
@@ -488,10 +531,10 @@
 {/snippet}
 
 {#if negocioId}
-  <PlantillaNegocio templateId={negocioId} onBack={() => (negocioId = null)} />
+  <PlantillaNegocio templateId={negocioId} onBack={back} />
 {:else if activeView === 'arma-tu-plan'}
   <!-- "Arma tu plan" lleva el mismo menú que la galería, fijo arriba. -->
-  <div class="gal nav-shell" class:switching data-theme={theme}>{@render navBar(true)}</div>
+  <div class="gal os-theme nav-shell" class:switching data-theme={theme}>{@render navBar(true)}</div>
   {#await previews['arma-tu-plan']()}
     <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
   {:then { default: Contratar }}
@@ -501,10 +544,10 @@
   {#await previews[activeView]()}
     <div class="loading" role="status" aria-label="Cargando plantilla"><span></span></div>
   {:then { default: Preview }}
-    <Preview onBack={() => { activeView = 'catalog'; history.replaceState({}, '', '/'); }} />
+    <Preview onBack={back} />
   {/await}
 {:else}
-  <div class="gal" class:switching data-theme={theme}>
+  <div class="gal os-theme" class:switching data-theme={theme}>
     {@render navBar()}
 
     <section class="hero" bind:this={heroEl}>
@@ -528,13 +571,13 @@
       <div class="scrim" aria-hidden="true"></div>
 
       <div class="wrap hero-copy">
-        <p class="kicker enter" style="--d:0ms">{counts.total} plantillas · web y teléfono</p>
+        <p class="kicker enter" style="--d:0ms">{counts.total} plantillas · módulos desde {fromMonthly}/mes</p>
         <h1 class="enter" style="--d:60ms">Plantillas listas para tu negocio.</h1>
         <p class="lede enter" style="--d:120ms">Pruébalas con datos de ejemplo y actívalas con tu plan.</p>
         <ul class="facts enter" style="--d:180ms">
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiStorefrontOutline} /></svg>Para tu negocio</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiAccountGroupOutline} /></svg>Para tus clientes</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiShapeOutline} /></svg>Por categorías</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiCursorDefaultClickOutline} /></svg>Pruébalas sin registrarte</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPuzzleOutline} /></svg>Pagas solo lo que usas</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiLightningBoltOutline} /></svg>Se activa al pagar</li>
         </ul>
         <div class="hero-actions enter" style="--d:240ms">
           <button type="button" class="btn solid lg" onclick={() => showCatalog('all')}>Ver plantillas <ArrowDown size={18} /></button>
@@ -612,6 +655,7 @@
                     </span>
                     <span class="card-title">{t.name}</span>
                     <span class="card-sum">{t.summary}</span>
+                    <span class="card-plan">Se activa con <strong>{includedWith(t)}</strong></span>
                     <span class="card-go">{('studio' in t && (t as any).studio) ? 'Personalizar' : 'Probar plantilla'} <ArrowRight size={15} aria-hidden="true" /></span>
                   </span>
                 </button>
@@ -625,91 +669,48 @@
       </div>
     </section>
 
+    <section class="how" id="como-funciona" aria-labelledby="como-title">
+      <div class="wrap">
+        <h2 id="como-title">Cómo funciona</h2>
+        <ol class="steps">
+          {#each steps as st, i (st.title)}
+            <li>
+              <span class="step-n" aria-hidden="true">{i + 1}</span>
+              <h3>{st.title}</h3>
+              <p>{st.text}</p>
+            </li>
+          {/each}
+        </ol>
+        <div class="how-cta">
+          <button type="button" class="btn solid lg" onclick={openPlan}>Arma tu plan <ArrowRight size={18} /></button>
+          <span class="how-note">Módulos desde {fromMonthly}/mes + IVA</span>
+        </div>
+      </div>
+    </section>
+
     <footer class="foot">
-      <div class="wrap foot-row">
-        <span>OmniServ · Plantillas para negocios de servicios y comercio</span>
-        <button type="button" class="link" onclick={openPlan}>Arma tu plan <ArrowRight size={15} /></button>
+      <div class="wrap foot-grid">
+        <div class="foot-brand">
+          <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="28" height="28" alt="" /><span class="brand-name">OmniServ</span></span>
+          <p>Plantillas y punto de venta para negocios de servicios y comercio.</p>
+        </div>
+        <nav class="foot-links" aria-label="Pie de página">
+          <button type="button" class="link" onclick={() => showCatalog('all')}>Catálogo</button>
+          <button type="button" class="link" onclick={() => scrollToId('como-funciona')}>Cómo funciona</button>
+          <button type="button" class="link" onclick={openPlan}>Arma tu plan</button>
+        </nav>
+        <p class="foot-copy">© {new Date().getFullYear()} OmniServ</p>
       </div>
     </footer>
   </div>
 {/if}
 
 <style>
-  .gal {
-    --ground: #0a0c10;
-    --ground-rgb: 10 12 16;
-    --surface: #12161c;
-    --surface-2: #181d25;
-    --ink: #eef1f5;
-    --ink-2: #a8b1bd;
-    --ink-3: #7c8794;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-2: rgba(255, 255, 255, 0.16);
-    --hover: rgba(255, 255, 255, 0.06);
-    --accent: #4c8dff;
-    --solid-bg: #ffffff;
-    --solid-ink: #0a0c10;
-    --solid-hover: #e6e9ee;
-    --solid-glow: rgba(255, 255, 255, 0.35);
-    --stage: #0e1218;
-    --dot: rgba(255, 255, 255, 0.13);
-    --device-shadow: 0 26px 40px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
-    --t-blue-bg: rgba(76, 141, 255, 0.14); --t-blue: #7fb0ff;
-    --t-green-bg: rgba(16, 185, 129, 0.14); --t-green: #4ade9b;
-    --t-amber-bg: rgba(245, 158, 11, 0.14); --t-amber: #fbbf4b;
-    --t-gray-bg: rgba(255, 255, 255, 0.08); --t-gray: #cbd5e1;
-    --tag: #9cc0ff;
-    --r: 14px;
-    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-    color-scheme: dark;
-    min-height: 100vh;
-    background: var(--ground);
-    color: var(--ink);
-    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-  }
-  .gal[data-theme='light'] {
-    --ground: #f6f6f3;
-    --ground-rgb: 246 246 243;
-    --surface: #ffffff;
-    --surface-2: #ffffff;
-    --ink: #0f172a;
-    --ink-2: #475569;
-    --ink-3: #64748b;
-    --line: #e2e8f0;
-    --line-2: #cbd5e1;
-    --hover: rgba(15, 23, 42, 0.05);
-    --accent: #2563eb;
-    --solid-bg: #0f172a;
-    --solid-ink: #ffffff;
-    --solid-hover: #1e293b;
-    --solid-glow: rgba(15, 23, 42, 0.45);
-    --stage: #f3f4f7;
-    --dot: rgba(15, 23, 42, 0.14);
-    --device-shadow: 0 24px 36px -14px rgba(15, 23, 42, 0.38);
-    --t-blue-bg: #eff6ff; --t-blue: #1d4ed8;
-    --t-green-bg: #ecfdf5; --t-green: #047857;
-    --t-amber-bg: #fffbeb; --t-amber: #b45309;
-    --t-gray-bg: #f1f5f9; --t-gray: #334155;
-    --tag: #1d4ed8;
-    color-scheme: light;
-  }
+  /* Colores, radios y movimiento vienen de lib/theme.css (compartido con Arma tu plan). */
+  .gal { min-height: 100vh; }
   .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
   /* Solo la barra, fija arriba del plan. */
   .gal.nav-shell { min-height: 0; position: sticky; top: 0; z-index: 50; }
-  /* En oscuro, el menú del plan toma la paleta grafito de Contratar.svelte para verse como una sola pieza. */
-  .gal.nav-shell[data-theme='dark'] {
-    --ground: #141416;
-    --ground-rgb: 20 20 22;
-    --ink: #ece9e2;
-    --ink-2: #a8a6a0;
-    --ink-3: #8d8b86;
-    --line: #34343a;
-    --hover: rgba(255, 255, 255, 0.05);
-    --solid-bg: #e8e4db;
-    --solid-ink: #1a1a1d;
-    --solid-hover: #d9d5cc;
-    --solid-glow: rgba(232, 228, 219, 0.25);
-  }
   .gal.switching :global(*:not(.ico)) { transition: none !important; }
   .loading { min-height: 100vh; }
   .loading span { position: fixed; top: 0; left: 0; width: 40%; height: 3px; background: #4c8dff; animation: load-bar 1s ease-in-out infinite; }
@@ -759,7 +760,7 @@
   .brand-sub { color: var(--ink-3); font-weight: 500; }
   /* Logo de OmniServ (trazo negro): en tema oscuro se invierte a blanco. */
   .mark { display: block; width: 34px; height: 34px; }
-  .gal:not([data-theme='light']) .mark { filter: invert(1); }
+  .gal[data-theme='dark'] .mark { filter: invert(1); }
   .nav-links { display: flex; gap: 4px; justify-self: center; }
   .nav-links button {
     background: none; border: 0; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer;
@@ -825,12 +826,12 @@
     position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column;
     padding: clamp(56px, 10vh, 104px) 0 clamp(28px, 4.5vh, 44px); pointer-events: none;
   }
-  .hero-copy > * { pointer-events: auto; max-width: 36rem; }
+  .hero-copy > * { pointer-events: auto; max-width: 40rem; }
   .kicker { margin: 0 0 18px; font-size: 0.85rem; font-weight: 600; color: var(--accent); letter-spacing: 0.01em; }
   h1 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.7rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 750; text-wrap: balance; }
   .lede { margin: 20px 0 0; font-size: 1.08rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
-  .facts { display: flex; flex-wrap: wrap; margin: 30px 0 0; padding: 0; list-style: none; }
-  .facts li { display: inline-flex; align-items: center; gap: 10px; padding: 0 22px; border-left: 1px solid var(--line-2); font-size: 0.9rem; color: var(--ink-2); }
+  .facts { display: flex; flex-wrap: wrap; row-gap: 10px; margin: 30px 0 0; padding: 0; list-style: none; }
+  .facts li { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-left: 1px solid var(--line-2); font-size: 0.9rem; color: var(--ink-2); }
   .facts li:first-child { padding-left: 0; border-left: 0; }
   .facts svg { width: 24px; height: 24px; fill: var(--accent); }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: clamp(44px, 8vh, 84px); }
@@ -928,7 +929,7 @@
   .card-stage.comercio { --tint: var(--t-blue); }
   .card-stage.servicios { --tint: var(--t-green); }
   .card-stage.ventas { --tint: var(--t-amber); }
-  .card-stage.digital { --tint: var(--t-gray); }
+  .card-stage.digital { --tint: var(--t-violet); }
   .card-stage :global(.device-wrap) { height: auto; padding: 0; transform: translateY(var(--rise)); }
   .card-stage :global(.phone),
   .card-stage :global(.laptop-lid) { box-shadow: var(--device-shadow); }
@@ -967,7 +968,7 @@
   .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
   .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
   .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
-  .tile.digital { background: var(--t-gray-bg); color: var(--t-gray); }
+  .tile.digital { background: var(--t-violet-bg); color: var(--t-violet); }
 
   .empty { display: grid; justify-items: start; gap: 12px; padding: 32px 0; color: var(--ink-2); }
   .empty p { margin: 0; }
@@ -979,9 +980,32 @@
   }
   .clear:hover, .link:hover { background-size: 100% 1px; }
 
-  .foot { padding: 28px 0; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--ink-3); }
-  .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .card-plan {
+    font-size: 0.82rem; line-height: 1.4; color: var(--ink-3);
+    display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-plan strong { font-weight: 600; color: var(--ink-2); }
+
+  /* Cómo funciona */
+  .how { padding: clamp(56px, 8vw, 96px) 0; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+  .steps { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .steps li { padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--soft-shadow); }
+  .step-n {
+    display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+    background: var(--t-blue-bg); color: var(--t-blue); font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .steps h3 { margin: 16px 0 6px; font-size: 1.05rem; font-weight: 680; letter-spacing: -0.015em; }
+  .steps p { margin: 0; font-size: 0.92rem; line-height: 1.55; color: var(--ink-2); }
+  .how-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 32px; }
+  .how-note { font-size: 0.9rem; color: var(--ink-3); }
+
+  .foot { padding: 36px 0 28px; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--ink-3); }
+  .foot-grid { display: grid; grid-template-columns: 1fr auto; gap: 20px 32px; align-items: start; }
+  .foot-brand p { margin: 10px 0 0; max-width: 34ch; line-height: 1.5; }
+  .foot-brand .brand { color: var(--ink); }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
   .foot .link { margin-top: 0; min-height: 44px; }
+  .foot-copy { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
 
   /* Tablet y celular (vertical): título arriba, ventana abierta al centro para apreciar el desfile 3D,
      indicadores y los dos botones empujados hasta el final del hero. */
@@ -1010,9 +1034,9 @@
     }
     .hero-copy { padding: clamp(28px, 6vw, 48px) 0 clamp(24px, 5vw, 36px); }
     .hero-copy > * { max-width: 40rem; }
-    .kicker { font-size: 1.1rem; }
-    h1 { font-size: clamp(2.85rem, 7.6vw, 4.4rem); line-height: 1.03; }
-    .lede { font-size: 1.38rem; line-height: 1.5; }
+    .kicker { font-size: 0.95rem; }
+    h1 { font-size: clamp(2.5rem, 6.4vw, 3.6rem); line-height: 1.04; }
+    .lede { font-size: 1.15rem; line-height: 1.55; }
     .facts {
       position: relative; isolation: isolate; max-width: none;
       flex-direction: row; flex-wrap: wrap; align-items: center; row-gap: 12px;
@@ -1026,7 +1050,7 @@
     }
     .facts li {
       padding: 0 22px; border-left: 1px solid var(--line-2);
-      font-size: 1.04rem; gap: 11px; color: var(--ink);
+      font-size: 0.98rem; gap: 11px; color: var(--ink);
     }
     .facts li:first-child { padding-left: 0; border-left: 0; }
     .facts svg { width: 27px; height: 27px; }
@@ -1066,6 +1090,8 @@
     .search { min-height: 44px; }
     .search input { font-size: 16px; }
     .grid { grid-template-columns: 1fr; gap: 20px; }
+    .steps { grid-template-columns: 1fr; gap: 14px; }
+    .foot-grid { grid-template-columns: 1fr; }
     .clear, .link { min-height: 44px; }
   }
 
@@ -1077,8 +1103,8 @@
     .brand-name { display: none; }
     .nav-actions { gap: 4px; }
     .nav-actions .btn.solid { padding: 0 14px; }
-    h1 { font-size: 2.45rem; }
-    .lede { font-size: 1.24rem; }
+    h1 { font-size: 2.3rem; }
+    .lede { font-size: 1.08rem; }
   }
 
   @media (max-width: 359px) {

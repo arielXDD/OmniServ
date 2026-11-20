@@ -213,7 +213,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'variantes',
-    name: 'Variantes (Tallas y Colores)',
+    name: 'Variantes (tallas y colores)',
     side: 'negocio',
     monthlyCents: 149_00,
     summary: 'Talla, color u otra presentación del mismo artículo.',
@@ -265,7 +265,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'escaparate',
-    name: 'Escaparate y Catálogo Web',
+    name: 'Escaparate y catálogo web',
     side: 'consumidor',
     monthlyCents: 349_00,
     summary: 'Catálogo público con precio y existencia.',
@@ -278,7 +278,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'recoger',
-    name: 'Pedido para recoger (Pick-up)',
+    name: 'Pedido para recoger',
     side: 'consumidor',
     monthlyCents: 199_00,
     summary: 'El consumidor encarga y pasa a la tienda.',
@@ -291,7 +291,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'apartar',
-    name: 'Apartado de producto online',
+    name: 'Apartado de producto en línea',
     side: 'consumidor',
     monthlyCents: 149_00,
     summary: 'Reserva un artículo durante un plazo.',
@@ -304,7 +304,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'cuenta',
-    name: 'Cuenta de Cliente y Perfil',
+    name: 'Cuenta de cliente y perfil',
     side: 'consumidor',
     monthlyCents: 99_00,
     summary: 'Historial de quien compra y opción de repetir el pedido.',
@@ -330,7 +330,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'favoritos',
-    name: 'Lista de Favoritos y Deseos',
+    name: 'Lista de favoritos y deseos',
     side: 'consumidor',
     monthlyCents: 99_00,
     summary: 'Guarda artículos para comprar después.',
@@ -343,7 +343,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'devoluciones',
-    name: 'Devoluciones y Cambios',
+    name: 'Devoluciones y cambios',
     side: 'consumidor',
     monthlyCents: 149_00,
     summary: 'Pide un cambio o una devolución desde su cuenta.',
@@ -356,7 +356,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'donde',
-    name: 'Localizador de Stock por Tienda',
+    name: 'Localizador de existencias por tienda',
     side: 'consumidor',
     monthlyCents: 149_00,
     summary: 'Muestra en qué sucursal está el artículo.',
@@ -382,7 +382,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'puntos',
-    name: 'Monedero de Puntos y Lealtad',
+    name: 'Monedero de puntos y lealtad',
     side: 'consumidor',
     monthlyCents: 149_00,
     summary: 'Suma puntos en cada compra y los consulta en su cuenta.',
@@ -395,7 +395,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'resenas',
-    name: 'Reseñas y Calificaciones',
+    name: 'Reseñas y calificaciones',
     side: 'consumidor',
     monthlyCents: 99_00,
     summary: 'Opina sobre un artículo que ya vio en el escaparate.',
@@ -408,7 +408,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'cotizar',
-    name: 'Cotizador Web de Proyectos',
+    name: 'Cotizador web de proyectos',
     side: 'consumidor',
     monthlyCents: 149_00,
     summary: 'Arma una lista y pide el total antes de ir a la tienda.',
@@ -421,7 +421,7 @@ export const offerings: Offering[] = [
   },
   {
     id: 'factura',
-    name: 'Autofacturación Electrónica CFDI',
+    name: 'Autofacturación electrónica CFDI',
     side: 'consumidor',
     monthlyCents: 99_00,
     summary: 'Pide el comprobante de una compra desde su cuenta.',
@@ -582,19 +582,19 @@ export type CustomPlan = {
 };
 
 const consumerTemplates: Template[] = [
-  { id: 'tienda-ecommerce', name: 'Tienda Online & Escaparate E-commerce', side: 'consumidor', summary: 'Catálogo de productos y servicios con carrito, cálculo de IVA y pago en línea.', requires: ['escaparate'] },
-  { id: 'portal-citas', name: 'Portal de Reservas & Citas en Línea', side: 'consumidor', summary: 'Agenda pública para reservar servicios y especialistas.', requires: ['agenda'] },
-  { id: 'menu-qr', name: 'Menú Digital Interactivo & QR para Restaurantes', side: 'consumidor', summary: 'Carta virtual interactiva para comensales en mesa y comanda directa a cocina.', requires: ['escaparate'] },
-  { id: 'catalogo-b2b', name: 'Catálogo Mayorista B2B & Cotizador de Volumen', side: 'consumidor', summary: 'Muestrario digital industrial con escala de precios por volumen y cotizador.', requires: ['escaparate', 'listas', 'cotizar'] },
-  { id: 'vitrina', name: 'Vitrina Digital & Consulta de Stock', side: 'consumidor', summary: 'Consulta de existencias físicas por sucursal, pasillo y estante.', requires: ['escaparate', 'donde'] },
-  { id: 'encargo', name: 'Encargo Pick-up & Apartados', side: 'consumidor', summary: 'Apartado de mercancía desde el celular con tiempo límite y retiro en caja.', requires: ['escaparate', 'recoger', 'apartar'] },
-  { id: 'tu-cuenta', name: 'Portal del Cliente & Historial de Compras', side: 'consumidor', summary: 'Historial de tickets, monedero de puntos y descarga de facturas CFDI 4.0.', requires: ['cuenta', 'puntos', 'factura'] },
+  { id: 'tienda-ecommerce', name: 'Tienda en línea', side: 'consumidor', summary: 'Catálogo de productos y servicios con carrito, cálculo de IVA y pago en línea.', requires: ['escaparate'] },
+  { id: 'portal-citas', name: 'Reservas y citas en línea', side: 'consumidor', summary: 'Agenda pública para reservar servicios y especialistas.', requires: ['agenda'] },
+  { id: 'menu-qr', name: 'Menú digital con QR', side: 'consumidor', summary: 'Carta virtual interactiva para comensales en mesa y comanda directa a cocina.', requires: ['escaparate'] },
+  { id: 'catalogo-b2b', name: 'Catálogo mayorista y cotizador', side: 'consumidor', summary: 'Muestrario digital industrial con escala de precios por volumen y cotizador.', requires: ['escaparate', 'listas', 'cotizar'] },
+  { id: 'vitrina', name: 'Vitrina y consulta de existencias', side: 'consumidor', summary: 'Consulta de existencias físicas por sucursal, pasillo y estante.', requires: ['escaparate', 'donde'] },
+  { id: 'encargo', name: 'Apartados para recoger', side: 'consumidor', summary: 'Apartado de mercancía desde el celular con tiempo límite y retiro en caja.', requires: ['escaparate', 'recoger', 'apartar'] },
+  { id: 'tu-cuenta', name: 'Portal del cliente', side: 'consumidor', summary: 'Historial de tickets, monedero de puntos y descarga de facturas CFDI 4.0.', requires: ['cuenta', 'puntos', 'factura'] },
 ];
 
 const businessTemplates: Template[] = [
   {
     id: 'inventario-movil',
-    name: 'Gestor de Inventario & Almacén Móvil',
+    name: 'Inventario y almacén móvil',
     side: 'negocio',
     summary: 'App móvil y terminal de mano para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras.',
     requires: ['inventario'],

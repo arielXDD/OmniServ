@@ -561,6 +561,24 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - En producción la API solo acepta `https://<APP_DOMAIN>` (CORS en `internal/platform/server/server.go`): si el POS se publica en otro dominio hay que agregarlo. En desarrollo va por el proxy de Vite.
 - `TiendaCliente`, `types`, `format` y `offerings` quedan duplicados en ambos proyectos: un cambio en uno no llega al otro.
 
+### 2026-11-19: Sesión · Diseño unificado de la web pública
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): aplicar la revisión de diseño de `omniserv-web` (galería y "Arma tu plan").
+
+**Hecho**
+- `src/lib/theme.css`: tokens compartidos (`.os-theme` + `data-theme`) para la galería y el plan; un solo oscuro (el de la galería). Se quitó el parche grafito del menú del plan.
+- `Contratar.svelte`: tokens renombrados por uso (`--surface`, `--fill-*`, `--ink-*`, `--ok-*`, `--warn-*`…, antes `--bg-ffffff`, `--tx-0284c7`…). Los contenedores pasan a borde fino, radio 14 px y sombra suave; los botones conservan el borde y el hundido neo-brutalista. Texto mínimo de 13 px.
+- Galería: cada tarjeta dice con qué módulo o giro se activa (desde `offerings.ts`); el hero muestra "módulos desde $99/mes" y tres beneficios; nueva sección "Cómo funciona"; pie con enlaces; categoría "Digital" en violeta; jerarquía de tablet ya no supera la de escritorio.
+- Navegación con URL: `?t=<plantilla>` abre una plantilla y "Atrás" del navegador vuelve a la galería.
+- Nombres de plantillas y módulos en mayúscula inicial ("Tienda en línea", "Escaparate y catálogo web").
+- Verificado: `pnpm check` 0 errores; capturas claro/oscuro en escritorio, tablet y celular; abrir plantilla → Atrás → galería; enlace directo `?t=tienda-ecommerce`.
+
+**Pendiente / notas**
+- Falta aviso de privacidad, términos y contacto en el pie: se necesita el texto legal y los datos de contacto del usuario.
+- `omniserv-pos/src/lib/offerings.ts` conserva los nombres viejos de los módulos (está duplicado).
+- La miniatura de "Apartados para recoger" sale en blanco (no se tocó en esta sesión).
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |
