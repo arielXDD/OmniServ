@@ -588,6 +588,9 @@ const consumerTemplates: Template[] = [
   { id: 'catalogo-b2b', name: 'Catálogo mayorista y cotizador', side: 'consumidor', summary: 'Muestrario digital industrial con escala de precios por volumen y cotizador.', requires: ['escaparate', 'listas', 'cotizar'] },
   { id: 'vitrina', name: 'Vitrina y consulta de existencias', side: 'consumidor', summary: 'Consulta de existencias físicas por sucursal, pasillo y estante.', requires: ['escaparate', 'donde'] },
   { id: 'encargo', name: 'Apartados para recoger', side: 'consumidor', summary: 'Apartado de mercancía desde el celular con tiempo límite y retiro en caja.', requires: ['escaparate', 'recoger', 'apartar'] },
+  { id: 'sitio-panaderia', name: 'Sitio de panadería y café', side: 'consumidor', summary: 'Página del negocio con carta, horario y encargo para recoger.', requires: ['escaparate', 'recoger'] },
+  { id: 'sitio-floreria', name: 'Sitio de florería', side: 'consumidor', summary: 'Ramos por tamaño, tarjeta con mensaje y pedido para entrega o recoger.', requires: ['escaparate', 'apartar'] },
+  { id: 'sitio-forja', name: 'Sitio de taller a medida', side: 'consumidor', summary: 'Trabajos con precio desde, proceso y solicitud de cotización.', requires: ['escaparate', 'cotizar'] },
   { id: 'tu-cuenta', name: 'Portal del cliente', side: 'consumidor', summary: 'Historial de tickets, monedero de puntos y descarga de facturas CFDI 4.0.', requires: ['cuenta', 'puntos', 'factura'] },
 ];
 

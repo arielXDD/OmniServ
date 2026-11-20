@@ -18,6 +18,9 @@
     vitrina: 'stock.omniserv.app',
     'tu-cuenta': 'cuenta.omniserv.app',
     'taller-pos': 'taller.omniserv.app/ot-408',
+    'sitio-panaderia': 'miga.omniserv.app',
+    'sitio-floreria': 'tallo.omniserv.app',
+    'sitio-forja': 'ceniza.omniserv.app',
   };
 </script>
 

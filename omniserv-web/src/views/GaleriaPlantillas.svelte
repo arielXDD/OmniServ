@@ -12,7 +12,7 @@
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
   // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
@@ -165,6 +165,42 @@
       target: 'tu-cuenta-preview' as ViewMode
     },
     {
+      id: 'sitio-panaderia',
+      name: 'Sitio de panadería y café',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Página del negocio con carta de precios, horario, ubicación y encargo para recoger en mostrador.',
+      planIncluded: 'Escaparate + Pedido para recoger',
+      features: ['Carta con precios', 'Encargo con hora de recogida', 'Horario y zona', 'Galería de fotos del local'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-panaderia-preview' as ViewMode
+    },
+    {
+      id: 'sitio-floreria',
+      name: 'Sitio de florería',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Ramos con precio por tamaño, tarjeta con mensaje y pedido para entrega o recoger el mismo día.',
+      planIncluded: 'Escaparate + Apartado',
+      features: ['Ramos por tamaño', 'Mensaje para la tarjeta', 'Entrega o recoger', 'Ramo de la semana'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-floreria-preview' as ViewMode
+    },
+    {
+      id: 'sitio-forja',
+      name: 'Sitio de taller a medida',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Página para oficios por encargo: trabajos con precio desde, proceso y solicitud de cotización.',
+      planIncluded: 'Escaparate + Cotizador web',
+      features: ['Trabajos con precio desde', 'Proceso en cuatro pasos', 'Solicitud de cotización', 'Fotos del taller'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-forja-preview' as ViewMode
+    },
+    {
       id: 'taller-pos',
       name: 'Recepción de vehículos',
       side: 'negocio' as const,
@@ -233,10 +269,16 @@
     encargo: 'comercio',
     'tu-cuenta': 'digital',
     'taller-pos': 'servicios',
+    'sitio-panaderia': 'comercio',
+    'sitio-floreria': 'comercio',
+    'sitio-forja': 'servicios',
   };
 
   // Cada plantilla se descarga solo al abrirla.
   const previews: Record<Exclude<ViewMode, 'catalog'>, () => Promise<{ default: any }>> = {
+    'sitio-panaderia-preview': () => import('./SitioPanaderia.svelte'),
+    'sitio-floreria-preview': () => import('./SitioFloreria.svelte'),
+    'sitio-forja-preview': () => import('./SitioForja.svelte'),
     'tienda-preview': () => import('./TiendaCliente.svelte'),
     'agendar-preview': () => import('./AgendarCliente.svelte'),
     'menu-preview': () => import('./MenuRestaurante.svelte'),

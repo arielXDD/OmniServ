@@ -38,5 +38,12 @@ Los textos son un borrador basado en lo que el sitio y la API guardan hoy. Debe 
 ## 5. Otros pendientes del rediseño
 
 - [ ] `omniserv-pos/src/lib/offerings.ts` es una copia y conserva los nombres viejos de los módulos ("Escaparate y Catálogo Web", etc.): hay que igualarlos con `omniserv-web`.
-- [ ] La miniatura de la plantilla "Apartados para recoger" sale en blanco en el catálogo.
+- [x] La miniatura de la plantilla "Apartados para recoger" salía en blanco (regenerada el 19/11/2026). Dentro de la plantilla, la imagen del primer producto sigue rota.
 - [ ] El aviso de cookies toma el tema al cargar: si se cambia el tema con el aviso abierto, se queda con el anterior hasta cerrarlo (menor).
+
+## 6. Plantillas de sitio web (panadería, florería, taller)
+
+- [ ] Las fotos de `omniserv-web/public/plantillas/fotos/` son de Wikimedia Commons (CC BY / CC BY-SA). Son de ejemplo: el crédito está en el pie de cada plantilla y debe quedarse mientras se usen. Para producción conviene cambiarlas por fotos propias.
+- [ ] Nombres (Miga, Tallo, Ceniza), colonias, horarios y precios son de ejemplo. Cuando un negocio active la plantilla deben salir de sus datos (panel o API).
+- [ ] Los formularios de encargo, pedido y cotización son de demostración: muestran la confirmación sin enviar nada. Hay que conectarlos a los módulos Pedido para recoger, Apartado y Cotizador cuando existan en la API.
+- [ ] `omniserv-pos` tiene su propia copia de `TiendaCliente.svelte` y no recibió el rediseño.

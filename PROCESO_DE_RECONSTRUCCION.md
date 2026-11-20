@@ -597,6 +597,24 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - En producción, el hosting debe servir `index.html` para `/terminos`, `/privacidad`, `/cookies` y cualquier ruta desconocida (fallback de SPA).
 - Si se agrega analítica, hay que pedir consentimiento antes de activarla y actualizar `/cookies`.
 
+### 2026-11-19: Sesión · Plantillas de sitio web y rediseño de dos existentes
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): plantillas de páginas web con diseños distintos y de nivel profesional, y mejorar algunas de las existentes.
+
+**Hecho**
+- Tres plantillas nuevas, cada una con su propia tipografía y paleta, fotos reales y un flujo que funciona:
+  - `SitioPanaderia` (Miga): estilo editorial cálido, con carta de precios y encargo con hora de recogida.
+  - `SitioFloreria` (Tallo): minimalista, con ramos por tamaño y pedido con mensaje para la tarjeta.
+  - `SitioForja` (Ceniza): suizo y condensado, con tabla de trabajos, proceso y solicitud de cotización.
+- Las tres se dieron de alta en la galería (`?t=sitio-*`) y en `offerings.ts`, para saber con qué módulos se activan y para desbloquearlas al pagar. También tienen miniatura.
+- `TiendaCliente` y `AgendarCliente`: se cambió el estilo neo-brutalista por bordes finos y sombras suaves, con paleta sobria por defecto, textos en mayúscula inicial y precios sin fuente mono.
+- El script de miniaturas oculta el aviso de cookies; se regeneró la miniatura en blanco de "Apartados para recoger".
+- Verificado: `pnpm check` 0 errores; capturas a 1440 y 390 de las tres plantillas nuevas y a 1440 de las dos rediseñadas.
+
+**Pendiente / notas**
+- Ver la sección 6 de `doc/pendientes-web-publica.md` (fotos de ejemplo con crédito, datos de demostración, formularios sin conectar, copia de la tienda en `omniserv-pos`).
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

@@ -34,10 +34,10 @@
   ];
   const storageKey = 'omniserv.plantilla.tienda-cliente';
   const defaultLook: Look = {
-    font: 'sans', palette: 'omniserv', ink: '#0f172a', paper: '#f8fafc', accent: '#0ea5e9',
-    radius: 4, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    font: 'sans', palette: 'omniserv', ink: '#17181a', paper: '#f6f5f2', accent: '#17181a',
+    radius: 10, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
     businessName: tenantName,
-    tagline: 'Catálogo de Productos & Servicios',
+    tagline: 'Salón y productos para el cabello',
     logo: '', cover: '',
     features: { hero: true, favoritos: true, detalle: true },
   };
@@ -69,12 +69,12 @@
   let selectedDetailItem = $state<CatalogItem | null>(null);
 
   const defaultItems: CatalogItem[] = [
-    { id: 'demo-1', name: 'Corte & Estilo Signature', type: 'service', base_price: 350.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-01' },
-    { id: 'demo-2', name: 'Tratamiento Capilar Reparador', type: 'service', base_price: 650.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-02' },
-    { id: 'demo-3', name: 'Shampoo Orgánico Nutritivo 500ml', type: 'product', base_price: 280.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-01' },
-    { id: 'demo-4', name: 'Aceite de Argán Puro 100ml', type: 'product', base_price: 420.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-02' },
-    { id: 'demo-5', name: 'Cera Moldeadora Mate Pro', type: 'product', base_price: 195.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-03' },
-    { id: 'demo-6', name: 'Sesión Masaje Terapéutico 60m', type: 'service', base_price: 800.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-03' },
+    { id: 'demo-1', name: 'Corte y peinado', type: 'service', base_price: 350.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-01' },
+    { id: 'demo-2', name: 'Tratamiento capilar reparador', type: 'service', base_price: 650.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-02' },
+    { id: 'demo-3', name: 'Shampoo orgánico 500 ml', type: 'product', base_price: 280.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-01' },
+    { id: 'demo-4', name: 'Aceite de argán 100 ml', type: 'product', base_price: 420.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-02' },
+    { id: 'demo-5', name: 'Cera moldeadora mate', type: 'product', base_price: 195.00, tax_rate_pct: 16, is_active: true, sku: 'PRD-03' },
+    { id: 'demo-6', name: 'Masaje terapéutico, 60 min', type: 'service', base_price: 800.00, tax_rate_pct: 16, is_active: true, sku: 'SRV-03' },
   ];
 
   const activeCatalog = $derived(catalog.length > 0 ? catalog.filter(i => i.is_active) : defaultItems);
@@ -149,12 +149,12 @@
     <div class="topbar-content">
       <div class="tagline">
         <Sparkles size={14} />
-        <span>Tienda Oficial Online · Envíos rápidos y Pick-up en sucursal</span>
+        <span>Envíos en la ciudad y recogida en sucursal</span>
       </div>
       {#if onBack || onClosePortal}
         <button type="button" class="portal-btn" onclick={handleBack}>
           <ArrowLeft size={14} />
-          <span>Volver al Catálogo</span>
+          <span>Volver a plantillas</span>
         </button>
       {/if}
     </div>
@@ -176,7 +176,7 @@
           </div>
           <div>
             <h1 class="store-title">{studio ? (look.businessName || tenantName) : tenantName}</h1>
-            <p class="store-sub">{studio ? look.tagline : 'Catálogo de Productos & Servicios'}</p>
+            <p class="store-sub">{studio ? look.tagline : 'Salón y productos para el cabello'}</p>
           </div>
         </div>
       </div>
@@ -213,10 +213,10 @@
   {#if on('hero')}
   <section class="store-hero">
     <div class="hero-inner">
-      <div class="hero-badge">Catálogo Digital 2026</div>
-      <h2 class="hero-heading">Calidad profesional a tu alcance</h2>
+      <div class="hero-badge">Servicios y productos</div>
+      <h2 class="hero-heading">Reserva tu servicio o pide tus productos en línea</h2>
       <p class="hero-desc">
-        Explora nuestros servicios garantizados y productos seleccionados. Agenda tu cita o recibe tu pedido directo en casa.
+        Precios con IVA incluido. Los servicios se reservan con fecha y hora; los productos se recogen en sucursal o llegan a tu casa.
       </p>
 
       <!-- Category Filter Tabs -->
@@ -233,14 +233,14 @@
           class:active={selectedCategory === 'service'}
           onclick={() => (selectedCategory = 'service')}
         >
-          Servicios & Citas ({activeCatalog.filter(i => i.type === 'service').length})
+          Servicios ({activeCatalog.filter(i => i.type === 'service').length})
         </button>
         <button
           class="cat-tab"
           class:active={selectedCategory === 'product'}
           onclick={() => (selectedCategory = 'product')}
         >
-          Productos de Venta ({activeCatalog.filter(i => i.type === 'product').length})
+          Productos ({activeCatalog.filter(i => i.type === 'product').length})
         </button>
       </div>
     </div>
@@ -253,7 +253,7 @@
       <div class="section-header">
         <div>
           <h3 class="section-title">
-            {#if selectedCategory === 'all'} Catálogo Completo
+            {#if selectedCategory === 'all'} Todo el catálogo
             {:else if selectedCategory === 'service'} Servicios Disponibles
             {:else} Productos Disponibles
             {/if}
@@ -309,7 +309,7 @@
               <!-- Content info -->
               <div class="card-body">
                 <h4 class="item-name">{item.name}</h4>
-                <p class="item-tax-note">IVA ({item.tax_rate_pct || 16}%) incluido en checkout</p>
+                <p class="item-tax-note">IVA incluido</p>
                 <div class="item-pricing">
                   <div class="price-val">{money(item.base_price)}</div>
                 </div>
@@ -643,7 +643,7 @@
     color: var(--paper);
     font-size: 12px;
     padding: 8px 24px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
   }
   .topbar-content {
     max-width: 1240px;
@@ -669,7 +669,7 @@
   .portal-btn:hover { color: var(--paper); background: var(--ink); }
   .store-nav {
     background: var(--surface);
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     padding: 16px 24px;
     position: sticky;
     top: 0;
@@ -691,7 +691,7 @@
   .btn-back-nav {
     padding: 8px 14px;
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 4px;
     font-weight: 700;
     font-size: 13px;
@@ -699,13 +699,13 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .btn-back-nav:hover {
     background: color-mix(in srgb, var(--ink) 6%, var(--surface));
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .brand {
     display: flex;
@@ -721,8 +721,8 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--radius);
-    border: 2px solid var(--ink);
-    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     flex: none;
     overflow: hidden;
   }
@@ -749,11 +749,11 @@
   .search-wrapper input {
     width: 100%;
     padding: 10px 36px 10px 38px;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-size: 14px;
     background: var(--paper);
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .search-wrapper input:focus {
     background: var(--surface);
@@ -779,16 +779,16 @@
     padding: 10px 18px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-weight: 700;
     font-size: 14px;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
     position: relative;
   }
   .cart-trigger:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
   }
   .badge {
     background: #ef4444;
@@ -800,7 +800,7 @@
   }
   .store-hero {
     background: var(--surface);
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     padding: 48px 24px 32px;
     text-align: center;
   }
@@ -810,17 +810,16 @@
   }
   .hero-badge {
     display: inline-block;
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border: 1.5px solid var(--ink);
-    padding: 4px 12px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    margin-bottom: 12px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 14px;
   }
   .hero-heading {
-    font-size: 34px;
+    font-size: clamp(30px, 3.4vw, 44px);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
     font-weight: 800;
     letter-spacing: -1px;
     margin-bottom: 12px;
@@ -841,13 +840,13 @@
   }
   .cat-tab {
     padding: 10px 18px;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     background: var(--surface);
     font-weight: 700;
     font-size: 13.5px;
     color: var(--ink);
     border-radius: 2px;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .cat-tab:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
   .cat-tab.active { background: var(--ink); color: var(--paper); }
@@ -869,9 +868,9 @@
   }
   .product-card {
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -879,7 +878,7 @@
   }
   .product-card:hover {
     transform: translateY(-2px);
-    box-shadow: 6px 6px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
   }
   .card-header {
     padding: 12px 14px 8px;
@@ -903,7 +902,7 @@
     height: 140px;
     background: color-mix(in srgb, var(--ink) 6%, var(--surface));
     border-top: 1px solid var(--line);
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -911,13 +910,13 @@
     position: relative;
     color: var(--ink);
   }
-  .item-visual.service-bg { background: #faf5ff; }
+  .item-visual.service-bg { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
   :global(.visual-icon) { opacity: 0.75; }
   .sku-tag {
     position: absolute;
     bottom: 8px;
     right: 8px;
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     font-weight: 700;
     color: var(--muted);
@@ -946,7 +945,7 @@
   }
   .item-pricing { margin-top: auto; }
   .price-val {
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 20px;
     font-weight: 800;
     color: var(--ink);
@@ -960,7 +959,7 @@
     padding: 10px 12px;
     background: var(--surface);
     color: var(--ink);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-size: 13px;
     font-weight: 700;
@@ -969,20 +968,20 @@
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .btn-view-details:hover {
     background: color-mix(in srgb, var(--ink) 6%, var(--surface));
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .add-btn {
     flex: 1;
     padding: 10px 12px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-size: 13px;
     font-weight: 700;
@@ -991,13 +990,13 @@
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--muted);
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .add-btn:hover {
     background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
 
   /* Detail Modal */
@@ -1016,9 +1015,9 @@
     width: 100%;
     max-width: 480px;
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 4px;
-    box-shadow: 6px 6px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -1026,7 +1025,7 @@
   }
   .modal-card-head {
     padding: 14px 18px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1038,7 +1037,7 @@
     gap: 8px;
   }
   .modal-sku-badge {
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 700;
     color: var(--muted);
@@ -1049,7 +1048,7 @@
   .btn-close-modal {
     width: 30px;
     height: 30px;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     display: flex;
     align-items: center;
@@ -1067,13 +1066,13 @@
   .modal-visual-hero {
     height: 140px;
     background: #fffdf5;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .modal-visual-hero.service-bg { background: #faf5ff; }
+  .modal-visual-hero.service-bg { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
   .modal-prod-title {
     font-size: 18px;
     font-weight: 800;
@@ -1088,7 +1087,7 @@
   .price-big {
     font-size: 24px;
     font-weight: 900;
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
   }
   .tax-info {
     font-size: 12px;
@@ -1119,7 +1118,7 @@
   }
   .modal-card-foot {
     padding: 14px 20px;
-    border-top: 2px solid var(--ink);
+    border-top: 1px solid var(--line);
     background: var(--paper);
   }
   .btn-modal-add {
@@ -1127,7 +1126,7 @@
     padding: 12px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-weight: 800;
     font-size: 14px;
@@ -1136,17 +1135,17 @@
     justify-content: center;
     gap: 8px;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--muted);
+    box-shadow: none;
   }
   .btn-modal-add:hover {
     background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .empty-results {
     background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: 4px 4px 0px var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     padding: 48px 24px;
     text-align: center;
     max-width: 480px;
@@ -1156,7 +1155,7 @@
     width: 56px;
     height: 56px;
     background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -1169,7 +1168,7 @@
     padding: 10px 20px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     font-weight: 700;
     border-radius: 2px;
   }
@@ -1188,15 +1187,15 @@
     width: 100%;
     max-width: 440px;
     background: var(--surface);
-    border-left: 2px solid var(--ink);
+    border-left: 1px solid var(--line);
     z-index: 50;
     display: flex;
     flex-direction: column;
-    box-shadow: -8px 0px 0px rgba(15, 23, 42, 0.1);
+    box-shadow: -24px 0 48px -24px rgba(15, 23, 42, 0.28);
   }
   .drawer-header {
     padding: 16px 20px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1232,7 +1231,7 @@
     padding: 10px 20px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-weight: 700;
   }
@@ -1251,7 +1250,7 @@
   .line-info { display: flex; flex-direction: column; }
   .line-type { font-size: 9px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
   .line-name { font-size: 14px; font-weight: 700; }
-  .line-unit { font-size: 12px; color: var(--muted); font-family: var(--font-mono, monospace); }
+  .line-unit { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .line-controls {
     display: flex;
     align-items: center;
@@ -1269,10 +1268,10 @@
     padding: 0 8px;
     font-weight: 800;
     font-size: 13px;
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
   }
   .line-total {
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
     font-size: 15px;
   }
@@ -1280,7 +1279,7 @@
   .drawer-footer {
     padding: 20px;
     background: var(--paper);
-    border-top: 2px solid var(--ink);
+    border-top: 1px solid var(--line);
   }
   .summary-row {
     display: flex;
@@ -1292,10 +1291,10 @@
   .summary-row.total {
     font-size: 18px;
     color: var(--ink);
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     margin-top: 10px;
     padding-top: 10px;
-    border-top: 2px dashed var(--line);
+    border-top: 1px dashed var(--line);
     margin-bottom: 16px;
   }
   .checkout-btn {
@@ -1303,7 +1302,7 @@
     padding: 14px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-size: 15px;
     font-weight: 800;
@@ -1311,11 +1310,11 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .checkout-btn:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
   }
   .modal-backdrop {
     position: fixed;
@@ -1330,8 +1329,8 @@
   }
   .checkout-modal {
     background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: 8px 8px 0px var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     width: 100%;
     max-width: 600px;
     max-height: 90vh;
@@ -1341,7 +1340,7 @@
   }
   .modal-header {
     padding: 18px 24px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1373,7 +1372,7 @@
     letter-spacing: 0.04em;
   }
   .form-group input, .form-group textarea {
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     padding: 10px 12px;
     font-size: 14px;
@@ -1385,7 +1384,7 @@
     gap: 8px;
   }
   .radio-card {
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 2px;
     padding: 10px 14px;
     display: flex;
@@ -1397,7 +1396,7 @@
   .radio-card.checked {
     border-color: var(--ink);
     background: var(--paper);
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .radio-card input { margin-top: 3px; }
   .radio-card strong { display: block; font-size: 13.5px; font-weight: 700; }
@@ -1419,14 +1418,14 @@
   .summary-line.final {
     font-size: 16px;
     color: var(--ink);
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px dashed var(--line);
   }
   .modal-footer {
     padding: 16px 24px;
-    border-top: 2px solid var(--ink);
+    border-top: 1px solid var(--line);
     background: var(--paper);
     display: flex;
     justify-content: space-between;
@@ -1434,7 +1433,7 @@
   }
   .btn-back {
     padding: 10px 18px;
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     font-weight: 700;
     border-radius: 2px;
     background: var(--surface);
@@ -1443,15 +1442,15 @@
     padding: 12px 24px;
     background: #047857;
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-weight: 800;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .success-card {
     background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: 8px 8px 0px var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     width: 100%;
     max-width: 480px;
     padding: 36px 28px;
@@ -1462,7 +1461,7 @@
     width: 64px;
     height: 64px;
     background: #dcfce7;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -1491,11 +1490,11 @@
     padding: 12px;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 2px;
     font-size: 15px;
     font-weight: 800;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   @media (max-width: 900px) {
     .store-nav { padding: 12px 16px; }
@@ -1535,7 +1534,7 @@
     .detail-modal-card, .checkout-modal {
       width: 100%;
       max-height: 94vh;
-      box-shadow: 4px 4px 0px var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     }
     .modal-backdrop, .detail-modal-overlay {
       padding: 10px;

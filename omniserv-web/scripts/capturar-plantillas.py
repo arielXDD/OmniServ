@@ -35,7 +35,7 @@ def main():
             vp, width = VIEW[surface]
             b = p.chromium.launch()
             pg = b.new_page(viewport=vp, device_scale_factor=1)
-            pg.add_init_script("localStorage.setItem('omniserv-galeria-tema','light')")
+            pg.add_init_script("localStorage.setItem('omniserv-galeria-tema','light');localStorage.setItem('omniserv-aviso-cookies','1')")
             open_gallery(pg)
             pg.locator(f'.card[data-id="{tid}"]').click()
             pg.wait_for_selector('.gal', state='detached')

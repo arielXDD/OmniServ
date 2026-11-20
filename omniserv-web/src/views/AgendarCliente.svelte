@@ -40,8 +40,8 @@
   ];
   const storageKey = 'omniserv.plantilla.agendar-cliente';
   const defaultLook: Look = {
-    font: 'sans', palette: 'omniserv', ink: '#0f172a', paper: '#f8fafc', accent: '#0ea5e9',
-    radius: 10, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'suave',
+    font: 'sans', palette: 'omniserv', ink: '#17181a', paper: '#f6f5f2', accent: '#17181a',
+    radius: 10, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
     businessName: 'Studio Barber & Spa',
     tagline: 'Reserva tu cita en línea en segundos',
     logo: '', cover: '',
@@ -65,7 +65,7 @@
   const services: Service[] = [
     {
       id: 'srv-1',
-      name: 'Corte de Cabello & Styling Pro',
+      name: 'Corte y peinado',
       duration: '45 min',
       price: 250,
       description: 'Asesoría de imagen personalizada, corte con tijera/máquina, lavado revitalizante y peinado.',
@@ -74,7 +74,7 @@
     },
     {
       id: 'srv-2',
-      name: 'Barba de Precisión & Toalla Caliente',
+      name: 'Barba con toalla caliente',
       duration: '35 min',
       price: 180,
       description: 'Perfilado con navaja tradicional, exfoliación, tratamiento con aceites esenciales y toalla al vapor.',
@@ -82,7 +82,7 @@
     },
     {
       id: 'srv-3',
-      name: 'Combo Completo OmniStyle',
+      name: 'Corte, barba y mascarilla',
       duration: '75 min',
       price: 380,
       description: 'Corte estilizado + Ritual de barba completo + Mascarilla purificante facial + Bebida de cortesía.',
@@ -91,7 +91,7 @@
     },
     {
       id: 'srv-4',
-      name: 'Tratamiento Capilar & Hidratación',
+      name: 'Tratamiento de hidratación',
       duration: '50 min',
       price: 320,
       description: 'Terapia nutritiva de keratina y colágeno para reparar puntas y devolver brillo natural.',
@@ -100,8 +100,8 @@
   ];
 
   const specialists = [
-    { id: 'esp-1', name: 'Carlos Mendoza', role: 'Master Stylist', rating: 4.9, reviews: 142 },
-    { id: 'esp-2', name: 'Valeria Ramos', role: 'Colorista & Barber Pro', rating: 5.0, reviews: 98 },
+    { id: 'esp-1', name: 'Carlos Mendoza', role: 'Estilista principal', rating: 4.9, reviews: 142 },
+    { id: 'esp-2', name: 'Valeria Ramos', role: 'Colorista y barbera', rating: 5.0, reviews: 98 },
     { id: 'esp-3', name: 'Cualquier especialista disponible', role: 'Asignación automática más rápida', rating: 4.9, reviews: 300 }
   ];
 
@@ -155,11 +155,11 @@
         </div>
         <div>
           <span class="brand-name">{look.businessName || 'Studio Barber & Spa'}</span>
-          <span class="badge-tech">PLANTILLA SERVICIOS / CITAS</span>
+          <span class="badge-tech">Reserva en línea</span>
         </div>
       </div>
       <div class="shop-status">
-        <span class="status-dot"></span> Abierto Hoy · 9:00 AM - 8:30 PM
+        <span class="status-dot"></span> Hoy de 9:00 a 20:30
       </div>
     </div>
   </header>
@@ -228,7 +228,7 @@
             <div class="step-header">
               <span class="step-number">1</span>
               <div>
-                <h3>Selecciona tu Servicio</h3>
+                <h3>Elige el servicio</h3>
                 <p class="step-subtitle">Elige el tratamiento o experiencia que deseas recibir</p>
               </div>
             </div>
@@ -273,7 +273,7 @@
             <div class="step-header">
               <span class="step-number">2</span>
               <div>
-                <h3>Elige tu Especialista</h3>
+                <h3>Elige quién te atiende</h3>
                 <p class="step-subtitle">Profesionales certificados listos para atenderte</p>
               </div>
             </div>
@@ -308,14 +308,14 @@
             <div class="step-header">
               <span class="step-number">3</span>
               <div>
-                <h3>Fecha y Horario</h3>
+                <h3>Fecha y hora</h3>
                 <p class="step-subtitle">Disponibilidad en tiempo real sincronizada</p>
               </div>
             </div>
 
             <div class="datetime-container">
               <div class="date-picker-group">
-                <span class="input-label">Día de la Cita:</span>
+                <span class="input-label">Día</span>
                 <input
                   type="date"
                   bind:value={selectedDate}
@@ -325,7 +325,7 @@
               </div>
 
               <div class="time-picker-group">
-                <span class="input-label">Horarios Disponibles:</span>
+                <span class="input-label">Horarios libres</span>
                 <div class="time-slots">
                   {#each availableTimes as time}
                     <button
@@ -346,7 +346,7 @@
         <!-- Right: Summary & Customer Data -->
         <aside class="booking-sidebar">
           <form class="summary-card" onsubmit={handleConfirmBooking}>
-            <h3 class="summary-title">Resumen de tu Cita</h3>
+            <h3 class="summary-title">Tu cita</h3>
 
             <div class="summary-breakdown">
               <div class="summary-item">
@@ -358,7 +358,7 @@
                 <span class="s-value">{selectedService.duration}</span>
               </div>
               <div class="summary-item">
-                <span class="s-label">Fecha & Hora</span>
+                <span class="s-label">Fecha y hora</span>
                 <span class="s-value">{selectedDate} @ {selectedTime}</span>
               </div>
               <div class="summary-item">
@@ -367,16 +367,16 @@
               </div>
               <div class="divider"></div>
               <div class="summary-total">
-                <span>Total Estimado</span>
+                <span>Total</span>
                 <span class="total-price">${selectedService.price} MXN</span>
               </div>
             </div>
 
             <div class="customer-form-section">
-              <h4>Tus Datos de Contacto</h4>
+              <h4>Tus datos</h4>
               
               <div class="field-group">
-                <label for="c-name" class="field-label">Nombre Completo *</label>
+                <label for="c-name" class="field-label">Nombre *</label>
                 <div class="input-wrapper">
                   <User size={16} />
                   <input
@@ -404,7 +404,7 @@
               </div>
 
               <div class="field-group">
-                <label for="c-email" class="field-label">Correo Electrónico (opcional)</label>
+                <label for="c-email" class="field-label">Correo (opcional)</label>
                 <div class="input-wrapper">
                   <Mail size={16} />
                   <input
@@ -418,7 +418,7 @@
 
               {#if on('instrucciones')}
               <div class="field-group">
-                <label for="c-notes" class="field-label">Instrucciones Especiales</label>
+                <label for="c-notes" class="field-label">Notas para tu cita</label>
                 <textarea
                   id="c-notes"
                   rows="2"
@@ -429,7 +429,7 @@
               {/if}
 
               <button type="submit" class="btn-submit-booking">
-                Confirmar y Agendar Cita
+                Confirmar cita
               </button>
 
               {#if on('garantia')}
@@ -457,7 +457,7 @@
 
   .top-nav {
     background: var(--surface);
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
     padding: 1rem 1.5rem;
     position: sticky;
     top: 0;
@@ -479,17 +479,17 @@
     gap: 0.5rem;
     padding: 0.5rem 0.85rem;
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 700;
     font-size: 0.85rem;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .btn-back:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
     background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   }
 
@@ -506,9 +506,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     flex: none;
     overflow: hidden;
   }
@@ -577,9 +577,9 @@
 
   .step-card {
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     padding: 1.5rem;
   }
 
@@ -624,7 +624,7 @@
     justify-content: space-between;
     padding: 1rem 1.25rem;
     background: var(--surface);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
@@ -637,7 +637,7 @@
   .service-item.active {
     border-color: var(--ink);
     background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .srv-left {
     display: flex;
@@ -720,7 +720,7 @@
     gap: 0.85rem;
     padding: 0.85rem;
     background: var(--surface);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
@@ -732,7 +732,7 @@
   .specialist-card.active {
     border-color: var(--ink);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .esp-avatar {
     width: 44px;
@@ -784,11 +784,11 @@
     width: 100%;
     max-width: 280px;
     padding: 0.75rem 1rem;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 700;
     font-size: 0.95rem;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .time-slots {
     display: grid;
@@ -798,7 +798,7 @@
   .time-btn {
     padding: 0.6rem 0.5rem;
     background: var(--surface);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.85rem;
@@ -813,15 +813,15 @@
     background: var(--ink);
     color: var(--paper);
     border-color: var(--ink);
-    box-shadow: 2px 2px 0px var(--muted);
+    box-shadow: none;
   }
 
   /* Sidebar */
   .summary-card {
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     padding: 1.5rem;
     position: sticky;
     top: 5rem;
@@ -830,7 +830,7 @@
     margin: 0 0 1rem;
     font-size: 1.1rem;
     font-weight: 900;
-    border-bottom: 2px dashed var(--line);
+    border-bottom: 1px dashed var(--line);
     padding-bottom: 0.75rem;
   }
   .summary-breakdown {
@@ -893,14 +893,14 @@
     align-items: center;
     gap: 0.5rem;
     background: var(--surface);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 0.5rem 0.75rem;
     transition: border-color 0.15s;
   }
   .input-wrapper:focus-within {
     border-color: var(--ink);
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .input-wrapper input {
     border: none;
@@ -911,7 +911,7 @@
   }
   textarea {
     width: 100%;
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 0.5rem 0.75rem;
     font-size: 0.85rem;
@@ -922,7 +922,7 @@
   textarea:focus {
     border-color: var(--ink);
     outline: none;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
 
   .btn-submit-booking {
@@ -931,18 +931,18 @@
     padding: 0.85rem;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px var(--muted);
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .btn-submit-booking:hover {
     background: var(--ink);
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
   }
 
   .guarantee-badge {
@@ -962,9 +962,9 @@
     max-width: 620px;
     margin: 2rem auto;
     background: var(--surface);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 6px 6px 0px var(--ink);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -20px rgba(15, 23, 42, 0.28);
     padding: 2.5rem 2rem;
     text-align: center;
   }
@@ -995,7 +995,7 @@
   }
   .ticket-box {
     background: var(--paper);
-    border: 2px dashed var(--line);
+    border: 1px dashed var(--line);
     border-radius: 12px;
     padding: 1.25rem 1.5rem;
     margin-bottom: 1.5rem;
@@ -1018,7 +1018,7 @@
     color: var(--ink);
   }
   .ticket-val.mono {
-    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
     font-weight: 900;
     background: var(--line);
     padding: 0.1rem 0.4rem;
@@ -1048,23 +1048,23 @@
     padding: 0.85rem;
     background: var(--ink);
     color: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px var(--muted);
+    box-shadow: none;
   }
   .btn-outline {
     padding: 0.85rem;
     background: var(--surface);
     color: var(--ink);
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line);
     border-radius: 8px;
     font-weight: 800;
     font-size: 0.95rem;
     cursor: pointer;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
 
   @media (max-width: 960px) {
