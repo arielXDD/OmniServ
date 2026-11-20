@@ -382,6 +382,7 @@
     const apply = async () => {
       theme = next;
       try { localStorage.setItem(THEME_KEY, next); } catch { /* sin almacenamiento: dura la sesión */ }
+      window.dispatchEvent(new CustomEvent('omniserv-tema', { detail: next }));
       await tick();
     };
     const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } };

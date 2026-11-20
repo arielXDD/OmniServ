@@ -115,7 +115,7 @@
 </script>
 
 <script lang="ts">
-  import { studioFonts, studioPalettes } from '../lib/studioLook';
+  import { studioFonts, studioPalettes, migrateLook, LOOK_REV } from '../lib/studioLook';
   import {
     ArrowLeft,
     RotateCcw,
@@ -275,8 +275,7 @@
     try {
       const raw = localStorage.getItem(storageKey(id));
       if (!raw) return fresh(id);
-      const parsed = JSON.parse(raw);
-      return { ...fresh(id), ...parsed };
+      return migrateLook(JSON.parse(raw), fresh(id));
     } catch {
       return fresh(id);
     }
@@ -291,7 +290,7 @@
 
   function persist(next: Look) {
     try {
-      localStorage.setItem(storageKey(templateId), JSON.stringify(next));
+      localStorage.setItem(storageKey(templateId), JSON.stringify({ ...next, rev: LOOK_REV }));
     } catch {
       /* almacenamiento local lleno o no disponible */
     }

@@ -162,11 +162,16 @@
     <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar tienda online" />
   {/if}
 
-  {#if onBack || onClosePortal}
+  {#if studio}
     <div class="demo">
       <button type="button" onclick={handleBack}><ArrowLeft size={15} aria-hidden="true" /> Plantillas</button>
       <a class="edit-link" href="?editor=tienda">Editar este sitio</a>
       <span>Plantilla de ejemplo · Tienda en línea</span>
+    </div>
+  {:else if onClosePortal}
+    <div class="demo">
+      <button type="button" onclick={handleBack}><ArrowLeft size={15} aria-hidden="true" /> Cerrar vista de la tienda</button>
+      <span>Así ven tu tienda tus clientes</span>
     </div>
   {/if}
 
@@ -191,19 +196,21 @@
   <main>
     {#if on('hero')}
       <section class="hero" id="inicio">
-        <div class="wrap hero-grid">
+        <div class="wrap hero-grid" class:solo={!studio && !look.cover}>
           <div class="hero-copy">
-            <p class="eyebrow">{studio ? look.tagline : 'Barbería y productos · Del Valle'}</p>
-            <h1>Cortes, barba y productos para llevar.</h1>
-            <p class="lede">Reserva tu servicio con hora o pide tus productos y pásalos a recoger. Precios con IVA incluido.</p>
+            <p class="eyebrow">{studio ? look.tagline : 'Tienda en línea'}</p>
+            <h1>{studio ? 'Cortes, barba y productos para llevar.' : `Compra en ${tenantName}.`}</h1>
+            <p class="lede">{studio ? 'Reserva tu servicio con hora o pide tus productos y pásalos a recoger.' : 'Reserva servicios o pide productos y pásalos a recoger.'} Precios con IVA incluido.</p>
             <div class="actions">
               <button type="button" class="btn lg" onclick={() => goTo('service')}>Reservar un servicio</button>
               <button type="button" class="link" onclick={() => goTo('product')}>Ver productos <ArrowRight size={16} aria-hidden="true" /></button>
             </div>
           </div>
-          <figure class="hero-photo">
-            <img src={studio && look.cover ? look.cover : '/plantillas/fotos/salon-barberia.webp'} alt="Sillones de barbería frente a los espejos, con el local vacío" />
-          </figure>
+          {#if studio || look.cover}
+            <figure class="hero-photo">
+              <img src={look.cover || '/plantillas/fotos/salon-barberia.webp'} alt={look.cover ? '' : 'Sillones de barbería frente a los espejos, con el local vacío'} />
+            </figure>
+          {/if}
         </div>
       </section>
     {/if}
@@ -285,6 +292,7 @@
       </div>
     </section>
 
+    {#if studio}
     <section class="visit" aria-labelledby="visit-t">
       <div class="wrap visit-grid">
         <figure class="photo"><img src="/plantillas/fotos/salon-tijeras.webp" alt="Tijeras de corte de acero sobre fondo gris" loading="lazy" /></figure>
@@ -298,12 +306,13 @@
         </div>
       </div>
     </section>
+    {/if}
   </main>
 
   <footer class="foot">
     <div class="wrap foot-row">
       <span>{studio ? (look.businessName || tenantName) : tenantName}</span>
-      <span class="credits">Fotos: Wilfredor (CC0), Pittigrilli (CC BY-SA 4.0), vía Wikimedia Commons.</span>
+      {#if studio}<span class="credits">Fotos: Wilfredor (CC0), Pittigrilli (CC BY-SA 4.0), vía Wikimedia Commons.</span>{/if}
     </div>
   </footer>
 
@@ -472,6 +481,7 @@
 
   .hero { padding: 56px 0 72px; border-bottom: 1px solid var(--line); }
   .hero-grid { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: center; min-height: min(640px, calc(100svh - 180px)); }
+  .hero-grid.solo { grid-template-columns: 1fr; min-height: 0; }
   .hero-copy { animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   .eyebrow { margin: 0 0 18px; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
   h1 { font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: 1; text-wrap: balance; }

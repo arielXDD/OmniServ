@@ -128,11 +128,27 @@ export function lookData(look: Look): Record<string, string> {
 }
 
 /** Carga un look guardado mezclando defaults (incluye los campos nuevos). */
+// Versión del diseño guardado. Un diseño de antes del rediseño de noviembre de 2026 (sin `rev`) conserva
+// nombre, eslogan, logo, portada y funciones del negocio, pero toma los colores y letras nuevos.
+export const LOOK_REV = 2;
+export function migrateLook<T extends Look>(saved: Partial<T> & { rev?: number }, defaults: T): T {
+  if ((saved.rev ?? 0) >= LOOK_REV) return { ...defaults, ...lookExtras, ...saved };
+  const { businessName, tagline, logo, cover, features } = saved;
+  return {
+    ...defaults,
+    ...(businessName !== undefined && { businessName }),
+    ...(tagline !== undefined && { tagline }),
+    ...(logo !== undefined && { logo }),
+    ...(cover !== undefined && { cover }),
+    ...(features && { features: { ...defaults.features, ...features } }),
+  };
+}
+
 export function loadLook(storageKey: string, defaults: Look): Look {
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return { ...defaults };
-    return { ...defaults, ...lookExtras, ...JSON.parse(raw) };
+    return migrateLook(JSON.parse(raw), defaults);
   } catch {
     return { ...defaults };
   }
@@ -140,7 +156,7 @@ export function loadLook(storageKey: string, defaults: Look): Look {
 
 export function saveLook(storageKey: string, look: Look) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(look));
+    localStorage.setItem(storageKey, JSON.stringify({ ...look, rev: LOOK_REV }));
   } catch {
     /* almacenamiento lleno o modo privado */
   }

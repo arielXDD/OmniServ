@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { initialTheme } from '../lib/theme';
 
   // Aviso informativo: el sitio solo guarda lo necesario (tema, pruebas de plantillas, avance del pago),
@@ -6,7 +7,12 @@
   const KEY = 'omniserv-aviso-cookies';
   let open = $state(true);
   try { open = localStorage.getItem(KEY) !== '1'; } catch { /* sin almacenamiento: se muestra cada visita */ }
-  const theme = initialTheme();
+  let theme = $state(initialTheme());
+  onMount(() => {
+    const follow = (e: Event) => (theme = (e as CustomEvent<'light' | 'dark'>).detail);
+    window.addEventListener('omniserv-tema', follow);
+    return () => window.removeEventListener('omniserv-tema', follow);
+  });
 
   function close() {
     open = false;

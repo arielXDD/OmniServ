@@ -31,15 +31,16 @@ export const studioFonts = [
 ];
 
 export const studioPalettes = [
-  { id: 'omniserv', label: 'OmniServ Slate', ink: '#0f172a', paper: '#f8fafc', accent: '#0284c7' },
-  { id: 'emerald', label: 'Negocio Verde', ink: '#064e3b', paper: '#f0fdf4', accent: '#059669' },
-  { id: 'amber', label: 'Mostrador Cálido', ink: '#451a03', paper: '#fffbeb', accent: '#d97706' },
-  { id: 'indigo', label: 'Gestión Pro', ink: '#1e1b4b', paper: '#eef2ff', accent: '#4f46e5' },
-  { id: 'rose', label: 'Boutique Rosa', ink: '#4c0519', paper: '#fff1f2', accent: '#e11d48' },
-  { id: 'teal', label: 'Clínica Teal', ink: '#042f2e', paper: '#f0fdfa', accent: '#0d9488' },
-  { id: 'violet', label: 'Estudio Violeta', ink: '#2e1065', paper: '#f5f3ff', accent: '#7c3aed' },
-  { id: 'graphite', label: 'Industrial Grafito', ink: '#1c1917', paper: '#fafaf9', accent: '#ea580c' },
-  { id: 'dark', label: 'Modo Oscuro', ink: '#f8fafc', paper: '#0f172a', accent: '#38bdf8' },
+  // Los id se conservan para que los diseños guardados sigan funcionando; los tonos son más sobrios.
+  { id: 'omniserv', label: 'Grafito y azul', ink: '#16181d', paper: '#f5f5f2', accent: '#2b59c3' },
+  { id: 'emerald', label: 'Bosque', ink: '#14261d', paper: '#f2f4ef', accent: '#2f6b4f' },
+  { id: 'amber', label: 'Barro', ink: '#2b1d12', paper: '#f6f0e6', accent: '#a9561e' },
+  { id: 'indigo', label: 'Tinta', ink: '#161a2e', paper: '#f1f2f6', accent: '#3b4cc0' },
+  { id: 'rose', label: 'Arcilla', ink: '#2a1416', paper: '#f7f0ee', accent: '#b04a4a' },
+  { id: 'teal', label: 'Clínica', ink: '#10292a', paper: '#eef4f3', accent: '#1f7a74' },
+  { id: 'violet', label: 'Pizarra', ink: '#1d2329', paper: '#eef0f2', accent: '#4a5d70' },
+  { id: 'graphite', label: 'Industrial', ink: '#1c1a17', paper: '#f2f1ee', accent: '#c2531a' },
+  { id: 'dark', label: 'Noche', ink: '#ededec', paper: '#141518', accent: '#8fb3ff' },
 ];
 
 export const studioDensities = [
@@ -70,7 +71,7 @@ export const lookExtras: Required<Pick<Look, 'theme' | 'density' | 'buttons' | '
 
 const fontFamilyOf = (id: string) => studioFonts.find((f) => f.id === id)?.family ?? studioFonts[0].family;
 
-function isDarkPaper(hex: string): boolean {
+export function isDarkPaper(hex: string): boolean {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return false;
   const n = parseInt(m[1], 16);
@@ -127,11 +128,27 @@ export function lookData(look: Look): Record<string, string> {
 }
 
 /** Carga un look guardado mezclando defaults (incluye los campos nuevos). */
+// Versión del diseño guardado. Un diseño de antes del rediseño de noviembre de 2026 (sin `rev`) conserva
+// nombre, eslogan, logo, portada y funciones del negocio, pero toma los colores y letras nuevos.
+export const LOOK_REV = 2;
+export function migrateLook<T extends Look>(saved: Partial<T> & { rev?: number }, defaults: T): T {
+  if ((saved.rev ?? 0) >= LOOK_REV) return { ...defaults, ...lookExtras, ...saved };
+  const { businessName, tagline, logo, cover, features } = saved;
+  return {
+    ...defaults,
+    ...(businessName !== undefined && { businessName }),
+    ...(tagline !== undefined && { tagline }),
+    ...(logo !== undefined && { logo }),
+    ...(cover !== undefined && { cover }),
+    ...(features && { features: { ...defaults.features, ...features } }),
+  };
+}
+
 export function loadLook(storageKey: string, defaults: Look): Look {
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return { ...defaults };
-    return { ...defaults, ...lookExtras, ...JSON.parse(raw) };
+    return migrateLook(JSON.parse(raw), defaults);
   } catch {
     return { ...defaults };
   }
@@ -139,8 +156,13 @@ export function loadLook(storageKey: string, defaults: Look): Look {
 
 export function saveLook(storageKey: string, look: Look) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(look));
+    localStorage.setItem(storageKey, JSON.stringify({ ...look, rev: LOOK_REV }));
   } catch {
     /* almacenamiento lleno o modo privado */
   }
+}
+
+/** Look para la app móvil: si el tema pedido (oscuro o claro) no coincide con el papel, se invierten tinta y papel. */
+export function appLook(look: Look, dark: boolean): Look {
+  return dark === isDarkPaper(look.paper) ? look : { ...look, ink: look.paper, paper: look.ink, theme: dark ? 'oscuro' : 'claro' };
 }
