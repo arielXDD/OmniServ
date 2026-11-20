@@ -867,7 +867,7 @@
     transition: transform 200ms var(--ease), border-color 200ms, background-color 200ms;
   }
   .mini:hover { transform: translateY(-3px); border-color: var(--accent); background: var(--surface-2); }
-  .mini-top { display: flex; align-items: center; gap: 8px; }
+  .mini-top { display: flex; align-items: center; gap: 4px; }
   .mini-meta { font-size: 0.72rem; color: var(--ink-3); white-space: nowrap; }
   .mini-title { font-size: 0.92rem; font-weight: 650; line-height: 1.3; }
   .mini-go { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 600; color: var(--accent); }
@@ -1006,7 +1006,7 @@
   .card:focus-visible .card-stage :global(.laptop),
   .card:focus-visible .card-stage :global(.phone) { transform: translateY(-5px); }
   .card-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: calc(18px + 30px) 20px 20px; min-width: 0; }
-  .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
+  .card-meta { display: flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
   .card-meta .tile { width: auto; height: auto; }
   .card-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--ink-3); }
   .card-title { font-size: 1.06rem; font-weight: 680; letter-spacing: -0.015em; line-height: 1.3; color: var(--ink); }
