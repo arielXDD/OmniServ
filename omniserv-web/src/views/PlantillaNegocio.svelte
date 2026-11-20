@@ -115,6 +115,7 @@
 </script>
 
 <script lang="ts">
+  import { studioFonts, studioPalettes } from '../lib/studioLook';
   import {
     ArrowLeft,
     RotateCcw,
@@ -165,22 +166,9 @@
     features: Record<string, boolean>;
   };
 
-  const fonts = [
-    { id: 'sans', label: 'Plus Jakarta', family: 'var(--font-sans, "Plus Jakarta Sans", sans-serif)' },
-    { id: 'mono', label: 'Monoespaciada', family: 'var(--font-mono, "JetBrains Mono", monospace)' },
-    { id: 'fraunces', label: 'Fraunces', family: '"Fraunces", Georgia, serif' },
-    { id: 'literata', label: 'Literata', family: '"Literata", Georgia, serif' },
-    { id: 'newsreader', label: 'Newsreader', family: '"Newsreader", Georgia, serif' },
-    { id: 'outfit', label: 'Outfit', family: '"Outfit", sans-serif' },
-  ];
-
-  const palettes = [
-    { id: 'omniserv', label: 'OmniServ Slate', ink: '#0f172a', paper: '#f8fafc', accent: '#0284c7' },
-    { id: 'emerald', label: 'Negocio Verde', ink: '#064e3b', paper: '#f0fdf4', accent: '#059669' },
-    { id: 'amber', label: 'Mostrador Cálido', ink: '#451a03', paper: '#fffbeb', accent: '#d97706' },
-    { id: 'indigo', label: 'Gestión Pro', ink: '#1e1b4b', paper: '#eef2ff', accent: '#4f46e5' },
-    { id: 'dark', label: 'Modo Oscuro', ink: '#f8fafc', paper: '#0f172a', accent: '#38bdf8' },
-  ];
+  // Las mismas fuentes y paletas que el resto de las plantillas (lib/studioLook.ts).
+  const fonts = studioFonts;
+  const palettes = studioPalettes;
 
   const featureCatalog: Record<string, { id: string; label: string }[]> = {
     'cobro-piso': [
@@ -244,16 +232,16 @@
   };
 
   const defaults: Record<string, { business: string; tagline: string; font: string; palette: string; mode: Mode }> = {
-    'cobro-piso': { business: 'Ferretería El Clavo', tagline: 'Caja 2 · Piso de venta', font: 'sans', palette: 'omniserv', mode: 'foco' },
-    'agenda-staff': { business: 'Estudio Norte Barber', tagline: 'Citas de hoy · Jueves', font: 'sans', palette: 'indigo', mode: 'lista' },
-    'ruta-reparto': { business: 'Abarrotes & Carnes Ruta 7', tagline: 'Ruta Matutina · 08:30 hrs', font: 'sans', palette: 'emerald', mode: 'lista' },
-    'cocina-mano': { business: 'Fonda y Cocina La Mesa', tagline: 'Línea de Comandas', font: 'sans', palette: 'amber', mode: 'tablero' },
-    'corte-turno': { business: 'Refaccionaria Vial', tagline: 'Arqueo de Turno Tarde', font: 'mono', palette: 'omniserv', mode: 'foco' },
-    'tablero-dueno': { business: 'Boutique & Retail Umbral', tagline: 'Métricas Ejecutivas en Tiempo Real', font: 'sans', palette: 'omniserv', mode: 'tablero' },
-    'compras-prov': { business: 'Ferretería El Clavo', tagline: 'Recepción y Órdenes de Compra', font: 'sans', palette: 'indigo', mode: 'lista' },
-    'personal-turnos': { business: 'Estudio Norte', tagline: 'Rol Semanal de Turnos', font: 'sans', palette: 'emerald', mode: 'tablero' },
-    'listas-precio': { business: 'Mayoreo & Distribuidora Centro', tagline: 'Catálogo de Precios y Márgenes', font: 'mono', palette: 'omniserv', mode: 'lista' },
-    'conteo-escritorio': { business: 'Farmacia Loma', tagline: 'Auditoría de Existencias y Mermas', font: 'sans', palette: 'amber', mode: 'foco' },
+    'cobro-piso': { business: 'Ferretería El Clavo', tagline: 'Caja 2 · Piso de venta', font: 'spacegrotesk', palette: 'omniserv', mode: 'foco' },
+    'agenda-staff': { business: 'Barbería Norte', tagline: 'Citas de hoy · jueves', font: 'outfit', palette: 'indigo', mode: 'lista' },
+    'ruta-reparto': { business: 'Abarrotes Ruta 7', tagline: 'Ruta de la mañana · 8:30', font: 'outfit', palette: 'emerald', mode: 'lista' },
+    'cocina-mano': { business: 'Fonda La Mesa', tagline: 'Comandas en línea', font: 'fraunces', palette: 'amber', mode: 'tablero' },
+    'corte-turno': { business: 'Refaccionaria Vial', tagline: 'Corte del turno de la tarde', font: 'spacegrotesk', palette: 'violet', mode: 'foco' },
+    'tablero-dueno': { business: 'Boutique Umbral', tagline: 'Así va el día', font: 'dmserif', palette: 'rose', mode: 'tablero' },
+    'compras-prov': { business: 'Ferretería El Clavo', tagline: 'Pedidos y recepción', font: 'sans', palette: 'graphite', mode: 'lista' },
+    'personal-turnos': { business: 'Barbería Norte', tagline: 'Turnos de la semana', font: 'outfit', palette: 'teal', mode: 'tablero' },
+    'listas-precio': { business: 'Distribuidora Centro', tagline: 'Precios y márgenes', font: 'spacegrotesk', palette: 'omniserv', mode: 'lista' },
+    'conteo-escritorio': { business: 'Farmacia Loma', tagline: 'Conteo y mermas', font: 'literata', palette: 'teal', mode: 'foco' },
   };
 
   function cardOf(id: string) {
@@ -271,7 +259,7 @@
       ink: palette.ink,
       paper: palette.paper,
       accent: palette.accent,
-      radius: 4,
+      radius: 10,
       mode: base.mode,
       businessName: base.business,
       tagline: base.tagline,
@@ -353,36 +341,36 @@
     new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
 
   let lines = $state([
-    { id: 'clavo', name: 'Clavo de Acero 2"', qty: 2, cents: 1800 },
-    { id: 'cinta', name: 'Cinta de Aislar Super Pro', qty: 1, cents: 4600 },
+    { id: 'clavo', name: 'Clavo de acero 2"', qty: 2, cents: 1800 },
+    { id: 'cinta', name: 'Cinta de aislar', qty: 1, cents: 4600 },
   ]);
   const saleTotal = $derived(lines.reduce((sum, line) => sum + line.cents * line.qty, 0));
 
   const stops = [
-    { id: '1', who: 'Doña Lupe Martínez', where: 'Av. Morelos #18 Int. 4', note: 'Tocar el timbre blanco del zaguán' },
-    { id: '2', who: 'Taller Mecánico Díaz', where: 'Parque Industrial Sur #4', note: 'Entregar en recepción con firma' },
-    { id: '3', who: 'Casa Familia Herrera', where: 'Col. Loma Verde #220', note: 'Preguntar por el Ing. Raúl' },
+    { id: '1', who: 'Doña Lupe Martínez', where: 'Av. Morelos, Centro', note: 'Tocar el timbre blanco del zaguán' },
+    { id: '2', who: 'Taller Díaz', where: 'Parque Industrial Sur', note: 'Entregar en recepción con firma' },
+    { id: '3', who: 'Casa Familia Herrera', where: 'Loma Verde', note: 'Preguntar por Raúl' },
   ];
   let doneStops = $state<Record<string, boolean>>({});
 
   const tickets = [
-    { id: '12', table: 'Mesa 4', dish: 'Caldo de Res y 2 Aguas Frescas', note: 'Sin cilantro ni cebolla', min: 6 },
-    { id: '13', table: 'Mesa 1', dish: 'Huevos al Gusto con Frijoles', note: 'Tortillas de maíz bien doradas', min: 2 },
-    { id: '14', table: 'Para Llevar', dish: 'Orden 3 Tacos de Asada', note: 'Salsa verde aparte', min: 11 },
+    { id: '12', table: 'Mesa 4', dish: 'Caldo de res y 2 aguas frescas', note: 'Sin cilantro ni cebolla', min: 6 },
+    { id: '13', table: 'Mesa 1', dish: 'Huevos al gusto con frijoles', note: 'Tortillas de maíz bien doradas', min: 2 },
+    { id: '14', table: 'Para llevar', dish: '3 tacos de asada', note: 'Salsa verde aparte', min: 11 },
   ];
-  let ticketState = $state<Record<string, string>>({ '12': 'En Fuego', '13': 'Listo para Mesa', '14': 'En Cola' });
+  let ticketState = $state<Record<string, string>>({ '12': 'En fuego', '13': 'Listo para la mesa', '14': 'En cola' });
 
   const visits = [
-    { time: '10:00', who: 'Mara Solís', what: 'Corte & Estilo Signature' },
-    { time: '10:45', who: 'Iván Cruz', what: 'Afeitado Tradicional Spa' },
-    { time: '11:30', who: 'Turno Libre', what: 'Espacio Disponible' },
-    { time: '12:15', who: 'Elena Paz', what: 'Tratamiento y Colorimetría' },
+    { time: '10:00', who: 'Mara Solís', what: 'Corte y peinado' },
+    { time: '10:45', who: 'Iván Cruz', what: 'Afeitado con navaja' },
+    { time: '11:30', who: 'Hora libre', what: 'Espacio disponible' },
+    { time: '12:15', who: 'Elena Paz', what: 'Tratamiento y color' },
   ];
 
   const orders = [
-    { id: 'OC-1082', who: 'Aceros & Materiales del Norte', when: 'Mañana 09:00', total: 428000, open: true },
-    { id: 'OC-1083', who: 'Pinturas & Barnices Lima', when: 'Viernes 14:00', total: 96000, open: true },
-    { id: 'OC-1081', who: 'Tornillería & Fijaciones Sur', when: 'Ayer (Recibido)', total: 154000, open: false },
+    { id: 'OC-1082', who: 'Aceros del Norte', when: 'Mañana, 9:00', total: 428000, open: true },
+    { id: 'OC-1083', who: 'Pinturas Lima', when: 'Viernes 14:00', total: 96000, open: true },
+    { id: 'OC-1081', who: 'Tornillería Sur', when: 'Ayer (recibido)', total: 154000, open: false },
   ];
   let received = $state<Record<string, boolean>>({});
   let counted = $state(1840);
@@ -394,21 +382,21 @@
   });
 
   const staff = [
-    { name: 'Ana Gómez', place: 'Caja Principal', shift: 'Matutino (08:00 - 15:00)', missing: false },
-    { name: 'Luis Morales', place: 'Piso de Venta', shift: 'Vespertino (14:00 - 21:00)', missing: false },
-    { name: 'Rosa Del Valle', place: 'Almacén Central', shift: 'Matutino (07:30 - 14:30)', missing: true },
-    { name: 'Hugo Ramos', place: 'Atención a Clientes', shift: 'Matutino (08:00 - 15:00)', missing: false },
+    { name: 'Ana Gómez', place: 'Caja principal', shift: 'Mañana, 8:00 a 15:00', missing: false },
+    { name: 'Luis Morales', place: 'Piso de venta', shift: 'Tarde, 14:00 a 21:00', missing: false },
+    { name: 'Rosa Del Valle', place: 'Almacén', shift: 'Mañana, 7:30 a 14:30', missing: true },
+    { name: 'Hugo Ramos', place: 'Atención a clientes', shift: 'Mañana, 8:00 a 15:00', missing: false },
   ];
 
   const counts = [
-    { name: 'Paracetamol 500mg (Caja 20 tabletas)', system: 24, physical: 22 },
-    { name: 'Venda Elástica 10 cm', system: 11, physical: 11 },
-    { name: 'Alcohol Antiséptico 1 L', system: 8, physical: 6 },
+    { name: 'Paracetamol 500 mg, caja con 20', system: 24, physical: 22 },
+    { name: 'Venda elástica 10 cm', system: 11, physical: 11 },
+    { name: 'Alcohol antiséptico 1 L', system: 8, physical: 6 },
   ];
 </script>
 
 <svelte:head>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Literata:opsz,wght@7..72,560;7..72,680&family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Outfit:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Literata:opsz,wght@7..72,560;7..72,680&family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Outfit:wght@500;700&family=Space+Grotesk:wght@500;700&family=DM+Serif+Display&display=swap" />
 </svelte:head>
 
 <div class="studio-wrapper">
@@ -417,13 +405,13 @@
     <div class="topbar-left">
       <button type="button" class="btn-topbar-back" onclick={onBack}>
         <ArrowLeft size={16} />
-        <span>Volver a Galería de Plantillas</span>
+        <span>Plantillas</span>
       </button>
       <div class="separator-v"></div>
       <div class="template-meta">
         <span class="badge-surface {card.surface}">
           {#if card.surface === 'phone'}<Smartphone size={13} />{:else}<Monitor size={13} />{/if}
-          {card.surface === 'phone' ? 'Plantilla Móvil' : 'Plantilla Web'}
+          {card.surface === 'phone' ? 'Teléfono' : 'Web'}
         </span>
         <h1 class="template-title">{card.name}</h1>
       </div>
@@ -435,7 +423,7 @@
       </span>
       <button type="button" class="btn-reset-studio" onclick={resetLook} title="Restablecer valores predeterminados">
         <RotateCcw size={14} />
-        <span>Restablecer Diseño</span>
+        <span>Restablecer</span>
       </button>
     </div>
   </header>
@@ -450,16 +438,16 @@
           <Sliders size={16} />
         </div>
         <div>
-          <h2>Personalizador de Plantilla</h2>
-          <p class="panel-sub">Ajusta tipografía, colores, diseño y lógica visual en tiempo real.</p>
+          <h2>Personalizar</h2>
+          <p class="panel-sub">Los cambios se ven al momento en la vista previa.</p>
         </div>
       </div>
 
       <!-- Datos del Negocio -->
       <div class="custom-card">
-        <h3 class="custom-title"><Building2 size={14} /> Identidad del Negocio</h3>
+        <h3 class="custom-title"><Building2 size={14} /> Identidad</h3>
         <div class="field-block">
-          <label for="input-biz-name">Nombre comercial</label>
+          <label for="input-biz-name">Nombre del negocio</label>
           <input
             id="input-biz-name"
             class="omni-input"
@@ -470,7 +458,7 @@
           />
         </div>
         <div class="field-block">
-          <label for="input-biz-tagline">Eslogan o encabezado de turno</label>
+          <label for="input-biz-tagline">Subtítulo</label>
           <input
             id="input-biz-tagline"
             class="omni-input"
@@ -481,7 +469,7 @@
           />
         </div>
         <div class="field-block file-group">
-          <label for="input-biz-logo">Logo corporativo</label>
+          <label for="input-biz-logo">Logo</label>
           <div class="file-row">
             <input
               id="input-biz-logo"
@@ -498,7 +486,7 @@
           </div>
         </div>
         <div class="field-block file-group">
-          <label for="input-biz-cover">Imagen de cabecera / portada</label>
+          <label for="input-biz-cover">Imagen de portada</label>
           <div class="file-row">
             <input
               id="input-biz-cover"
@@ -519,7 +507,7 @@
 
       <!-- Tipografías -->
       <div class="custom-card">
-        <h3 class="custom-title"><Type size={14} /> Tipografía del Sistema</h3>
+        <h3 class="custom-title"><Type size={14} /> Tipografía</h3>
         <div class="choices-grid">
           {#each fonts as font (font.id)}
             <button
@@ -538,7 +526,7 @@
 
       <!-- Paletas de Color -->
       <div class="custom-card">
-        <h3 class="custom-title"><Palette size={14} /> Paleta de Colores</h3>
+        <h3 class="custom-title"><Palette size={14} /> Colores</h3>
         <div class="palettes-grid">
           {#each palettes as palette (palette.id)}
             <button
@@ -628,7 +616,7 @@
     <main class="preview-stage">
       <div class="preview-notice-bar">
         <span class="dot-live"></span>
-        <span>Vista previa interactiva — puedes hacer clic en botones de cobro, entrega y estado.</span>
+        <span>Vista previa: los botones funcionan.</span>
       </div>
 
       <div
@@ -727,13 +715,13 @@
             {/if}
             <ul class="omni-rows">
               {#each visits as visit}
-                {#if visit.what !== 'Espacio Disponible' || on('huecos')}
-                  <li class="omni-row-item" class:is-empty-slot={visit.what === 'Espacio Disponible'}>
+                {#if visit.what !== 'Espacio disponible' || on('huecos')}
+                  <li class="omni-row-item" class:is-empty-slot={visit.what === 'Espacio disponible'}>
                     <div class="item-desc">
                       <span class="item-name">{visit.time} — {visit.who}</span>
                       <span class="item-sub">{visit.what}</span>
                     </div>
-                    {#if visit.what !== 'Espacio Disponible'}
+                    {#if visit.what !== 'Espacio disponible'}
                       <span class="status-pill green">Confirmada</span>
                     {:else}
                       <span class="status-pill gray">Libre</span>
@@ -793,10 +781,10 @@
                     <button
                       type="button"
                       class="btn-ticket-state"
-                      class:ready={ticketState[ticket.id] === 'Listo para Mesa'}
+                      class:ready={ticketState[ticket.id] === 'Listo para la mesa'}
                       onclick={() => ticketState = {
                         ...ticketState,
-                        [ticket.id]: ticketState[ticket.id] === 'Listo para Mesa' ? 'En Fuego' : 'Listo para Mesa'
+                        [ticket.id]: ticketState[ticket.id] === 'Listo para la mesa' ? 'En fuego' : 'Listo para la mesa'
                       }}
                     >
                       <Utensils size={13} />
@@ -1001,7 +989,7 @@
   .studio-wrapper {
     height: 100vh;
     max-height: 100vh;
-    background: #f8fafc;
+    background: #f4f4f1;
     color: #0f172a;
     font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
     display: flex;
@@ -1012,7 +1000,7 @@
   /* BARRA SUPERIOR */
   .studio-topbar {
     background: #ffffff;
-    border-bottom: 2px solid #0f172a;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.12);
     padding: 12px 20px;
     display: flex;
     justify-content: space-between;
@@ -1035,19 +1023,19 @@
     gap: 8px;
     padding: 8px 14px;
     background: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 4px;
-    font-weight: 800;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
+    font-weight: 650;
     font-size: 13px;
     color: #0f172a;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: none;
     cursor: pointer;
     transition: all 0.15s ease;
   }
   .btn-topbar-back:hover {
     background: #f1f5f9;
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #0f172a;
+    transform: translateY(-1px);
+    box-shadow: none;
   }
   .separator-v {
     width: 2px;
@@ -1064,12 +1052,12 @@
     align-items: center;
     gap: 5px;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     text-transform: uppercase;
     padding: 3px 8px;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
+    box-shadow: none;
   }
   .badge-surface.phone {
     background: #e0f2fe;
@@ -1081,7 +1069,7 @@
   }
   .template-title {
     font-size: 17px;
-    font-weight: 800;
+    font-weight: 650;
     letter-spacing: -0.3px;
     margin: 0;
     color: #0f172a;
@@ -1101,8 +1089,8 @@
     font-weight: 700;
     background: #f1f5f9;
     padding: 6px 12px;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
   }
   .btn-reset-studio {
     display: inline-flex;
@@ -1110,20 +1098,20 @@
     gap: 6px;
     padding: 7px 12px;
     background: #ffffff;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
     color: #64748b;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    box-shadow: none;
     cursor: pointer;
     transition: all 0.15s ease;
   }
   .btn-reset-studio:hover {
     color: #0f172a;
     background: #f8fafc;
-    transform: translate(-1px, -1px);
-    box-shadow: 2px 2px 0px #0f172a;
+    transform: translateY(-1px);
+    box-shadow: none;
   }
 
   /* CUERPO DEL ESTUDIO */
@@ -1138,7 +1126,7 @@
   /* PANEL LATERAL DE CONTROLES */
   .customizer-panel {
     background: #f8fafc;
-    border-right: 2px solid #0f172a;
+    border-right: 1px solid rgba(15, 23, 42, 0.12);
     padding: 20px 18px 48px;
     height: 100%;
     overflow-y: auto;
@@ -1159,17 +1147,17 @@
     height: 34px;
     background: #0f172a;
     color: #ffffff;
-    border-radius: 4px;
-    border: 1.5px solid #0f172a;
+    border-radius: 8px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: none;
   }
   .panel-section-head h2 {
     font-size: 15px;
-    font-weight: 800;
+    font-weight: 650;
     margin: 0;
     color: #0f172a;
   }
@@ -1183,17 +1171,17 @@
   /* TARJETAS DE GRUPOS DE OPCIONES */
   .custom-card {
     background: #ffffff;
-    border: 2px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     padding: 14px;
-    box-shadow: 3px 3px 0px #0f172a;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
   .custom-title {
     font-size: 13.5px;
-    font-weight: 800;
+    font-weight: 650;
     color: #0f172a;
     margin: 0;
     display: flex;
@@ -1214,20 +1202,20 @@
   }
   .omni-input {
     width: 100%;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     padding: 8px 10px;
     font-size: 13px;
     font-family: inherit;
     background: #ffffff;
     color: #0f172a;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    box-shadow: none;
     outline: none;
     transition: all 0.15s ease;
   }
   .omni-input:focus {
     border-color: #0284c7;
-    box-shadow: 2px 2px 0px #0284c7;
+    box-shadow: none;
   }
   .file-row {
     display: flex;
@@ -1240,14 +1228,14 @@
     color: #475569;
     border: 1px dashed #0f172a;
     padding: 6px 8px;
-    border-radius: 4px;
+    border-radius: 8px;
     background: #f8fafc;
   }
   .btn-delete-img {
     padding: 6px 10px;
     background: #fee2e2;
     border: 1.5px solid #991b1b;
-    border-radius: 4px;
+    border-radius: 8px;
     color: #991b1b;
     cursor: pointer;
   }
@@ -1271,25 +1259,25 @@
     gap: 5px;
     padding: 8px 10px;
     background: #ffffff;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
     color: #0f172a;
     cursor: pointer;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    box-shadow: none;
     transition: all 0.15s ease;
   }
   .choice-btn:hover {
     background: #f1f5f9;
-    transform: translate(-1px, -1px);
-    box-shadow: 2px 2px 0px #0f172a;
+    transform: translateY(-1px);
+    box-shadow: none;
   }
   .choice-btn.on {
     background: #0f172a;
     color: #ffffff;
     border-color: #0f172a;
-    box-shadow: 2px 2px 0px #0284c7;
+    box-shadow: none;
   }
 
   /* PALETAS DE COLOR */
@@ -1305,13 +1293,13 @@
     padding: 8px;
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
-    border-radius: 4px;
+    border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s ease;
   }
   .palette-btn.on {
-    border: 2px solid #0f172a;
-    box-shadow: 2.5px 2.5px 0px #0f172a;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: none;
     background: #f8fafc;
   }
   .palette-swatch-box {
@@ -1319,10 +1307,10 @@
     height: 18px;
     display: flex;
     gap: 3px;
-    border-radius: 2px;
+    border-radius: 8px;
     overflow: hidden;
     margin-bottom: 6px;
-    border: 1px solid #0f172a;
+    border: 1px solid rgba(15, 23, 42, 0.12);
   }
   .palette-swatch-box .swatch {
     flex: 1;
@@ -1330,7 +1318,7 @@
   }
   .palette-name {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     color: #0f172a;
   }
 
@@ -1357,7 +1345,7 @@
     justify-content: space-between;
     background: #f8fafc;
     border: 1px solid #cbd5e1;
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 4px 6px;
     font-size: 11px;
     font-weight: 700;
@@ -1367,8 +1355,8 @@
     width: 20px;
     height: 20px;
     padding: 0;
-    border: 1px solid #0f172a;
-    border-radius: 2px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     cursor: pointer;
   }
 
@@ -1396,7 +1384,7 @@
     padding: 6px 8px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 4px;
+    border-radius: 8px;
     cursor: pointer;
     font-size: 12.5px;
     font-weight: 600;
@@ -1409,7 +1397,7 @@
   .checkbox-label.active {
     border-color: #0f172a;
     background: #ffffff;
-    box-shadow: 1.5px 1.5px 0px #0f172a;
+    box-shadow: none;
     color: #0f172a;
     font-weight: 700;
   }
@@ -1419,13 +1407,13 @@
   .checkbox-box {
     width: 18px;
     height: 18px;
-    border: 1.5px solid #0f172a;
-    border-radius: 2px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 12px;
-    font-weight: 900;
+    font-weight: 650;
     background: #ffffff;
     color: #0f172a;
     flex-shrink: 0;
@@ -1453,13 +1441,13 @@
     align-items: center;
     gap: 8px;
     background: #ffffff;
-    border: 1.5px solid #0f172a;
-    border-radius: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
     padding: 6px 14px;
     font-size: 12px;
     font-weight: 700;
     color: #334155;
-    box-shadow: 2px 2px 0px #0f172a;
+    box-shadow: none;
     margin-bottom: 20px;
   }
   .dot-live {
@@ -1479,7 +1467,7 @@
     font-family: var(--font);
     border: 2.5px solid #0f172a;
     border-radius: var(--radius);
-    box-shadow: 6px 6px 0px #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -18px rgba(15, 23, 42, 0.25);
     overflow: hidden;
     position: relative;
     transition: all 0.2s ease;
@@ -1489,9 +1477,9 @@
   .canvas-frame.is-phone {
     width: min(390px, 100%);
     min-height: 640px;
-    border: 3px solid #0f172a;
+    border: 1px solid rgba(15, 23, 42, 0.12);
     border-radius: 28px;
-    box-shadow: 8px 8px 0px #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -18px rgba(15, 23, 42, 0.25);
   }
   .phone-status-notch {
     height: 32px;
@@ -1501,7 +1489,7 @@
     align-items: center;
     padding: 0 16px;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     border-bottom: 1px solid rgba(15, 23, 42, 0.1);
   }
   .notch-pill {
@@ -1530,8 +1518,8 @@
     width: 44px;
     height: 44px;
     border-radius: var(--radius);
-    border: 2px solid var(--ink);
-    box-shadow: 2px 2px 0px var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    box-shadow: none;
     flex-shrink: 0;
   }
   .brand-logo {
@@ -1543,12 +1531,12 @@
     background: var(--accent);
     color: #ffffff;
     font-size: 20px;
-    font-weight: 900;
+    font-weight: 650;
   }
   .brand-info strong {
     display: block;
     font-size: 16px;
-    font-weight: 800;
+    font-weight: 650;
     line-height: 1.2;
   }
   .brand-info span {
@@ -1561,30 +1549,30 @@
     width: 100%;
     height: 140px;
     object-fit: cover;
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
 
   /* HERO AMOUNT / TOTAL BOX */
   .hero-amount-box {
     background: color-mix(in srgb, var(--ink) 4%, var(--paper));
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 16px;
     text-align: center;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
   }
   .hero-amount-label {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     letter-spacing: 0.08em;
     opacity: 0.75;
   }
   .hero-num {
     margin: 4px 0 0;
     font-size: 44px;
-    font-weight: 900;
+    font-weight: 650;
     line-height: 1;
     letter-spacing: -0.03em;
     color: var(--accent);
@@ -1601,14 +1589,14 @@
   }
   .omni-row-item {
     background: var(--paper);
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 10px 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     transition: transform 0.1s ease;
   }
   .omni-row-item.is-empty-slot {
@@ -1624,7 +1612,7 @@
   }
   .item-name {
     font-size: 13.5px;
-    font-weight: 800;
+    font-weight: 650;
   }
   .item-sub {
     font-size: 11.5px;
@@ -1632,7 +1620,7 @@
   }
   .item-price {
     font-size: 14.5px;
-    font-weight: 900;
+    font-weight: 650;
     color: var(--accent);
     flex-shrink: 0;
   }
@@ -1652,7 +1640,7 @@
     background: color-mix(in srgb, var(--accent) 15%, var(--paper));
     color: var(--ink);
     padding: 6px 10px;
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
   }
   .hint-badge.warning {
@@ -1676,17 +1664,17 @@
     padding: 10px 14px;
     background: var(--accent);
     color: #ffffff;
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 2.5px 2.5px 0px var(--ink);
+    box-shadow: none;
     transition: all 0.1s ease;
   }
   .action-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3.5px 3.5px 0px var(--ink);
+    transform: translateY(-1px);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -18px rgba(15, 23, 42, 0.25);
   }
   .action-btn.secondary {
     background: var(--paper);
@@ -1707,13 +1695,13 @@
   }
   .omni-stop-card {
     background: var(--paper);
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 12px;
     display: flex;
     align-items: center;
     gap: 12px;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     transition: opacity 0.2s ease;
   }
   .omni-stop-card.done {
@@ -1730,7 +1718,7 @@
     align-items: center;
     justify-content: center;
     font-size: 13px;
-    font-weight: 900;
+    font-weight: 650;
     flex-shrink: 0;
   }
   .stop-info {
@@ -1741,7 +1729,7 @@
   }
   .stop-info strong {
     font-size: 13.5px;
-    font-weight: 800;
+    font-weight: 650;
   }
   .stop-info span {
     font-size: 12px;
@@ -1759,12 +1747,12 @@
     padding: 6px 12px;
     background: var(--accent);
     color: #ffffff;
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .btn-mark-stop.is-done {
     background: #16a34a;
@@ -1779,10 +1767,10 @@
   }
   .ticket-card {
     background: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 12px;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1796,11 +1784,11 @@
   }
   .ticket-table {
     font-size: 12px;
-    font-weight: 900;
+    font-weight: 650;
     background: var(--ink);
     color: var(--paper);
     padding: 2px 6px;
-    border-radius: 2px;
+    border-radius: 8px;
   }
   .ticket-timer {
     font-size: 11px;
@@ -1812,7 +1800,7 @@
   }
   .ticket-dish {
     font-size: 13.5px;
-    font-weight: 800;
+    font-weight: 650;
     line-height: 1.25;
   }
   .ticket-spec {
@@ -1830,12 +1818,12 @@
     padding: 6px 10px;
     background: #f97316;
     color: #ffffff;
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 11.5px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 1.5px 1.5px 0px var(--ink);
+    box-shadow: none;
   }
   .btn-ticket-state.ready {
     background: #16a34a;
@@ -1855,23 +1843,23 @@
     padding: 6px 14px;
     background: var(--paper);
     color: var(--ink);
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
   }
   .diff-banner {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 10px 14px;
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
-    box-shadow: 2.5px 2.5px 0px var(--ink);
+    box-shadow: none;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 650;
   }
   .diff-banner.positive {
     background: #dcfce7;
@@ -1898,10 +1886,10 @@
   }
   .bento-card {
     background: var(--paper);
-    border: 2px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 14px;
-    box-shadow: 3px 3px 0px var(--ink);
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1916,13 +1904,13 @@
   }
   .bento-label {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     opacity: 0.75;
     letter-spacing: 0.05em;
   }
   .bento-val {
     font-size: 28px;
-    font-weight: 900;
+    font-weight: 650;
     letter-spacing: -0.03em;
     color: var(--accent);
     margin: 4px 0;
@@ -1946,12 +1934,12 @@
     padding: 5px 10px;
     background: var(--accent);
     color: #ffffff;
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 11.5px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 1.5px 1.5px 0px var(--ink);
+    box-shadow: none;
   }
   .btn-row-action.received {
     background: #16a34a;
@@ -1960,10 +1948,10 @@
     padding: 4px 8px;
     background: var(--ink);
     color: var(--paper);
-    border: 1px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 650;
     cursor: pointer;
   }
 
@@ -1975,13 +1963,13 @@
   }
   .staff-card {
     background: var(--paper);
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     padding: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
-    box-shadow: 2px 2px 0px var(--ink);
+    box-shadow: none;
     position: relative;
   }
   .staff-card.is-missing {
@@ -1997,7 +1985,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 900;
+    font-weight: 650;
     font-size: 14px;
     flex-shrink: 0;
   }
@@ -2009,7 +1997,7 @@
   }
   .staff-details strong {
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 650;
   }
   .staff-pos, .staff-shift {
     font-size: 11px;
@@ -2025,9 +2013,9 @@
     background: #b91c1c;
     color: #ffffff;
     font-size: 9px;
-    font-weight: 800;
+    font-weight: 650;
     padding: 2px 5px;
-    border-radius: 2px;
+    border-radius: 8px;
   }
 
   /* PRECIOS Y MARGENES */
@@ -2042,7 +2030,7 @@
     background: #f1f5f9;
     border: 1px solid #cbd5e1;
     padding: 2px 6px;
-    border-radius: 2px;
+    border-radius: 8px;
     color: #334155;
   }
   .tag-price-margin {
@@ -2051,15 +2039,15 @@
     background: #dcfce7;
     border: 1px solid #86efac;
     padding: 2px 6px;
-    border-radius: 2px;
+    border-radius: 8px;
     color: #15803d;
   }
 
   .diff-indicator {
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 650;
     padding: 3px 8px;
-    border: 1.5px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
     background: #ffffff;
   }
@@ -2071,9 +2059,9 @@
 
   .status-pill {
     font-size: 10.5px;
-    font-weight: 800;
+    font-weight: 650;
     padding: 3px 7px;
-    border: 1px solid var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     border-radius: var(--radius);
   }
   .status-pill.green {
