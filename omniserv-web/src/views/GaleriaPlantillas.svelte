@@ -1007,7 +1007,7 @@
   .card:focus-visible .card-stage :global(.phone) { transform: translateY(-5px); }
   .card-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: calc(18px + 30px) 20px 20px; min-width: 0; }
   .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
-  .card-meta .tile { width: 24px; height: 24px; border-radius: 7px; }
+  .card-meta .tile { width: auto; height: auto; }
   .card-dev { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--ink-3); }
   .card-title { font-size: 1.06rem; font-weight: 680; letter-spacing: -0.015em; line-height: 1.3; color: var(--ink); }
   .card-sum {
@@ -1021,11 +1021,11 @@
   .card-go :global(svg) { transition: transform 240ms var(--ease); }
   .card:hover .card-go :global(svg) { transform: translateX(4px); }
   .tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
-  .mini .tile { width: 28px; height: 28px; border-radius: 8px; }
-  .tile.comercio { background: var(--t-blue-bg); color: var(--t-blue); }
-  .tile.servicios { background: var(--t-green-bg); color: var(--t-green); }
-  .tile.ventas { background: var(--t-amber-bg); color: var(--t-amber); }
-  .tile.digital { background: var(--t-teal-bg); color: var(--t-teal); }
+  .mini .tile { width: auto; height: auto; }
+  .tile.comercio { color: var(--t-blue); }
+  .tile.servicios { color: var(--t-green); }
+  .tile.ventas { color: var(--t-amber); }
+  .tile.digital { color: var(--t-teal); }
   /* El nombre de la categoría lleva el mismo color que su ícono. */
   .cat-name.comercio { color: var(--t-blue); }
   .cat-name.servicios { color: var(--t-green); }
