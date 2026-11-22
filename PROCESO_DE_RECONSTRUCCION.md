@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-22 (distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-11-22 (cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -774,6 +774,26 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - D.3: instalar Rust (rustup) para compilar el `.exe`. Aunque compile, el instalador no sirve hasta **D.4**: en Tauri `/api/v1` relativo no llega a la API y la cookie `SameSite=Lax` no viaja desde `tauri.localhost`.
 - D.6 ⏸️: dominio https, keystore de release y `applicationId` definitivo (decisión del usuario).
 - Las plantillas de sitio no llevan instalable: se publican en `WEB_DOMAIN` con `?sitio=`.
+
+### 2026-11-22: Sesión · Cinco plantillas de sitio nuevas
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases; la sección D queda pendiente a petición suya): más plantillas de distintos servicios, con estilo profesional como las anteriores.
+- Clínica dental (agenda), estudio de entrenamiento (clases con cupo), reparación de celulares (rastreo por folio y cotización), despacho contable (iguala mensual) y hotel boutique (reserva por noches). Cada una con preset en el editor, alta en `offerings.ts` y la galería, y miniatura.
+
+**Hecho**
+- Cinco sitios nuevos en `omniserv-web/src/views`, cada uno con tipografía, paleta y flujo propios:
+  - `SitioDental` (Alba Dental): Newsreader + Manrope, verde azulado; tratamientos que llevan a la cita, primera visita y cita por día y hora con horarios ocupados y folio.
+  - `SitioEstudio` (Pulso): oscuro con lima y Archivo condensada; horario por día y tipo con cupo en vivo, apartar y liberar lugar, y membresías con pago trimestral.
+  - `SitioReparacion` (Circuito Lab): técnico con JetBrains Mono; rastreo por folio con línea de tiempo, precios por marca y modelo, y apartado.
+  - `SitioContable` (Cifra y Asociados): editorial en azul marino y Fraunces; calculadora de iguala por régimen, facturas y nómina, calendario fiscal y diagnóstico.
+  - `SitioHotel` (Casona Encino): Cormorant y arena; habitaciones alternadas y reserva con fechas, noches, huéspedes, IVA + hospedaje y código.
+- 17 fotos libres de Wikimedia Commons en `public/plantillas/fotos` (crédito en el pie de cada sitio).
+- Alta en `offerings.ts` (web y POS, que es copia), en la galería (vista, categoría y carga diferida) y en `TemplateMockup`. Cinco presets nuevos en el editor (`?editor=dental|estudio|reparacion|contable|hotel`). Miniaturas generadas con `scripts/capturar-plantillas.py`.
+- Verificado: `pnpm check` 0 errores (los avisos son de archivos previos); capturas en 1366 y 390 px; sin desborde horizontal en celular (se corrigieron reparación y hotel); 17 flujos con Playwright (validaciones, cita, apartar/liberar lugar, filtro, trimestral, rastreo válido e inválido, cambio de modelo, iguala, total del hotel $28,203 por 3 noches, confirmaciones) sin errores de página; el editor abre los cinco presets.
+
+**Pendiente / notas**
+- Las cifras, nombres y direcciones son de ejemplo. El rastreo, el cupo y la reserva de hotel son de demostración (no llaman a la API).
 
 ## 7. Cómo verificar cada fase
 

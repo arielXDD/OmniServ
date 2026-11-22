@@ -22,6 +22,11 @@
     'sitio-panaderia': 'miga.omniserv.app',
     'sitio-floreria': 'tallo.omniserv.app',
     'sitio-forja': 'ceniza.omniserv.app',
+    'sitio-dental': 'alba.omniserv.app',
+    'sitio-estudio': 'pulso.omniserv.app',
+    'sitio-reparacion': 'circuito.omniserv.app',
+    'sitio-contable': 'cifra.omniserv.app',
+    'sitio-hotel': 'casonaencino.omniserv.app',
   };
 </script>
 

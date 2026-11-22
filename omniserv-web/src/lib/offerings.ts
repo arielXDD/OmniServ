@@ -592,6 +592,11 @@ const consumerTemplates: Template[] = [
   { id: 'sitio-panaderia', name: 'Sitio de panadería y café', side: 'consumidor', summary: 'Página del negocio con carta, horario y encargo para recoger.', requires: ['escaparate', 'recoger'] },
   { id: 'sitio-floreria', name: 'Sitio de florería', side: 'consumidor', summary: 'Ramos por tamaño, tarjeta con mensaje y pedido para entrega o recoger.', requires: ['escaparate', 'apartar'] },
   { id: 'sitio-forja', name: 'Sitio de taller a medida', side: 'consumidor', summary: 'Trabajos con precio desde, proceso y solicitud de cotización.', requires: ['escaparate', 'cotizar'] },
+  { id: 'sitio-dental', name: 'Sitio de clínica dental', side: 'consumidor', summary: 'Tratamientos con precio y duración, primera visita y cita en línea por día y hora.', requires: ['agenda'] },
+  { id: 'sitio-estudio', name: 'Sitio de estudio de entrenamiento', side: 'consumidor', summary: 'Horario semanal con cupo por clase, reserva de lugar y membresías.', requires: ['agenda'] },
+  { id: 'sitio-reparacion', name: 'Sitio de reparación de celulares', side: 'consumidor', summary: 'Rastreo de la reparación por folio, precios por modelo y apartado.', requires: ['escaparate', 'seguimiento', 'cotizar'] },
+  { id: 'sitio-contable', name: 'Sitio de despacho contable', side: 'consumidor', summary: 'Servicios, calculadora de iguala mensual, calendario fiscal y diagnóstico.', requires: ['escaparate', 'cotizar'] },
+  { id: 'sitio-hotel', name: 'Sitio de hotel boutique', side: 'consumidor', summary: 'Habitaciones con tarifa por noche y reserva con fechas e impuestos.', requires: ['escaparate', 'agenda'] },
   { id: 'tu-cuenta', name: 'Portal del cliente', side: 'consumidor', summary: 'Historial de tickets, monedero de puntos y descarga de facturas CFDI 4.0.', requires: ['cuenta', 'puntos', 'factura'] },
 ];
 

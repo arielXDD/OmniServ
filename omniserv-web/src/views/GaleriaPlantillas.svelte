@@ -12,7 +12,7 @@
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
   // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
@@ -213,6 +213,66 @@
       target: 'sitio-forja-preview' as ViewMode
     },
     {
+      id: 'sitio-dental',
+      name: 'Sitio de clínica dental',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Tratamientos con precio y duración, primera visita explicada y cita en línea por día y hora.',
+      planIncluded: 'Agenda',
+      features: ['Tratamientos con precio', 'Cita por día y hora', 'Primera visita en tres pasos', 'Preguntas frecuentes'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-dental-preview' as ViewMode
+    },
+    {
+      id: 'sitio-estudio',
+      name: 'Sitio de estudio de entrenamiento',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Horario semanal con cupo por clase, reserva de lugar desde el celular y membresías.',
+      planIncluded: 'Agenda',
+      features: ['Horario por día y tipo', 'Cupo en vivo por clase', 'Membresías mensual o trimestral', 'Fotos del estudio'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-estudio-preview' as ViewMode
+    },
+    {
+      id: 'sitio-reparacion',
+      name: 'Sitio de reparación de celulares',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'El cliente rastrea su reparación con el folio, consulta precios por modelo y aparta su lugar.',
+      planIncluded: 'Escaparate + Seguimiento + Cotizador web',
+      features: ['Rastreo por folio paso a paso', 'Precios por marca y modelo', 'Apartado con folio', 'Garantía explicada'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-reparacion-preview' as ViewMode
+    },
+    {
+      id: 'sitio-contable',
+      name: 'Sitio de despacho contable',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Servicios, calculadora de iguala mensual por régimen, calendario fiscal y diagnóstico sin costo.',
+      planIncluded: 'Escaparate + Cotizador web',
+      features: ['Calculadora de iguala', 'Calendario de fechas del SAT', 'Servicios mensuales', 'Solicitud de diagnóstico'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-contable-preview' as ViewMode
+    },
+    {
+      id: 'sitio-hotel',
+      name: 'Sitio de hotel boutique',
+      side: 'consumidor' as const,
+      surface: 'web' as const,
+      summary: 'Habitaciones con tarifa por noche y reserva con fechas, huéspedes e impuestos calculados.',
+      planIncluded: 'Escaparate + Agenda',
+      features: ['Habitaciones con fotos', 'Reserva por fechas y noches', 'Total con IVA y hospedaje', 'Experiencias del hotel'],
+      badge: 'SITIO WEB',
+      type: 'interactive',
+      target: 'sitio-hotel-preview' as ViewMode
+    },
+    {
       id: 'taller-pos',
       name: 'Recepción de vehículos',
       side: 'negocio' as const,
@@ -285,6 +345,11 @@
     'sitio-panaderia': 'comercio',
     'sitio-floreria': 'comercio',
     'sitio-forja': 'servicios',
+    'sitio-dental': 'servicios',
+    'sitio-estudio': 'servicios',
+    'sitio-reparacion': 'digital',
+    'sitio-contable': 'servicios',
+    'sitio-hotel': 'comercio',
   };
 
   // Cada plantilla se descarga solo al abrirla.
@@ -293,6 +358,11 @@
     'sitio-panaderia-preview': () => import('./SitioPanaderia.svelte'),
     'sitio-floreria-preview': () => import('./SitioFloreria.svelte'),
     'sitio-forja-preview': () => import('./SitioForja.svelte'),
+    'sitio-dental-preview': () => import('./SitioDental.svelte'),
+    'sitio-estudio-preview': () => import('./SitioEstudio.svelte'),
+    'sitio-reparacion-preview': () => import('./SitioReparacion.svelte'),
+    'sitio-contable-preview': () => import('./SitioContable.svelte'),
+    'sitio-hotel-preview': () => import('./SitioHotel.svelte'),
     'tienda-preview': () => import('./TiendaCliente.svelte'),
     'agendar-preview': () => import('./AgendarCliente.svelte'),
     'menu-preview': () => import('./MenuRestaurante.svelte'),
