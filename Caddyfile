@@ -1,6 +1,9 @@
-# ─── Caddy: terminador TLS delante de la API (hallazgo C5, tarea F1.5) ────────
-# Obtiene y renueva el certificado de Let's Encrypt automáticamente para APP_DOMAIN.
-# La API solo escucha en la red interna de Docker; Caddy es lo único publicado.
+# ─── Caddy: TLS, la API y los sitios estáticos (F1.5, D.2) ────────────────────
+# Obtiene y renueva los certificados de Let's Encrypt automáticamente.
+#   APP_DOMAIN → POS y panel /plataforma (omniserv-pos/dist) + /api
+#   WEB_DOMAIN → web pública (omniserv-web/dist) + /api
+# Cada sitio llama a /api en su propio dominio: no hace falta CORS entre dominios
+# y la cookie de sesión (SameSite=Lax) funciona.
 #
 # Caddy reemplaza X-Forwarded-For con la IP real del cliente (ignora lo que mande
 # el cliente) y la API solo confía en ese header si la conexión viene de Caddy
@@ -9,17 +12,45 @@
 	email {$ACME_EMAIL}
 }
 
-{$APP_DOMAIN} {
+(comun) {
 	encode gzip
-
 	# Solo TLS 1.2+ (valor por defecto de Caddy); HSTS lo agrega también la API.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
+	handle /api/* {
+		reverse_proxy api:8080 {
+			health_uri /health
+			health_interval 30s
+		}
+	}
+	handle /health {
+		reverse_proxy api:8080
+	}
+}
 
-	reverse_proxy api:8080 {
-		health_uri /health
-		health_interval 30s
+{$APP_DOMAIN} {
+	import comun
+	handle {
+		root * /srv/pos
+		# SPA: /plataforma y cualquier ruta del POS caen en index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$WEB_DOMAIN} {
+	import comun
+	handle {
+		root * /srv/web
+		# scripts/rutas.mjs ya deja index.html en cada ruta y un 404.html.
+		try_files {path} {path}/index.html
+		file_server
+	}
+	handle_errors 404 {
+		root * /srv/web
+		rewrite * /404.html
+		file_server
 	}
 }

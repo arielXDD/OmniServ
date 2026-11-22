@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-17 (panel de la plataforma PA.1–PA.2; el conteo de las fases de reconstrucción no cambió).
+Última actualización: 2026-11-22 (distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,15 +24,16 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura | 🔧 | 3 / 12 (F2.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 3 / 14 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
 | **M3** | Módulo Inventario local | 🔧 | 0 / 5 (M3.1 🟡) |
 | **M4** | Módulo Punto de venta móvil | ❌ | 0 / 5 |
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
-| **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 2 / 5 |
+| **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 1 / 9 (D.1, D.3 🟡; D.6 ⏸️) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -83,6 +84,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit (gitleaks debe ignorar `omniserv-mobile/test/fixtures/*.pem`, claves solo de tests) | M11 | ❌ |
 | F2.10 | Auditoría transaccional y *append-only*, backups cifrados y alertas de seguridad | Bajos | ❌ |
 | F2.12 | MFA: impedir reutilizar el mismo código TOTP dentro de su ventana (guardar el último contador usado) | H3 | ❌ |
+| F2.13 | Respaldos automáticos: `pg_dump` diario cifrado, copiado **fuera de la VPS** (Backblaze B2 / Cloudflare R2), retención 7 diarios + 4 semanales + 12 mensuales, y **restauración probada** en una base limpia (separa de F2.10 la parte de backups) | Bajos | ❌ |
+| F2.14 | Monitoreo: aviso si `/health` deja de responder (UptimeRobot o similar), alerta de disco > 80 %, de certificado TLS por vencer y de respaldo que no corrió | Bajos | ❌ |
 | F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado (hoy el outbox web no manda dispositivo y Tauri manda `"pos-desktop"`), porque `/sync/batch` ahora exige el claim `did` | H5 | ❌ |
 
 ---
@@ -162,7 +165,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | PA.2 | Panel web `/plataforma`: login del superadmin y pantalla para administrar los planes por negocio; responsivo para celular y tablet (revisado en Chrome a 390, 820, 1180 y 1366 px) | ✅ |
 | PA.3 | Hacer cumplir el número de usuarios y sucursales del plan (hoy solo se registra; ninguna ruta lo limita) | ❌ |
 | PA.4 | Corte inmediato al quitar módulos o suspender: hoy aplica al renovar el token de acceso (hasta `JWT_ACCESS_EXPIRY_MINUTES`, 10 min) | ❌ |
-| PA.5 | Servir el panel web en producción: `Caddyfile` y `docker-compose.prod.yml` solo publican la API | ❌ |
+| PA.5 | Servir el panel web en producción: `Caddyfile` y `docker-compose.prod.yml` solo publican la API (resuelto con D.2) | ✅ |
 
 ### QA: Hallazgos del ensayo con datos de práctica (2026-11-17)
 
@@ -179,6 +182,22 @@ Detalle y evidencia en `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (casos P01–
 | QA.7 | `/device/sync/batch` cuenta los duplicados como `applied` | Baja | ❌ |
 | QA.8 | Las ventas no registran movimiento en `inventory_movements` (sin historial de salidas) | Baja | ❌ |
 | QA.9 | Mago de Oz con clientes reales: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía | — | ❌ |
+
+### D: Distribución e instalables
+
+Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el código de activación decide los módulos. Las plantillas de sitio (lado consumidor) no se instalan: se publican en la web.
+
+| ID | Tarea | Estado |
+| -- | ----- | ------ |
+| D.1 | POS web instalable (PWA): manifest, íconos 192/512 y maskable, `theme-color` — falta confirmar en Chrome que aparece "Instalar" (y en Android) | 🟡 |
+| D.2 | Producción sirve la web pública y el POS (con `/plataforma`) por Caddy, con `/api` al mismo dominio y fallback de SPA (cubre PA.5) | ✅ |
+| D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — falta instalar Rust (rustup) y compilar el primer `.exe` | 🟡 |
+| D.4 | Tauri: la app empaquetada llama a la API real (hoy usa `/api/v1` relativo, que en Tauri no existe) y su sesión no depende de la cookie `SameSite=Lax` (refresh en el body, junto con F2.11) | ❌ |
+| D.5 | Tauri: firma de código (certificado o Microsoft Store) y auto-actualización (`tauri-plugin-updater` + clave de firma + URL de descargas) | ❌ |
+| D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — ⏸️ faltan el dominio https, la keystore y decidir el `applicationId` | ⏸️ |
+| D.7 | Activación por QR / enlace: `omniserv://activar?codigo=…` + App Links; QR en la pantalla final de `Contratar.svelte` y en el correo de bienvenida | ❌ |
+| D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | ❌ |
+| D.9 | iOS (App Store) cuando haya demanda | ❌ |
 
 ---
 
@@ -734,6 +753,27 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 **Pendiente / notas**
 - Ver la sección 7 de `doc/pendientes-web-publica.md`.
+
+### 2026-11-22: Sesión · Distribución, datos e instalables
+
+**Plan de la sesión**
+- Pedido del usuario (fuera del orden de fases): documentar cómo se entregan las apps y dónde viven los datos, agregar respaldos y monitoreo al plan, y empezar los instalables.
+- Nuevo documento `doc/distribucion-y-datos.md`; tareas nuevas F2.13, F2.14 y la sección D.
+- Trabajar D.1 (PWA), D.2 (Caddy sirve web y POS) y D.3 (instalador de Windows).
+
+**Hecho**
+- `doc/distribucion-y-datos.md`: entrega de las apps (una por plataforma, código de activación, QR), canales, modelo híbrido de datos, VPS y lo obligatorio antes de clientes reales.
+- Plan: F2.13 (respaldos fuera de la VPS con restauración probada), F2.14 (monitoreo) y sección **D** (D.1–D.9).
+- 🟡 **D.1** `omniserv-pos/public/manifest.webmanifest` (standalone, `lang: es`), íconos 192/512 normales y maskable generados de `logos/logo.png`, `<link rel="manifest">` y `theme-color` en `index.html`.
+- ✅ **D.2** `Caddyfile`: `APP_DOMAIN` sirve el POS y `/plataforma` (fallback a `index.html`), `WEB_DOMAIN` la web pública (rutas de `rutas.mjs` y 404 real); los dos mandan `/api/*` y `/health` a la API, así no hay CORS entre dominios y la cookie de sesión (sin `Domain`, `SameSite=Lax`) sirve en cada uno. `docker-compose.prod.yml` monta los `dist` y exige `WEB_DOMAIN`; `.env.example` lo documenta. Cierra **PA.5**.
+- 🟡 **D.3** `tauri.conf.json`: solo NSIS, en español, instalación por usuario (sin administrador), publisher y los íconos que faltaban (la carpeta `src-tauri/icons` no existía, el build habría fallado). `@tauri-apps/cli` y script `pnpm tauri`.
+- Verificado: `pnpm build` y `pnpm check` del POS (0 errores) y build de la web; Caddy real en Docker con una API de prueba: POS `/`, `/plataforma`, manifest e íconos 200; web `/`, `/terminos` 200 y `/no-existe` 404 con la página propia; `/api/v1/...` y `/health` llegan a la API en los dos dominios. `tauri.conf.json` validado contra el esquema de la CLI; `tauri info`: WebView2 y MSVC presentes, **Rust no instalado**.
+
+**Pendiente / notas**
+- D.1: abrir el POS en Chrome y confirmar el botón "Instalar".
+- D.3: instalar Rust (rustup) para compilar el `.exe`. Aunque compile, el instalador no sirve hasta **D.4**: en Tauri `/api/v1` relativo no llega a la API y la cookie `SameSite=Lax` no viaja desde `tauri.localhost`.
+- D.6 ⏸️: dominio https, keystore de release y `applicationId` definitivo (decisión del usuario).
+- Las plantillas de sitio no llevan instalable: se publican en `WEB_DOMAIN` con `?sitio=`.
 
 ## 7. Cómo verificar cada fase
 
