@@ -31,11 +31,11 @@ Hay que hacerlo en este orden.
 2. Crear la aplicación en el panel de Mercado Pago (credenciales de prueba primero).
 3. Poner en `.env` (no se versiona):
 
-   | Variable | Para qué |
-   | --- | --- |
-   | `MP_ACCESS_TOKEN` | Crear la preferencia y consultar el pago. |
-   | `MP_WEBHOOK_SECRET` | Verificar `x-signature`. En producción, sin este secreto, el webhook responde 401. |
-   | `APP_PUBLIC_URL` | A dónde regresa el comprador. Tiene que ser HTTPS y el dominio del panel, no `localhost`. |
+   | Variable                                                            | Para qué                                                                                   |
+   | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+   | `MP_ACCESS_TOKEN`                                                   | Crear la preferencia y consultar el pago.                                                  |
+   | `MP_WEBHOOK_SECRET`                                                 | Verificar `x-signature`. En producción, sin este secreto, el webhook responde 401.         |
+   | `APP_PUBLIC_URL`                                                    | A dónde regresa el comprador. Tiene que ser HTTPS y el dominio del panel, no `localhost`.  |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Correo con la contraseña y el código. Si faltan, solo se muestran una vez en el navegador. |
 
 4. Publicar una URL que Mercado Pago pueda llamar: `https://<dominio-de-la-api>/api/v1/billing/webhook`. Localhost no recibe ese aviso. El código ni siquiera manda `notification_url` si `APP_PUBLIC_URL` es localhost.
@@ -56,21 +56,21 @@ Hay que hacerlo en este orden.
 
 Esto sigue pendiente y estaba marcado como el siguiente paso.
 
-| ID | Qué falta |
-| --- | --- |
+| ID    | Qué falta                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PM-01 | Conectar las plantillas públicas a la API: tienda, citas, menú, catálogo B2B, vitrina, pick-up, portal del cliente y recepción de taller. Hoy usan datos de demostración. |
-| PM-02 | Si el negocio no contrató un módulo, el portal debe decirlo en lugar de mostrar la plantilla vacía. |
-| PM-04 | Aviso al cliente cuando el pedido está listo o cuando se acerca la cita. |
-| PA-05 | Dejar el correo de bienvenida obligatorio en producción, o un reenvío si se perdió la pantalla única. |
+| PM-02 | Si el negocio no contrató un módulo, el portal debe decirlo en lugar de mostrar la plantilla vacía.                                                                       |
+| PM-04 | Aviso al cliente cuando el pedido está listo o cuando se acerca la cita.                                                                                                  |
+| PA-05 | Dejar el correo de bienvenida obligatorio en producción, o un reenvío si se perdió la pantalla única.                                                                     |
 
 La matriz completa de cada plantilla y su endpoint está en `ESTADO_Y_PENDIENTES.md`, sección 4.
 
 ## 4. Infraestructura que el cobro también necesita
 
-| ID | Qué falta |
-| --- | --- |
-| PB-01 | TLS de producción (Caddy o Nginx con Let's Encrypt) para el panel y para el webhook. |
+| ID    | Qué falta                                                                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- |
+| PB-01 | TLS de producción (Caddy o Nginx con Let's Encrypt) para el panel y para el webhook.                                       |
 | PB-02 | Secretos reales en el servidor: token de Mercado Pago, secreto del webhook, SMTP, pepper de activación y clave de cifrado. |
-| PB-03 | Respaldo de la base. Un alta de negocio pagada no puede depender de un disco sin copia. |
+| PB-03 | Respaldo de la base. Un alta de negocio pagada no puede depender de un disco sin copia.                                    |
 
 El resto de la reconstrucción de seguridad (F1.5, F2.5, F2.6 y la app móvil) sigue en `PROCESO_DE_RECONSTRUCCION.md`. No forma parte de este cobro.
