@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-22 (cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-11-26 (cuatro plantillas de negocio completas: punto de venta de mostrador y de restaurante, inventario y compras, agenda de salón; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -794,6 +794,29 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 **Pendiente / notas**
 - Las cifras, nombres y direcciones son de ejemplo. El rastreo, el cupo y la reserva de hotel son de demostración (no llaman a la API).
+
+### 2026-11-26: Sesión · Cuatro plantillas de negocio completas
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): plantillas muy detalladas, distintas y completas, "como un punto de venta completo".
+- Punto de venta de mostrador, punto de venta de restaurante (mesas, comanda y cocina), administración de inventario y compras, y agenda y cobro de salón. Cálculos de dinero en `src/lib/posCalc.ts` con pruebas, alta en `offerings.ts` (web y POS), galería, `TemplateMockup` y miniaturas.
+
+**Hecho**
+- Cuatro apps completas en `omniserv-web/src/views`, cada una con su propia identidad y varias pantallas:
+  - `PosMostrador` (Abarrotes La Esquina, IBM Plex): lector de códigos y búsqueda (F2), productos por pieza y por kilo, descuento por línea y general, ventas en espera, cliente, cobro en efectivo con billetes sugeridos y cambio, tarjeta, transferencia, mixto o a crédito con límite; ticket imprimible; ventas del turno con cancelación que regresa la mercancía; caja con entradas y retiros, efectivo esperado y conteo por denominación; productos con precio editable, margen y por resurtir.
+  - `PosRestaurante` (Brasa, oscuro con Bricolage Grotesque): plano de mesas por área con estado en vivo, abrir mesa con comensales y mesero, comanda por comensal con términos, extras, "sin" y nota, pantalla de cocina y barra con tiempos (ámbar a 10 min, rojo a 15), cuenta única, por comensal o en partes iguales, propina y cobro por parte; resumen por mesero y lo más pedido.
+  - `InventarioAdmin` (Ferretería El Tornillo, Geist): existencias por sucursal, kardex, ajustes y mermas sin dejar negativos, traspasos entre sucursales, pedido sugerido hasta el máximo descontando lo que ya viene, órdenes de compra (borrador, enviada, recepción parcial) con costo promedio ponderado, y proveedores.
+  - `AgendaSalon` (Estudio Ámbar, Instrument Serif): agenda del día por estilista con línea de la hora, alta de cita con aviso de choque y de cierre, cliente nuevo o existente, llegada, no llegó, cobro con productos, descuento y propina, ficha con notas, alergias, fórmula de color e historial, y comisiones por estilista.
+- `src/lib/posCalc.ts`: totales en centavos con IVA incluido, cambio, billetes sugeridos, división exacta de cuentas, propina, costo promedio, margen, conteo de cajón y comisión, con `test/posCalc.test.ts`.
+- Alta en `offerings.ts` (web y POS), galería (vista, categoría y carga diferida), `TemplateMockup` y miniaturas con `scripts/capturar-plantillas.py`.
+- `test/offerings.test.ts` ya fallaba antes de esta sesión (la lista esperada no tenía `editor-sitio` ni `sitio-panaderia`); se actualizó con esas y `pos-restaurante`, que entra con el giro ferretería.
+- Verificado: `pnpm check` 0 errores en web y POS; `pnpm build`; 20 pruebas de Node en verde; 40 comprobaciones con Playwright (cobro con faltante, cambio, crédito sin cliente, mixto con tarjeta mayor al total, cancelación, comanda a cocina, cuenta por comensal con efectivo insuficiente, recepción parcial, traspaso, ajuste negativo bloqueado, choque de citas, cobro de salón $506) sin errores de página; sin desborde a 390 px.
+- Corregido durante la prueba: el detalle de la cita se reabría tras cobrar; el aviso de comanda decía "0 platillos"; en celular el catálogo del POS y el inventario se salían de la pantalla.
+
+**Pendiente / notas**
+- Datos de ejemplo; nada llama a la API. Conectarlas al backend real (ventas, inventario, citas) sería tarea aparte.
+
+**Commit:** `feat(web): cuatro plantillas de negocio completas (punto de venta de mostrador y de restaurante, inventario y compras, agenda de salón)`
 
 ## 7. Cómo verificar cada fase
 

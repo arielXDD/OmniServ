@@ -97,7 +97,7 @@ test('el plan personalizado no hereda el descuento del giro', () => {
 test('las plantillas disponibles son las que cubre el pago', () => {
   const paid = selectionForVertical('ferreteria');
   const names = templatesForPayment(paid, null).map((item) => item.id).sort();
-  assert.deepEqual(names, ['ferreteria', 'inventario-movil', 'menu-qr', 'mostrador', 'refaccionaria', 'tienda-ecommerce'].sort());
+  assert.deepEqual(names, ['editor-sitio', 'ferreteria', 'inventario-movil', 'menu-qr', 'mostrador', 'pos-restaurante', 'refaccionaria', 'sitio-panaderia', 'tienda-ecommerce'].sort());
 });
 
 test('el plan personalizado entra como plantilla propia', () => {

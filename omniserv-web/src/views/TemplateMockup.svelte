@@ -8,6 +8,10 @@
 
   const urls: Record<string, string> = {
     'tablero-dueno': 'panel.omniserv.app/hoy',
+    'pos-mostrador': 'pos.omniserv.app/caja-1',
+    'pos-restaurante': 'pos.omniserv.app/salon',
+    'inventario-admin': 'panel.omniserv.app/inventario',
+    'agenda-salon': 'panel.omniserv.app/agenda',
     'compras-prov': 'panel.omniserv.app/compras',
     'personal-turnos': 'panel.omniserv.app/turnos',
     'listas-precio': 'panel.omniserv.app/precios',

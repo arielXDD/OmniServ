@@ -608,6 +608,10 @@ const businessTemplates: Template[] = [
     summary: 'App móvil y terminal de mano para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras.',
     requires: ['inventario'],
   },
+  { id: 'pos-mostrador', name: 'Punto de venta de mostrador', side: 'negocio', summary: 'Venta completa en caja: lector de códigos, descuentos, ventas en espera, cobro mixto o a crédito, ticket, cancelaciones y corte con conteo del cajón.', requires: ['caja', 'inventario', 'clientes', 'reportes'] },
+  { id: 'pos-restaurante', name: 'Punto de venta de restaurante', side: 'negocio', summary: 'Plano de mesas, comanda por comensal con términos y extras, pantalla de cocina y barra, cuenta dividida con propina y resumen del día.', requires: ['caja', 'reportes'] },
+  { id: 'inventario-admin', name: 'Inventario y compras', side: 'negocio', summary: 'Existencias por sucursal, kardex, ajustes y traspasos, pedido sugerido, órdenes de compra con recepción parcial y costo promedio.', requires: ['inventario', 'compras', 'sucursales', 'traspasos', 'reorden'] },
+  { id: 'agenda-salon', name: 'Agenda y cobro de salón', side: 'negocio', summary: 'Agenda del día por estilista con choque de horarios, llegada, cobro de servicios y productos, ficha del cliente y comisiones.', requires: ['agenda', 'caja', 'clientes'] },
 ];
 
 export const templates: Template[] = [

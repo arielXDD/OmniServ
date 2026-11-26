@@ -12,7 +12,7 @@
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'pos-mostrador-preview' | 'pos-restaurante-preview' | 'inventario-admin-preview' | 'agenda-salon-preview' | 'arma-tu-plan';
   // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
@@ -39,6 +39,54 @@
       badge: 'APP MÓVIL',
       type: 'interactive',
       target: 'inventario-movil-preview' as ViewMode
+    },
+    {
+      id: 'pos-mostrador',
+      name: 'Punto de venta de mostrador',
+      side: 'negocio' as const,
+      surface: 'web' as const,
+      summary: 'Venta completa en caja: lector de códigos, descuentos, ventas en espera, cobro mixto o a crédito, ticket, cancelaciones y corte con conteo del cajón.',
+      planIncluded: '',
+      features: ['Lector de códigos y búsqueda (F2)', 'Cobro en efectivo, tarjeta, mixto o a crédito', 'Ticket imprimible y cancelación con devolución a stock', 'Corte de caja por denominación'],
+      badge: 'APP COMPLETA',
+      type: 'interactive',
+      target: 'pos-mostrador-preview' as ViewMode
+    },
+    {
+      id: 'pos-restaurante',
+      name: 'Punto de venta de restaurante',
+      side: 'negocio' as const,
+      surface: 'web' as const,
+      summary: 'Plano de mesas, comanda por comensal con términos y extras, pantalla de cocina y barra, cuenta dividida con propina y resumen del día.',
+      planIncluded: '',
+      features: ['Plano de mesas con estado en vivo', 'Modificadores y notas por platillo', 'Pantalla de cocina con tiempos', 'Dividir por comensal o en partes iguales'],
+      badge: 'APP COMPLETA',
+      type: 'interactive',
+      target: 'pos-restaurante-preview' as ViewMode
+    },
+    {
+      id: 'inventario-admin',
+      name: 'Inventario y compras',
+      side: 'negocio' as const,
+      surface: 'web' as const,
+      summary: 'Existencias por sucursal, kardex, ajustes y traspasos, pedido sugerido, órdenes de compra con recepción parcial y costo promedio.',
+      planIncluded: '',
+      features: ['Existencia por sucursal y kardex', 'Ajustes, mermas y traspasos', 'Pedido sugerido hasta el máximo', 'Recepción parcial con costo promedio'],
+      badge: 'APP COMPLETA',
+      type: 'interactive',
+      target: 'inventario-admin-preview' as ViewMode
+    },
+    {
+      id: 'agenda-salon',
+      name: 'Agenda y cobro de salón',
+      side: 'negocio' as const,
+      surface: 'web' as const,
+      summary: 'Agenda del día por estilista con choque de horarios, llegada, cobro de servicios y productos, ficha del cliente y comisiones.',
+      planIncluded: '',
+      features: ['Agenda por estilista y hora', 'Aviso de choque de horario', 'Cobro con productos y propina', 'Comisiones por estilista'],
+      badge: 'APP COMPLETA',
+      type: 'interactive',
+      target: 'agenda-salon-preview' as ViewMode
     },
     ...negocioStudioCards.map((card) => ({
       ...card,
@@ -323,6 +371,10 @@
 
   const categoryById: Record<string, 'comercio' | 'servicios' | 'ventas' | 'digital'> = {
     'inventario-movil': 'comercio',
+    'pos-mostrador': 'ventas',
+    'pos-restaurante': 'servicios',
+    'inventario-admin': 'comercio',
+    'agenda-salon': 'servicios',
     'cobro-piso': 'ventas',
     'agenda-staff': 'servicios',
     'ruta-reparto': 'digital',
@@ -372,6 +424,10 @@
     'tu-cuenta-preview': () => import('./PortalCliente.svelte'),
     'taller-preview': () => import('./RecepcionTaller.svelte'),
     'inventario-movil-preview': () => import('./GestorInventarioMovil.svelte'),
+    'pos-mostrador-preview': () => import('./PosMostrador.svelte'),
+    'pos-restaurante-preview': () => import('./PosRestaurante.svelte'),
+    'inventario-admin-preview': () => import('./InventarioAdmin.svelte'),
+    'agenda-salon-preview': () => import('./AgendaSalon.svelte'),
     'arma-tu-plan': () => import('./Contratar.svelte'),
   };
 
