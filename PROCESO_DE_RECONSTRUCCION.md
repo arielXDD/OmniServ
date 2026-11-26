@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-26 (agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-11-26 (punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -871,6 +871,29 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Sin API: datos de ejemplo. La hora del salón sigue fija en 12:40. Los nombres de proveedores, clientas y negocios son ficticios.
 
 **Commit:** `feat(web): agenda de salón e inventario con diseño de alta gama`
+
+### 2026-11-26: Sesión · Punto de venta de restaurante con diseño de alta gama
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): rehacer `PosRestaurante` con diseño profesional, moderno, minimalista y de alta gama, conservando los casos de uso (plano con sillas, tiempos y marchar, agotados, cocina, cuenta dividida) y la personalización.
+- Tema oscuro por defecto (se trabaja con luz baja en el salón), plano arquitectónico, mesero activo con "Mis mesas", reservaciones próximas, cocina con barra de tiempo, cuenta por partes y cierre con ventas por hora.
+
+**Hecho**
+- `PosRestaurante` reescrita: grafito cálido con acento champaña; Newsreader para mesas, platillos y totales sobre Manrope.
+  - Riel con secciones y el mesero en turno.
+  - Plano arquitectónico sobre retícula de puntos con salón, terraza y barra con bancos; las sillas se llenan con la gente sentada. Cada mesa muestra su tiempo, el color de su estado y un punto con el color de su mesero. Las reservadas muestran la hora con contorno punteado.
+  - Interruptor "Solo mis mesas", indicadores de cubiertos, mesas, dinero en mesas y platillos en cocina, la lista "Atender ahora" y las reservaciones con botón para sentar.
+  - Hoja de la mesa: carta con descripción, línea de puntos y precio, búsqueda, tiempos y comensales. La orden va agrupada por tiempo con el estado de cada platillo y el botón "Marchar".
+  - Cocina con comandas, barra de tiempo (ámbar a los 10 min, rojo a los 15), "En espera" y el tablero de agotados.
+  - Cuenta en dos paneles con ticket impreso; cierre con venta por hora, meseros y lo que más salió.
+- En esta plantilla el selector de tema manda: "Claro" invierte la paleta oscura por defecto.
+- Miniatura regenerada.
+- Verificado: `pnpm check` 0 errores, `pnpm build`, 20 pruebas de Node y 20 comprobaciones con Playwright sobre el build: mis mesas, sentar reservación, total $670, entradas que marchan y fuerte en espera, agotados desde cocina, marchar, cuenta en 5 partes con efectivo insuficiente, liberar mesa, cierre $5,197, personalización y tema claro. Sin errores de página y sin desborde a 390 y 1024 px.
+
+**Pendiente / notas**
+- Datos de ejemplo y sin API. En celular el plano se desplaza de lado.
+
+**Commit:** `feat(web): punto de venta de restaurante con diseño de alta gama`
 
 ## 7. Cómo verificar cada fase
 
