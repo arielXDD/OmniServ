@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-26 (las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-11-26 (agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -840,6 +840,37 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Siguen con datos de ejemplo y sin API. La báscula, la terminal y el WhatsApp son simulados. La hora de la agenda del salón está fija en 12:40 para que la demostración tenga sentido a cualquier hora.
 
 **Commit:** `feat(web): rediseño de las plantillas de negocio con casos de uso reales y personalización`
+
+### 2026-11-26: Sesión · Agenda de salón e inventario con diseño de alta gama
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): `AgendaSalon` e `InventarioAdmin` se ven básicos; rehacerlos por completo con diseño profesional y de alta gama, conservando los casos de uso reales y la personalización.
+- Salón: barra lateral, semana con citas por día, calendario vertical por estilista con pose intercalada, panel del día (ingreso esperado, ocupación por estilista, sin cita, por confirmar) y ficha de la cita, caja de cobro, clientes y equipo.
+- Inventario: barra lateral, resumen con indicadores y tendencias, reabastecer con fotos y cobertura, productos con ficha y gráfica de ventas, pedidos con línea de estado, recepción, conteo y proveedores con cumplimiento.
+
+**Hecho**
+- `AgendaSalon` reescrita: porcelana y bronce, DM Serif para nombres y cifras sobre Hanken Grotesk.
+  - Barra lateral con la foto del salón y la semana con carga de citas por día.
+  - Calendario vertical por estilista con barra de ocupación. La cita que entra en la pose de otra se dibuja intercalada; la pose va rayada.
+  - Línea de la hora, puntos de WhatsApp sin confirmar y avisos de alergia.
+  - Panel derecho contextual: sin selección muestra cobrado contra agendado, ocupación por estilista, sin cita con el hueco sugerido y por confirmar; con una cita muestra la ficha (visitas, gasto, notas, fórmula) y las acciones de llegada, silla y cobro.
+  - Caja en dos paneles: productos en tarjetas, descuento y un ticket oscuro con propina y forma de pago.
+  - Clientes en tabla con próxima cita y ficha lateral con historial en línea de tiempo; equipo con anillo de ocupación y lo que se paga a cada quien.
+- `InventarioAdmin` reescrita: grafito con naranja de seguridad, Outfit para cifras sobre Geist.
+  - Barra lateral con selector de sucursal, contadores y la foto del almacén.
+  - Resumen con cuatro indicadores (dos con tendencia en SVG), reabastecer con cobertura, gráfica de dona por categoría, llegadas y movimientos.
+  - Productos con ícono de categoría, reparto por sucursal, margen y tendencia de 30 días; ficha lateral con gráfica de barras, traspaso y movimientos.
+  - Pedidos con línea de estado y la vista previa del mensaje de WhatsApp.
+  - Recepción con lista de revisión y progreso; conteo a ciegas con progreso; proveedores con porcentaje de surtido completo y de entregas a tiempo.
+- Llaves de guardado nuevas (`.v2`) para que diseños personalizados viejos no se mezclen con el nuevo.
+- Miniaturas regeneradas (misma medida que `scripts/capturar-plantillas.py`).
+- Verificado: `pnpm check` 0 errores, `pnpm build` y 20 pruebas de Node.
+- Verificado también con 35 comprobaciones en Playwright sobre el build, servido desde el propio Playwright porque el servidor de desarrollo se detuvo por falta de memoria. Cubren pose intercalada, cobrado $1,700, sin cita al hueco, cita por clic a las 14:30 con choque a las 13:00, caja de $621 y $558.90 con descuento, recordatorio, días de la semana, pedido por caja, WhatsApp, alza de costo con precio $2,067.50, traspaso, conteo, sucursal Norte, personalización y tema oscuro. Sin errores de página y sin desborde a 390 y 1024 px.
+
+**Pendiente / notas**
+- Sin API: datos de ejemplo. La hora del salón sigue fija en 12:40. Los nombres de proveedores, clientas y negocios son ficticios.
+
+**Commit:** `feat(web): agenda de salón e inventario con diseño de alta gama`
 
 ## 7. Cómo verificar cada fase
 
