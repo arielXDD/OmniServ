@@ -608,10 +608,10 @@ const businessTemplates: Template[] = [
     summary: 'App móvil y terminal de mano para recepciones, mermas, auditoría de anaquel y escaneo de códigos de barras.',
     requires: ['inventario'],
   },
-  { id: 'pos-mostrador', name: 'Punto de venta de mostrador', side: 'negocio', summary: 'Venta completa en caja: lector de códigos, descuentos, ventas en espera, cobro mixto o a crédito, ticket, cancelaciones y corte con conteo del cajón.', requires: ['caja', 'inventario', 'clientes', 'reportes'] },
-  { id: 'pos-restaurante', name: 'Punto de venta de restaurante', side: 'negocio', summary: 'Plano de mesas, comanda por comensal con términos y extras, pantalla de cocina y barra, cuenta dividida con propina y resumen del día.', requires: ['caja', 'reportes'] },
-  { id: 'inventario-admin', name: 'Inventario y compras', side: 'negocio', summary: 'Existencias por sucursal, kardex, ajustes y traspasos, pedido sugerido, órdenes de compra con recepción parcial y costo promedio.', requires: ['inventario', 'compras', 'sucursales', 'traspasos', 'reorden'] },
-  { id: 'agenda-salon', name: 'Agenda y cobro de salón', side: 'negocio', summary: 'Agenda del día por estilista con choque de horarios, llegada, cobro de servicios y productos, ficha del cliente y comisiones.', requires: ['agenda', 'caja', 'clientes'] },
+  { id: 'pos-mostrador', name: 'Punto de venta de mostrador', side: 'negocio', summary: 'Caja de abarrotes pensada para escanear rápido: multiplicador 3*, báscula, consulta de precio, fiado con límite y cobro con billetes y cambio.', requires: ['caja', 'inventario', 'clientes', 'reportes'] },
+  { id: 'pos-restaurante', name: 'Punto de venta de restaurante', side: 'negocio', summary: 'Plano con las sillas ocupadas, orden por comensal y por tiempos, cocina que sabe qué marchar y qué se acabó, y cuenta dividida.', requires: ['caja', 'reportes'] },
+  { id: 'inventario-admin', name: 'Inventario y compras', side: 'negocio', summary: 'Lo que se acaba antes de que llegue el surtido, pedidos en múltiplos de caja por WhatsApp, recepción contra la orden y conteo a ciegas.', requires: ['inventario', 'compras', 'sucursales', 'traspasos', 'reorden'] },
+  { id: 'agenda-salon', name: 'Agenda y cobro de salón', side: 'negocio', summary: 'Línea del día por estilista con el tiempo de pose libre, fila de quienes llegan sin cita, confirmación por WhatsApp, cobro y comisiones.', requires: ['agenda', 'caja', 'clientes'] },
 ];
 
 export const templates: Template[] = [

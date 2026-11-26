@@ -1,923 +1,794 @@
 <script lang="ts">
-  import {
-    ArrowLeft, Search, ShoppingCart, Receipt, Wallet, Package, Plus, Minus, Trash2, X, Pause, Play,
-    User, Banknote, CreditCard, ArrowRightLeft, Layers, Printer, Check, RotateCcw, Percent, AlertTriangle,
-    ArrowDownToLine, ArrowUpFromLine,
-  } from 'lucide-svelte';
+  import { ArrowLeft, ScanLine, Search, Scale, Trash2, Minus, Plus, X, Check, Pause, Printer, Tag, BookUser, Calculator } from 'lucide-svelte';
+  import StudioPanel from '../lib/StudioPanel.svelte';
+  import { loadLook, saveLook, lookStyle, lookData, appLook, isDarkPaper, type Look } from '../lib/studioLook';
   import { money } from '../lib/format';
-  import { totals, change, quickCash, countCents, marginPct, toCents, lineCents, type Line } from '../lib/posCalc';
+  import { totals, countCents, toCents, lineCents } from '../lib/posCalc';
 
-  // Plantilla "Punto de venta de mostrador": vender, cobrar, ticket, ventas del turno, caja y productos.
-  // Productos, clientes y ventas son de ejemplo; nada sale del navegador.
+  // Plantilla "Punto de venta de mostrador" pensada como en una tienda de abarrotes real: el cajero escanea,
+  // multiplica con "3*", pesa en báscula lo que no trae código, consulta precios, fía a clientes conocidos
+  // y cobra con billetes. Productos, clientes y ventas son de ejemplo; nada sale del navegador.
   let { onBack }: { onBack: () => void } = $props();
   const m = (c: number) => money(c / 100);
 
-  type Product = { code: string; name: string; cat: string; price: number; cost: number; stock: number; min: number; unit: 'pza' | 'kg' };
+  const featureCatalog = [
+    { id: 'rapidas', label: 'Teclas rápidas y báscula' },
+    { id: 'verificador', label: 'Consulta de precio' },
+    { id: 'fiado', label: 'Ventas a fiado' },
+    { id: 'tarjeta', label: 'Cobro con tarjeta y transferencia' },
+  ];
+  const storageKey = 'omniserv.plantilla.pos-mostrador';
+  const defaultLook: Look = {
+    font: 'spacegrotesk', palette: 'custom', ink: '#151515', paper: '#eceee9', accent: '#f4cf1d',
+    radius: 6, mode: 'lista', theme: 'claro', density: 'comodo', buttons: 'relleno', shadow: 'plano',
+    businessName: 'Abarrotes La Esquina', tagline: 'Caja 1', logo: '', cover: '',
+    features: { rapidas: true, verificador: true, fiado: true, tarjeta: true },
+  };
+  let look = $state<Look>(loadLook(storageKey, defaultLook));
+  $effect(() => saveLook(storageKey, look));
+  const on = (id: string) => look.features[id] !== false;
+  function resetLook() { localStorage.removeItem(storageKey); look = { ...defaultLook }; }
+  const L = $derived(appLook(look, look.theme === 'oscuro' || isDarkPaper(look.paper)));
+
+  // ——— Catálogo ———
+  type Product = { code: string; name: string; price: number; stock: number; unit: 'pza' | 'kg'; key?: string };
   let products = $state<Product[]>([
-    { code: '7501055300846', name: 'Refresco de cola 600 ml', cat: 'Bebidas', price: 2200, cost: 1320, stock: 48, min: 24, unit: 'pza' },
-    { code: '7501055310883', name: 'Agua natural 1.5 L', cat: 'Bebidas', price: 1800, cost: 950, stock: 36, min: 12, unit: 'pza' },
-    { code: '7501000111206', name: 'Jugo de naranja 1 L', cat: 'Bebidas', price: 3400, cost: 2100, stock: 14, min: 10, unit: 'pza' },
-    { code: '7501020565911', name: 'Leche entera 1 L', cat: 'Lácteos', price: 2900, cost: 2050, stock: 30, min: 18, unit: 'pza' },
-    { code: '7501020540666', name: 'Yogur natural 900 g', cat: 'Lácteos', price: 4600, cost: 3000, stock: 9, min: 8, unit: 'pza' },
-    { code: '2000000000015', name: 'Queso panela', cat: 'Lácteos', price: 15800, cost: 10400, stock: 6.5, min: 3, unit: 'kg' },
-    { code: '7501000912345', name: 'Pan de caja grande', cat: 'Panadería', price: 4900, cost: 3300, stock: 18, min: 10, unit: 'pza' },
-    { code: '2000000000022', name: 'Bolillo', cat: 'Panadería', price: 300, cost: 140, stock: 120, min: 40, unit: 'pza' },
-    { code: '2000000000039', name: 'Tortilla de maíz', cat: 'Panadería', price: 2400, cost: 1500, stock: 22, min: 10, unit: 'kg' },
-    { code: '2000000000046', name: 'Jitomate saladet', cat: 'Frutas y verduras', price: 3200, cost: 1900, stock: 15.5, min: 8, unit: 'kg' },
-    { code: '2000000000053', name: 'Aguacate Hass', cat: 'Frutas y verduras', price: 7800, cost: 5200, stock: 7, min: 6, unit: 'kg' },
-    { code: '2000000000060', name: 'Plátano', cat: 'Frutas y verduras', price: 2600, cost: 1400, stock: 12, min: 6, unit: 'kg' },
-    { code: '7501008042953', name: 'Arroz 1 kg', cat: 'Abarrotes', price: 3200, cost: 2200, stock: 25, min: 12, unit: 'pza' },
-    { code: '7501008042960', name: 'Frijol negro 1 kg', cat: 'Abarrotes', price: 4100, cost: 2900, stock: 3, min: 12, unit: 'pza' },
-    { code: '7501052400123', name: 'Aceite vegetal 1 L', cat: 'Abarrotes', price: 4500, cost: 3200, stock: 16, min: 8, unit: 'pza' },
-    { code: '7501059274533', name: 'Atún en agua 140 g', cat: 'Abarrotes', price: 2350, cost: 1500, stock: 40, min: 20, unit: 'pza' },
-    { code: '7501030411130', name: 'Café soluble 120 g', cat: 'Abarrotes', price: 9800, cost: 6900, stock: 0, min: 6, unit: 'pza' },
-    { code: '7501058611117', name: 'Detergente en polvo 1 kg', cat: 'Limpieza', price: 4300, cost: 2900, stock: 20, min: 8, unit: 'pza' },
-    { code: '7501058619991', name: 'Papel higiénico 4 rollos', cat: 'Limpieza', price: 3800, cost: 2500, stock: 28, min: 12, unit: 'pza' },
-    { code: '7501058612220', name: 'Cloro 1 L', cat: 'Limpieza', price: 2100, cost: 1200, stock: 11, min: 8, unit: 'pza' },
-    { code: '7501011143201', name: 'Papas fritas 45 g', cat: 'Botanas', price: 1900, cost: 1150, stock: 54, min: 24, unit: 'pza' },
-    { code: '7501011143218', name: 'Galletas de avena', cat: 'Botanas', price: 2800, cost: 1750, stock: 19, min: 12, unit: 'pza' },
-    { code: '7501011143225', name: 'Chocolate de leche', cat: 'Botanas', price: 1700, cost: 950, stock: 33, min: 12, unit: 'pza' },
-    { code: '7501011199887', name: 'Cacahuate japonés 100 g', cat: 'Botanas', price: 1500, cost: 850, stock: 5, min: 12, unit: 'pza' },
+    { code: '7501055300846', name: 'Refresco de cola 600 ml', price: 2200, stock: 48, unit: 'pza' },
+    { code: '7501055310883', name: 'Agua natural 1.5 L', price: 1800, stock: 36, unit: 'pza' },
+    { code: '7501020565911', name: 'Leche entera 1 L', price: 2900, stock: 30, unit: 'pza' },
+    { code: '7501020540666', name: 'Yogur natural 900 g', price: 4600, stock: 9, unit: 'pza' },
+    { code: '7501000912345', name: 'Pan de caja grande', price: 4900, stock: 18, unit: 'pza' },
+    { code: '7501008042953', name: 'Arroz 1 kg', price: 3200, stock: 25, unit: 'pza' },
+    { code: '7501008042960', name: 'Frijol negro 1 kg', price: 4100, stock: 3, unit: 'pza' },
+    { code: '7501052400123', name: 'Aceite vegetal 1 L', price: 4500, stock: 16, unit: 'pza' },
+    { code: '7501059274533', name: 'Atún en agua 140 g', price: 2350, stock: 40, unit: 'pza' },
+    { code: '7501030411130', name: 'Café soluble 120 g', price: 9800, stock: 0, unit: 'pza' },
+    { code: '7501058611117', name: 'Detergente en polvo 1 kg', price: 4300, stock: 20, unit: 'pza' },
+    { code: '7501058619991', name: 'Papel higiénico 4 rollos', price: 3800, stock: 28, unit: 'pza' },
+    { code: '7501011143201', name: 'Papas fritas 45 g', price: 1900, stock: 54, unit: 'pza' },
+    { code: '7501011143225', name: 'Chocolate de leche', price: 1700, stock: 33, unit: 'pza' },
+    { code: 'B01', name: 'Bolillo', price: 300, stock: 120, unit: 'pza', key: 'Bolillo' },
+    { code: 'B02', name: 'Concha', price: 900, stock: 40, unit: 'pza', key: 'Concha' },
+    { code: 'G01', name: 'Tortilla de maíz', price: 2400, stock: 22, unit: 'kg', key: 'Tortilla' },
+    { code: 'G02', name: 'Huevo blanco', price: 4600, stock: 30, unit: 'kg', key: 'Huevo' },
+    { code: 'G03', name: 'Jitomate saladet', price: 3200, stock: 15.5, unit: 'kg', key: 'Jitomate' },
+    { code: 'G04', name: 'Queso fresco', price: 15800, stock: 6.5, unit: 'kg', key: 'Queso' },
+    { code: 'G05', name: 'Aguacate Hass', price: 7800, stock: 7, unit: 'kg', key: 'Aguacate' },
+    { code: 'B03', name: 'Hielo 5 kg', price: 3500, stock: 12, unit: 'pza', key: 'Hielo' },
   ]);
-  const cats = ['Todo', ...new Set(products.map((p) => p.cat))];
-  const byCode = (code: string) => products.find((p) => p.code === code)!;
+  const byCode = (c: string) => products.find((p) => p.code === c)!;
+  const quickKeys = $derived(products.filter((p) => p.key));
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const qtyText = (q: number, u: string) => (u === 'kg' ? `${q.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg` : `${q}`);
 
-  type Customer = { id: string; name: string; rfc?: string; creditCents: number; owedCents: number };
-  const customers = $state<Customer[]>([
-    { id: 'pg', name: 'Público en general', creditCents: 0, owedCents: 0 },
-    { id: 'c1', name: 'Doña Lupita Herrera', creditCents: 150000, owedCents: 42000 },
-    { id: 'c2', name: 'Cocina Económica El Sabor', rfc: 'CES180512KJ4', creditCents: 500000, owedCents: 128500 },
-    { id: 'c3', name: 'Martín Salgado', creditCents: 0, owedCents: 0 },
-  ]);
+  // ——— Ticket ———
+  type TLine = { id: number; code: string; qty: number };
+  let ticket = $state<TLine[]>([]);
+  let lineSeq = 1;
+  let lastId = $state<number | null>(null);
+  let selectedId = $state<number | null>(null);
+  const tTotals = $derived(totals(ticket.map((l) => ({ priceCents: byCode(l.code).price, qty: l.qty }))));
+  const pieces = $derived(ticket.reduce((s, l) => s + (byCode(l.code).unit === 'pza' ? l.qty : 1), 0));
+  const last = $derived(ticket.find((l) => l.id === lastId) ?? null);
+  const inTicket = (code: string) => ticket.filter((l) => l.code === code).reduce((s, l) => s + l.qty, 0);
 
-  // ——— Venta en curso ———
-  type CartLine = { code: string; qty: number; discountPct: number };
-  let cart = $state<CartLine[]>([]);
-  let globalPct = $state(0);
-  let customerId = $state('pg');
-  let selected = $state<string | null>(null);
-  let query = $state('');
-  let cat = $state('Todo');
-  let notice = $state('');
-  let searchEl: HTMLInputElement | undefined = $state();
+  let notice = $state<{ text: string; tone: 'ok' | 'bad' } | null>(null);
+  function say(text: string, tone: 'ok' | 'bad' = 'bad') { notice = { text, tone }; setTimeout(() => { if (notice?.text === text) notice = null; }, 2600); }
 
-  const customer = $derived(customers.find((c) => c.id === customerId)!);
-  const lines = $derived<Line[]>(cart.map((l) => ({ priceCents: byCode(l.code).price, qty: l.qty, discountPct: l.discountPct })));
-  const t = $derived(totals(lines, globalPct));
-  const units = $derived(cart.reduce((s, l) => s + (byCode(l.code).unit === 'pza' ? l.qty : 1), 0));
-  const shown = $derived(products.filter((p) => {
-    const q = query.trim().toLowerCase();
-    return (cat === 'Todo' || p.cat === cat) && (!q || p.name.toLowerCase().includes(q) || p.code.includes(q));
-  }));
-
-  function flash(text: string) { notice = text; setTimeout(() => { if (notice === text) notice = ''; }, 2600); }
-  const inCart = (code: string) => cart.find((l) => l.code === code)?.qty ?? 0;
-
-  function add(p: Product, qty = p.unit === 'kg' ? 0.5 : 1) {
-    if (inCart(p.code) + qty > p.stock) { flash(`Sin existencia suficiente de ${p.name} (quedan ${p.stock} ${p.unit}).`); return; }
-    const l = cart.find((x) => x.code === p.code);
-    if (l) l.qty = round3(l.qty + qty); else cart.push({ code: p.code, qty, discountPct: 0 });
-    selected = p.code;
+  function add(p: Product, qty: number) {
+    if (inTicket(p.code) + qty > p.stock) { say(p.stock <= 0 ? `${p.name} está agotado.` : `Solo quedan ${qtyText(p.stock, p.unit)} de ${p.name}.`); return; }
+    // Las piezas se acumulan en su renglón; cada pesada es un renglón propio, como en el ticket impreso.
+    const same = p.unit === 'pza' ? ticket.find((l) => l.code === p.code) : undefined;
+    if (same) { same.qty = r3(same.qty + qty); lastId = same.id; }
+    else { const id = lineSeq++; ticket.push({ id, code: p.code, qty }); lastId = id; }
+    selectedId = null;
   }
-  const round3 = (n: number) => Math.round(n * 1000) / 1000;
-  function step(l: CartLine, dir: 1 | -1) {
+  function bump(l: TLine, d: 1 | -1) {
     const p = byCode(l.code);
-    const s = p.unit === 'kg' ? 0.25 : 1;
-    if (dir > 0 && l.qty + s > p.stock) { flash(`Solo hay ${p.stock} ${p.unit} de ${p.name}.`); return; }
-    l.qty = round3(l.qty + dir * s);
-    if (l.qty <= 0) remove(l.code);
+    if (d > 0 && inTicket(p.code) + 1 > p.stock) { say(`Solo quedan ${p.stock} de ${p.name}.`); return; }
+    l.qty = r3(l.qty + d);
+    if (l.qty <= 0) drop(l.id);
   }
-  function setQty(l: CartLine, v: string) {
-    const p = byCode(l.code);
-    const n = Number(v.replace(',', '.'));
-    if (!Number.isFinite(n) || n <= 0) return;
-    l.qty = round3(Math.min(n, p.stock));
-  }
-  function remove(code: string) { cart = cart.filter((l) => l.code !== code); if (selected === code) selected = null; }
-  function clearSale() { cart = []; globalPct = 0; customerId = 'pg'; selected = null; }
+  function drop(id: number) { ticket = ticket.filter((l) => l.id !== id); if (selectedId === id) selectedId = null; if (lastId === id) lastId = ticket.at(-1)?.id ?? null; }
 
-  // Enter en el buscador: si es un código exacto (lector de barras) o hay un solo resultado, se agrega.
-  function onSearchKey(e: KeyboardEvent) {
+  // ——— Captura: escáner, "3*" y búsqueda por nombre ———
+  let entry = $state('');
+  let mult = $state(1);
+  let checking = $state(false);
+  let checked = $state<Product | null>(null);
+  let hi = $state(0);
+  let inputEl: HTMLInputElement | undefined = $state();
+  const parsed = $derived.by(() => {
+    const mt = /^(\d+(?:[.,]\d+)?)\s*\*\s*(.*)$/.exec(entry.trim());
+    return mt ? { n: Number(mt[1].replace(',', '.')), rest: mt[2] } : { n: 0, rest: entry.trim() };
+  });
+  const matches = $derived(parsed.rest.length >= 2 && !/^\d{4,}$/.test(parsed.rest)
+    ? products.filter((p) => p.name.toLowerCase().includes(parsed.rest.toLowerCase())).slice(0, 6) : []);
+
+  function take(p: Product) {
+    entry = ''; hi = 0;
+    if (checking) { checked = p; checking = false; return; }
+    if (p.unit === 'kg') { openScale(p); return; }
+    add(p, mult); mult = 1;
+  }
+  function onEntryKey(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && matches.length) { e.preventDefault(); hi = (hi + 1) % matches.length; return; }
+    if (e.key === 'ArrowUp' && matches.length) { e.preventDefault(); hi = (hi - 1 + matches.length) % matches.length; return; }
+    if (e.key === 'Escape') { entry = ''; mult = 1; checking = false; return; }
     if (e.key !== 'Enter') return;
-    const q = query.trim();
-    const exact = products.find((p) => p.code === q);
-    const pick = exact ?? (shown.length === 1 ? shown[0] : null);
-    if (pick) { if (pick.stock > 0) add(pick); else flash(`${pick.name} está agotado.`); query = ''; }
-    else if (q) flash(`No encontré "${q}". Prueba con parte del nombre o el código.`);
+    const { n, rest } = parsed;
+    if (n && !rest) { mult = n; entry = ''; return; }
+    if (n) mult = n;
+    const exact = products.find((p) => p.code === rest);
+    if (exact) take(exact);
+    else if (matches.length) take(matches[hi] ?? matches[0]);
+    else if (rest) { say(`No hay ningún producto con "${rest}". Prueba con parte del nombre.`); entry = ''; }
   }
   function onKey(e: KeyboardEvent) {
-    if (dialog) { if (e.key === 'Escape') dialog = null; return; }
-    if (e.key === 'F2' || (e.key === '/' && document.activeElement?.tagName !== 'INPUT')) { e.preventDefault(); tab = 'vender'; searchEl?.focus(); }
-    if (e.key === 'F12' && tab === 'vender' && cart.length) { e.preventDefault(); openPay(); }
+    if (scale || paying || picking || receipt) return;
+    if (e.key === 'F4' && on('verificador')) { e.preventDefault(); checking = !checking; checked = null; inputEl?.focus(); }
+    if (e.key === 'F12' && ticket.length) { e.preventDefault(); openPay(); }
+    if (e.key === 'Delete' && selectedId) drop(selectedId);
   }
 
-  // ——— Ventas en espera ———
-  type Parked = { id: number; cart: CartLine[]; globalPct: number; customerId: string; at: string };
-  let parked = $state<Parked[]>([]);
-  let parkSeq = 1;
-  function park() {
-    if (!cart.length) return;
-    parked.push({ id: parkSeq++, cart: cart.map((l) => ({ ...l })), globalPct, customerId, at: now() });
-    clearSale();
-    flash('Venta en espera. Retómala desde "En espera".');
+  // ——— Báscula ———
+  let scale = $state<Product | null>(null);
+  let grams = $state('');
+  let reading = $state(false);
+  function openScale(p: Product) { scale = p; grams = ''; readScale(); }
+  // Simula la lectura del puerto serie de la báscula: el peso se asienta en medio segundo.
+  function readScale() {
+    reading = true;
+    const target = Math.round((0.35 + Math.random() * 1.3) * 1000) / 1000;
+    let i = 0;
+    const h = setInterval(() => {
+      i++;
+      grams = String(Math.round(target * 1000 * (i < 6 ? 0.7 + i * 0.05 + Math.random() * 0.04 : 1)));
+      if (i >= 6) { clearInterval(h); reading = false; }
+    }, 90);
   }
-  function resume(p: Parked) {
-    if (cart.length) park();
-    cart = p.cart; globalPct = p.globalPct; customerId = p.customerId;
-    parked = parked.filter((x) => x.id !== p.id);
-    dialog = null;
-  }
-  const now = () => new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  const kg = $derived(Math.max(0, Number(grams) || 0) / 1000);
+  function confirmScale() { if (!scale || kg <= 0) return; add(scale, r3(kg)); scale = null; inputEl?.focus(); }
 
   // ——— Cobro ———
-  type Method = 'efectivo' | 'tarjeta' | 'transferencia' | 'credito';
-  const methodName: Record<Method, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', credito: 'A crédito' };
-  type Pay = { method: Method; cents: number; ref?: string };
-  let dialog = $state<null | 'pagar' | 'espera' | 'cliente' | 'movimiento' | 'cancelar'>(null);
-  let payMode = $state<Method | 'mixto'>('efectivo');
-  let cashText = $state('');
-  let mix = $state({ efectivo: '', tarjeta: '', transferencia: '' });
-  let cardRef = $state('');
-  let payError = $state('');
+  type Method = 'efectivo' | 'tarjeta' | 'transferencia' | 'fiado';
+  const methodName: Record<Method, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado' };
+  const bills = [
+    { c: 2000, label: '$20', tone: '#3f8fa8' }, { c: 5000, label: '$50', tone: '#b4557f' }, { c: 10000, label: '$100', tone: '#c2493d' },
+    { c: 20000, label: '$200', tone: '#4b8a4f' }, { c: 50000, label: '$500', tone: '#4f6b98' }, { c: 100000, label: '$1,000', tone: '#77678e' },
+  ];
+  const coins = [1000, 500, 200, 100, 50];
+  let paying = $state(false);
+  let method = $state<Method>('efectivo');
+  let received = $state(0);
+  let typed = $state('');
+  let payErr = $state('');
+  const got = $derived(typed ? toCents(typed) : received);
+  const changeDue = $derived(got - tTotals.total);
+  function openPay() { if (!ticket.length) return; paying = true; method = 'efectivo'; received = 0; typed = ''; payErr = ''; }
 
-  const cashCents = $derived(toCents(cashText));
-  const mixCents = $derived(toCents(mix.efectivo) + toCents(mix.tarjeta) + toCents(mix.transferencia));
-  const creditLeft = $derived(customer.creditCents - customer.owedCents);
-  const changeCents = $derived(payMode === 'efectivo' ? change(t.total, cashCents) : payMode === 'mixto' ? change(t.total, mixCents) : 0);
-
-  function openPay() {
-    if (!cart.length) return;
-    payMode = 'efectivo'; cashText = ''; mix = { efectivo: '', tarjeta: '', transferencia: '' }; cardRef = ''; payError = '';
-    dialog = 'pagar';
-  }
-
-  function payments(): Pay[] | string {
-    if (payMode === 'efectivo') {
-      if (cashCents < t.total) return `Faltan ${m(t.total - cashCents)}.`;
-      return [{ method: 'efectivo', cents: t.total }];
-    }
-    if (payMode === 'tarjeta' || payMode === 'transferencia') return [{ method: payMode, cents: t.total, ref: cardRef.trim() || undefined }];
-    if (payMode === 'credito') {
-      if (customerId === 'pg') return 'Elige un cliente con crédito para vender a crédito.';
-      if (t.total > creditLeft) return `El crédito disponible de ${customer.name} es ${m(Math.max(creditLeft, 0))}.`;
-      return [{ method: 'credito', cents: t.total }];
-    }
-    const card = toCents(mix.tarjeta), tr = toCents(mix.transferencia), cash = toCents(mix.efectivo);
-    if (card + tr > t.total) return 'Tarjeta y transferencia no pueden pasar del total; el cambio solo se da en efectivo.';
-    if (mixCents < t.total) return `Faltan ${m(t.total - mixCents)}.`;
-    const out: Pay[] = [];
-    if (card) out.push({ method: 'tarjeta', cents: card });
-    if (tr) out.push({ method: 'transferencia', cents: tr });
-    if (cash) out.push({ method: 'efectivo', cents: t.total - card - tr });
-    return out;
-  }
-
-  // ——— Ventas del turno ———
-  type Sale = {
-    folio: number; at: string; customer: string; items: { code: string; name: string; qty: number; unit: string; cents: number }[];
-    totals: ReturnType<typeof totals>; pays: Pay[]; received: number; change: number; cancelled?: string;
-  };
-  const seed = (folio: number, at: string, items: [string, number][], method: Method, cust = 'Público en general'): Sale => {
-    const ls = items.map(([code, qty]) => ({ code, qty }));
-    const tt = totals(ls.map((l) => ({ priceCents: byCode(l.code).price, qty: l.qty })));
-    return {
-      folio, at, customer: cust, totals: tt, pays: [{ method, cents: tt.total }], received: tt.total, change: 0,
-      items: ls.map((l) => ({ code: l.code, name: byCode(l.code).name, qty: l.qty, unit: byCode(l.code).unit, cents: lineCents({ priceCents: byCode(l.code).price, qty: l.qty }) })),
-    };
-  };
+  type Sale = { folio: number; at: string; lines: { name: string; qty: number; unit: string; price: number; cents: number }[]; total: number; base: number; iva: number; method: Method; got: number; change: number; customer?: string; cancelled?: boolean };
+  const hhmm = () => new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  let folio = 3418;
   let sales = $state<Sale[]>([
-    seed(1201, '08:12', [['2000000000022', 10], ['7501020565911', 2]], 'efectivo'),
-    seed(1202, '08:40', [['7501055300846', 4], ['7501011143201', 3]], 'tarjeta'),
-    seed(1203, '09:05', [['2000000000039', 2], ['2000000000046', 1.5], ['2000000000053', 1]], 'efectivo'),
-    seed(1204, '09:31', [['7501008042953', 5], ['7501052400123', 3], ['7501059274533', 12]], 'credito', 'Cocina Económica El Sabor'),
-    seed(1205, '10:02', [['7501058611117', 1], ['7501058619991', 2]], 'transferencia'),
-    seed(1206, '10:20', [['7501000912345', 1], ['7501020540666', 1]], 'efectivo'),
+    { folio: 3412, at: '08:06', lines: [], total: 8650, base: 7457, iva: 1193, method: 'efectivo', got: 10000, change: 1350 },
+    { folio: 3413, at: '08:31', lines: [], total: 23400, base: 20172, iva: 3228, method: 'tarjeta', got: 23400, change: 0 },
+    { folio: 3414, at: '09:02', lines: [], total: 4100, base: 3534, iva: 566, method: 'efectivo', got: 5000, change: 900 },
+    { folio: 3415, at: '09:40', lines: [], total: 31200, base: 26897, iva: 4303, method: 'fiado', got: 31200, change: 0, customer: 'Doña Lupita' },
+    { folio: 3416, at: '10:15', lines: [], total: 12800, base: 11034, iva: 1766, method: 'transferencia', got: 12800, change: 0 },
+    { folio: 3417, at: '10:52', lines: [], total: 6900, base: 5948, iva: 952, method: 'efectivo', got: 20000, change: 13100 },
   ]);
-  let lastSale = $state<Sale | null>(null);
-  let folioSeq = 1207;
-  let salesFilter = $state<'todas' | Method>('todas');
-  let openFolio = $state<number | null>(null);
-  let cancelReason = $state('');
-  const visibleSales = $derived(sales.filter((s) => salesFilter === 'todas' || s.pays.some((p) => p.method === salesFilter)).slice().reverse());
-  const openSale = $derived(sales.find((s) => s.folio === openFolio) ?? null);
+  let receipt = $state<Sale | null>(null);
 
-  function confirmPay() {
-    const pays = payments();
-    if (typeof pays === 'string') { payError = pays; return; }
-    const received = payMode === 'efectivo' ? cashCents : payMode === 'mixto' ? mixCents : t.total;
+  function finish(m2: Method, customer?: string) {
+    if (m2 === 'efectivo' && got < tTotals.total) { payErr = `Faltan ${m(tTotals.total - got)}.`; return; }
     const sale: Sale = {
-      folio: folioSeq++, at: now(), customer: customer.name, totals: t, pays, received, change: Math.max(received - t.total, 0),
-      items: cart.map((l) => {
-        const p = byCode(l.code);
-        return { code: l.code, name: p.name, qty: l.qty, unit: p.unit, cents: lineCents({ priceCents: p.price, qty: l.qty, discountPct: l.discountPct }) };
-      }),
+      folio: folio++, at: hhmm(), method: m2, customer, total: tTotals.total, base: tTotals.base, iva: tTotals.iva,
+      got: m2 === 'efectivo' ? got : tTotals.total, change: m2 === 'efectivo' ? got - tTotals.total : 0,
+      lines: ticket.map((l) => { const p = byCode(l.code); return { name: p.name, qty: l.qty, unit: p.unit, price: p.price, cents: lineCents({ priceCents: p.price, qty: l.qty }) }; }),
     };
-    for (const l of cart) byCode(l.code).stock = round3(byCode(l.code).stock - l.qty);
-    if (payMode === 'credito') customers.find((c) => c.id === customerId)!.owedCents += t.total;
+    for (const l of ticket) byCode(l.code).stock = r3(byCode(l.code).stock - l.qty);
     sales.push(sale);
-    lastSale = sale;
-    dialog = null;
-    clearSale();
+    receipt = sale; paying = false; picking = false;
+    ticket = []; lastId = null; selectedId = null; mult = 1;
+  }
+  function nextCustomer() { receipt = null; inputEl?.focus(); }
+
+  // ——— Espera ———
+  let parked = $state<{ id: number; lines: TLine[]; at: string }[]>([]);
+  function park() {
+    if (!ticket.length) return;
+    parked.push({ id: lineSeq++, lines: ticket.map((l) => ({ ...l })), at: hhmm() });
+    ticket = []; lastId = null; say('Ticket en espera. Atiende al siguiente.', 'ok');
+  }
+  function resume(id: number) {
+    const p = parked.find((x) => x.id === id)!;
+    if (ticket.length) park();
+    ticket = p.lines; lastId = p.lines.at(-1)?.id ?? null;
+    parked = parked.filter((x) => x.id !== id);
   }
 
-  function cancelSale() {
-    const s = openSale;
-    if (!s || s.cancelled) return;
-    if (!cancelReason.trim()) return;
-    s.cancelled = cancelReason.trim();
-    for (const it of s.items) byCode(it.code).stock = round3(byCode(it.code).stock + it.qty);
-    cancelReason = '';
-    dialog = null;
-    flash(`Venta ${s.folio} cancelada; la mercancía regresó al inventario.`);
+  // ——— Fiado ———
+  type Account = { id: string; name: string; phone: string; limit: number; owed: number; moves: { at: string; text: string; cents: number }[] };
+  let accounts = $state<Account[]>([
+    { id: 'lu', name: 'Doña Lupita', phone: '55 2210 3381', limit: 150000, owed: 73200, moves: [{ at: 'lun', text: 'Compra folio 3390', cents: 42000 }, { at: 'hoy', text: 'Compra folio 3415', cents: 31200 }] },
+    { id: 'cs', name: 'Cocina El Sabor', phone: '55 4471 0098', limit: 500000, owed: 128500, moves: [{ at: 'sáb', text: 'Compra folio 3360', cents: 160000 }, { at: 'lun', text: 'Abono en efectivo', cents: -31500 }] },
+    { id: 'ma', name: 'Martín, el del taller', phone: '55 9087 1123', limit: 60000, owed: 58000, moves: [{ at: 'mar', text: 'Compra folio 3377', cents: 58000 }] },
+    { id: 'ro', name: 'Rosa Elena', phone: '55 3302 6641', limit: 80000, owed: 0, moves: [] },
+  ]);
+  let picking = $state(false);
+  let acctQ = $state('');
+  function fiar(a: Account) {
+    if (a.owed + tTotals.total > a.limit) { say(`${a.name} pasaría su límite de ${m(a.limit)}. Que abone primero o cobra de otra forma.`); return; }
+    a.owed += tTotals.total;
+    a.moves.push({ at: 'hoy', text: `Compra folio ${folio}`, cents: tTotals.total });
+    finish('fiado', a.name);
+  }
+  let openAcct = $state<string | null>(null);
+  let abono = $state('');
+  function abonar(a: Account) {
+    const c = Math.min(toCents(abono), a.owed);
+    if (!c) return;
+    a.owed -= c; a.moves.push({ at: 'hoy', text: 'Abono en efectivo', cents: -c });
+    cashIn += c; abono = '';
+    say(`Abono de ${m(c)} registrado. ${a.name} debe ${m(a.owed)}.`, 'ok');
   }
 
-  // ——— Caja ———
-  type Move = { kind: 'entrada' | 'salida'; cents: number; reason: string; at: string };
-  const openingCents = 100000;
-  let moves = $state<Move[]>([{ kind: 'salida', cents: 35000, reason: 'Pago al repartidor de pan', at: '09:15' }]);
-  let moveKind = $state<'entrada' | 'salida'>('salida');
-  let moveAmount = $state('');
-  let moveReason = $state('');
+  // ——— Corte ———
+  const opening = 100000;
+  let cashIn = $state(0);
+  let cashOut = $state<{ text: string; cents: number }[]>([{ text: 'Pago al repartidor de pan', cents: 35000 }]);
   const live = $derived(sales.filter((s) => !s.cancelled));
-  const byMethod = $derived((['efectivo', 'tarjeta', 'transferencia', 'credito'] as Method[]).map((k) => ({
-    k, cents: live.reduce((s, x) => s + x.pays.filter((p) => p.method === k).reduce((a, p) => a + p.cents, 0), 0),
-  })));
-  const soldCents = $derived(live.reduce((s, x) => s + x.totals.total, 0));
-  const inCents = $derived(moves.filter((x) => x.kind === 'entrada').reduce((s, x) => s + x.cents, 0));
-  const outCents = $derived(moves.filter((x) => x.kind === 'salida').reduce((s, x) => s + x.cents, 0));
-  const expectedCash = $derived(openingCents + byMethod[0].cents + inCents - outCents);
+  const sumBy = (k: Method) => live.filter((s) => s.method === k).reduce((a, s) => a + s.total, 0);
+  const expected = $derived(opening + sumBy('efectivo') + cashIn - cashOut.reduce((a, x) => a + x.cents, 0));
   const dens = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
   let counted = $state<Record<number, number>>({});
   const countedCents = $derived(countCents(counted));
-  const diff = $derived(countedCents - expectedCash);
-  let closed = $state<null | { at: string; diff: number }>(null);
+  let outText = $state('');
+  let outAmt = $state('');
+  function addOut() { const c = toCents(outAmt); if (!c || !outText.trim()) return; cashOut.push({ text: outText.trim(), cents: c }); outText = ''; outAmt = ''; }
 
-  function saveMove() {
-    const cents = toCents(moveAmount);
-    if (!cents || !moveReason.trim()) return;
-    if (moveKind === 'salida' && cents > expectedCash) { flash('No hay tanto efectivo en el cajón.'); return; }
-    moves.push({ kind: moveKind, cents, reason: moveReason.trim(), at: now() });
-    moveAmount = ''; moveReason = ''; dialog = null;
-  }
-
-  // ——— Productos ———
-  let pQuery = $state('');
-  let onlyLow = $state(false);
-  const pShown = $derived(products.filter((p) => (!onlyLow || p.stock <= p.min) && (!pQuery.trim() || p.name.toLowerCase().includes(pQuery.trim().toLowerCase()) || p.code.includes(pQuery.trim()))));
-  const lowCount = $derived(products.filter((p) => p.stock <= p.min).length);
-
-  type Tab = 'vender' | 'ventas' | 'caja' | 'productos';
-  let tab = $state<Tab>('vender');
-  let cartOpen = $state(false); // celular: la cuenta se abre como panel
-  const tabs: { id: Tab; label: string; icon: typeof Search }[] = [
-    { id: 'vender', label: 'Vender', icon: ShoppingCart },
-    { id: 'ventas', label: 'Ventas', icon: Receipt },
-    { id: 'caja', label: 'Caja', icon: Wallet },
-    { id: 'productos', label: 'Productos', icon: Package },
-  ];
-  const qtyText = (q: number, unit: string) => unit === 'kg' ? `${q.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg` : `${q}`;
-  const methodIcon = { efectivo: Banknote, tarjeta: CreditCard, transferencia: ArrowRightLeft, credito: User, mixto: Layers };
+  type View = 'vender' | 'fiado' | 'corte';
+  let view = $state<View>('vender');
 </script>
 
-<svelte:head>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" />
-</svelte:head>
 <svelte:window onkeydown={onKey} />
 
-<div class="pos">
-  <nav class="rail" aria-label="Secciones">
-    <button type="button" class="back" onclick={onBack} aria-label="Volver a plantillas"><ArrowLeft size={18} /></button>
-    <span class="brand" aria-hidden="true">LE</span>
-    {#each tabs as x (x.id)}
-      <button type="button" class="tab" class:on={tab === x.id} aria-current={tab === x.id ? 'page' : undefined} onclick={() => (tab = x.id)}>
-        <x.icon size={20} /><span>{x.label}</span>
-        {#if x.id === 'productos' && lowCount}<i class="dot">{lowCount}</i>{/if}
-      </button>
-    {/each}
-  </nav>
+<div class="pos" class:modal={!!(scale || paying || picking || receipt)} style={lookStyle(L)} {...lookData(L)}>
+  <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar punto de venta" />
 
-  <header class="top">
-    <div>
-      <strong>Abarrotes La Esquina</strong>
-      <span>Caja 1 · Turno matutino · Rocío Vázquez</span>
-    </div>
-    <div class="top-r">
-      <span class="pill" class:warn={closed}>{closed ? 'Corte cerrado' : 'Caja abierta'}</span>
-      <span class="mono">{new Date().toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-    </div>
+  <header class="bar">
+    <button type="button" class="ico" onclick={onBack} aria-label="Volver a plantillas"><ArrowLeft size={18} /></button>
+    <span class="brand">
+      {#if look.logo}<img src={look.logo} alt="" />{/if}
+      <strong>{look.businessName}</strong>
+      <span>{look.tagline}</span>
+    </span>
+    <nav aria-label="Secciones">
+      <button type="button" class:on={view === 'vender'} onclick={() => (view = 'vender')}>Vender</button>
+      {#if on('fiado')}<button type="button" class:on={view === 'fiado'} onclick={() => (view = 'fiado')}>Fiado</button>{/if}
+      <button type="button" class:on={view === 'corte'} onclick={() => (view = 'corte')}>Corte</button>
+    </nav>
   </header>
 
-  <main class="body">
-    {#if tab === 'vender'}
-      <section class="catalog" aria-label="Catálogo">
-        <div class="find">
-          <label class="search">
-            <Search size={18} aria-hidden="true" />
-            <span class="sr-only">Buscar producto o escanear código</span>
-            <input bind:this={searchEl} bind:value={query} onkeydown={onSearchKey} placeholder="Escanea o busca un producto  (F2)" autocomplete="off" />
+  {#if view === 'vender'}
+    <main class="sell">
+      <section class="left">
+        <div class="capture" class:checking>
+          <label class="scan">
+            {#if checking}<Tag size={22} />{:else}<ScanLine size={22} />{/if}
+            <span class="sr-only">Código o nombre del producto</span>
+            {#if mult > 1}<b class="mult">×{mult}</b>{/if}
+            <input bind:this={inputEl} bind:value={entry} onkeydown={onEntryKey} autocomplete="off" spellcheck="false"
+              placeholder={checking ? 'Escanea para ver el precio' : 'Escanea, o escribe el nombre. 3* multiplica.'} {@attach (el) => el.focus()} />
           </label>
-          <button type="button" class="ghost" onclick={() => (dialog = 'espera')} disabled={!parked.length}>
-            <Pause size={16} /> En espera {#if parked.length}<b>{parked.length}</b>{/if}
-          </button>
+          {#if on('verificador')}
+            <button type="button" class="ghost" class:on={checking} onclick={() => { checking = !checking; checked = null; inputEl?.focus(); }}>Precio <kbd>F4</kbd></button>
+          {/if}
+          {#if matches.length}
+            <ul class="suggest" role="listbox" aria-label="Coincidencias">
+              {#each matches as p, i (p.code)}
+                <li role="option" aria-selected={i === hi}><button type="button" onclick={() => take(p)} class:hi={i === hi}>
+                  <span>{p.name}</span><span class="num">{m(p.price)}{p.unit === 'kg' ? '/kg' : ''}</span>
+                </button></li>
+              {/each}
+            </ul>
+          {/if}
         </div>
-        <div class="chips" role="tablist" aria-label="Categorías">
-          {#each cats as c (c)}
-            <button type="button" role="tab" aria-selected={cat === c} class:on={cat === c} onclick={() => (cat = c)}>{c}</button>
-          {/each}
-        </div>
-        <div class="grid">
-          {#each shown as p (p.code)}
-            <button type="button" class="item" class:out={p.stock <= 0} disabled={p.stock <= 0} onclick={() => add(p)}>
-              <span class="i-cat">{p.cat}</span>
-              <span class="i-name">{p.name}</span>
-              <span class="i-foot">
-                <strong>{m(p.price)}{#if p.unit === 'kg'}<small>/kg</small>{/if}</strong>
-                <span class:low={p.stock <= p.min}>{p.stock <= 0 ? 'Agotado' : `${qtyText(p.stock, p.unit)}${p.unit === 'pza' ? ' pzas' : ''}`}</span>
-              </span>
-              {#if inCart(p.code)}<span class="badge">{qtyText(inCart(p.code), p.unit)}</span>{/if}
-            </button>
-          {:else}
-            <p class="empty">Nada coincide con "{query}".</p>
-          {/each}
-        </div>
-      </section>
 
-      <aside class="ticket" class:open={cartOpen} aria-label="Cuenta actual">
-        <div class="t-head">
-          <button type="button" class="cust" onclick={() => (dialog = 'cliente')}>
-            <User size={16} /><span>{customer.name}</span>
-          </button>
-          <button type="button" class="icon close-sheet" onclick={() => (cartOpen = false)} aria-label="Cerrar cuenta"><X size={18} /></button>
-        </div>
-        {#if cart.length}
-          <ul class="lines">
-            {#each cart as l (l.code)}
-              {@const p = byCode(l.code)}
-              <li class:sel={selected === l.code}>
-                <button type="button" class="l-main" onclick={() => (selected = selected === l.code ? null : l.code)} aria-expanded={selected === l.code}>
-                  <span class="l-name">{p.name}</span>
-                  <span class="l-sub mono">{qtyText(l.qty, p.unit)} × {m(p.price)}{#if l.discountPct} · −{l.discountPct}%{/if}</span>
-                  <strong class="mono">{m(lineCents({ priceCents: p.price, qty: l.qty, discountPct: l.discountPct }))}</strong>
-                </button>
-                {#if selected === l.code}
-                  <div class="l-edit">
-                    <div class="qty">
-                      <button type="button" onclick={() => step(l, -1)} aria-label="Quitar uno"><Minus size={15} /></button>
-                      <input value={l.qty} onchange={(e) => setQty(l, e.currentTarget.value)} inputmode="decimal" aria-label="Cantidad" />
-                      <button type="button" onclick={() => step(l, 1)} aria-label="Agregar uno"><Plus size={15} /></button>
-                    </div>
-                    <label class="disc"><Percent size={14} /><span class="sr-only">Descuento de la línea</span>
-                      <select bind:value={l.discountPct}>
-                        {#each [0, 5, 10, 15, 20, 50] as d (d)}<option value={d}>{d ? `−${d}%` : 'Sin desc.'}</option>{/each}
-                      </select>
-                    </label>
-                    <button type="button" class="icon danger" onclick={() => remove(l.code)} aria-label="Quitar {p.name}"><Trash2 size={16} /></button>
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <div class="t-empty">
-            <ShoppingCart size={28} />
-            <p>Escanea un código o toca un producto para empezar.</p>
-            <p class="hint mono">F2 buscar · F12 cobrar</p>
+        {#if checked}
+          <div class="check-card">
+            <div><span>{checked.name}</span><strong class="num">{m(checked.price)}{checked.unit === 'kg' ? ' el kilo' : ''}</strong></div>
+            <span class="soft">{checked.stock > 0 ? `Hay ${qtyText(checked.stock, checked.unit)}` : 'Agotado'}</span>
+            <button type="button" class="ghost" onclick={() => { const p = checked!; checked = null; take(p); }} disabled={checked.stock <= 0}>Agregar</button>
+            <button type="button" class="ico" onclick={() => (checked = null)} aria-label="Cerrar consulta"><X size={16} /></button>
           </div>
         {/if}
 
-        <div class="sum">
-          <div class="row"><span>Artículos</span><span class="mono">{units.toLocaleString('es-MX', { maximumFractionDigits: 2 })}</span></div>
-          <div class="row"><span>Subtotal sin IVA</span><span class="mono">{m(t.base)}</span></div>
-          <div class="row"><span>IVA 16%</span><span class="mono">{m(t.iva)}</span></div>
-          {#if t.discount}<div class="row save"><span>Ahorro</span><span class="mono">−{m(t.discount)}</span></div>{/if}
-          <label class="row gdisc"><span>Descuento general</span>
-            <select bind:value={globalPct} disabled={!cart.length}>
-              {#each [0, 5, 10, 15] as d (d)}<option value={d}>{d ? `−${d}%` : 'Ninguno'}</option>{/each}
-            </select>
-          </label>
-          <div class="total"><span>Total</span><strong class="mono">{m(t.total)}</strong></div>
-          <div class="acts">
-            <button type="button" class="ghost" onclick={park} disabled={!cart.length}><Pause size={16} /> Espera</button>
-            <button type="button" class="ghost" onclick={clearSale} disabled={!cart.length}><X size={16} /> Vaciar</button>
-            <button type="button" class="pay" onclick={openPay} disabled={!cart.length}>Cobrar <span class="mono">F12</span></button>
-          </div>
+        <div class="last" aria-live="polite">
+          {#if last}
+            {@const p = byCode(last.code)}
+            <span class="last-q num">{qtyText(last.qty, p.unit)}</span>
+            <span class="last-n">{p.name}</span>
+            <span class="last-p num">{m(lineCents({ priceCents: p.price, qty: last.qty }))}</span>
+          {:else}
+            <span class="last-n idle">Listo para el siguiente cliente</span>
+          {/if}
         </div>
-      </aside>
-      <button type="button" class="cart-bar" onclick={() => (cartOpen = true)} disabled={!cart.length}>
-        <ShoppingCart size={18} /> Ver cuenta ({cart.length}) <strong class="mono">{m(t.total)}</strong>
-      </button>
 
-    {:else if tab === 'ventas'}
-      <section class="page">
-        <div class="p-head">
-          <div><h1>Ventas del turno</h1><p>{live.length} ventas · {m(soldCents)} vendido</p></div>
-          <div class="seg" role="radiogroup" aria-label="Filtrar por forma de pago">
-            {#each ['todas', 'efectivo', 'tarjeta', 'transferencia', 'credito'] as f (f)}
-              <button type="button" role="radio" aria-checked={salesFilter === f} class:on={salesFilter === f} onclick={() => (salesFilter = f as typeof salesFilter)}>{f === 'todas' ? 'Todas' : methodName[f as Method]}</button>
+        <ol class="lines">
+          {#each ticket as l (l.id)}
+            {@const p = byCode(l.code)}
+            <li class:sel={selectedId === l.id} class:fresh={lastId === l.id}>
+              <button type="button" class="row" onclick={() => (selectedId = selectedId === l.id ? null : l.id)} aria-expanded={selectedId === l.id}>
+                <span class="num q">{qtyText(l.qty, p.unit)}</span>
+                <span class="n">{p.name}<small class="num">{m(p.price)}{p.unit === 'kg' ? '/kg' : ' c/u'}</small></span>
+                <span class="num">{m(lineCents({ priceCents: p.price, qty: l.qty }))}</span>
+              </button>
+              {#if selectedId === l.id}
+                <span class="row-acts">
+                  {#if p.unit === 'pza'}
+                    <button type="button" class="ico" onclick={() => bump(l, -1)} aria-label="Uno menos"><Minus size={16} /></button>
+                    <button type="button" class="ico" onclick={() => bump(l, 1)} aria-label="Uno más"><Plus size={16} /></button>
+                  {/if}
+                  <button type="button" class="ico bad" onclick={() => drop(l.id)} aria-label="Quitar {p.name}"><Trash2 size={16} /></button>
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+        {#if parked.length}
+          <div class="parked">
+            {#each parked as pk (pk.id)}
+              <button type="button" class="ghost" onclick={() => resume(pk.id)}><Pause size={14} /> En espera de las {pk.at}, {pk.lines.length} productos</button>
             {/each}
           </div>
-        </div>
-        <div class="split">
-          <table class="tbl">
-            <thead><tr><th>Folio</th><th>Hora</th><th>Cliente</th><th>Pago</th><th class="r">Total</th></tr></thead>
-            <tbody>
-              {#each visibleSales as s (s.folio)}
-                <tr class:sel={openFolio === s.folio} class:void={s.cancelled} onclick={() => (openFolio = s.folio)}>
-                  <td class="mono"><button type="button" class="link" onclick={() => (openFolio = s.folio)}>{s.folio}</button></td>
-                  <td class="mono">{s.at}</td>
-                  <td>{s.customer}</td>
-                  <td>{s.cancelled ? 'Cancelada' : s.pays.map((p) => methodName[p.method]).join(' + ')}</td>
-                  <td class="r mono">{m(s.totals.total)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <div class="detail">
-            {#if openSale}
-              {@render receipt(openSale)}
-              <div class="d-acts">
-                <button type="button" class="ghost" onclick={() => { lastSale = openSale; }}><Printer size={16} /> Reimprimir</button>
-                {#if !openSale.cancelled}
-                  <button type="button" class="ghost danger" onclick={() => { cancelReason = ''; dialog = 'cancelar'; }}><RotateCcw size={16} /> Cancelar venta</button>
-                {/if}
-              </div>
-            {:else}
-              <p class="empty">Elige una venta para ver su ticket.</p>
-            {/if}
-          </div>
-        </div>
+        {/if}
       </section>
 
-    {:else if tab === 'caja'}
-      <section class="page">
-        <div class="p-head">
-          <div><h1>Caja y corte</h1><p>Fondo inicial {m(openingCents)} · abierta desde las 08:00</p></div>
-          <button type="button" class="ghost" onclick={() => (dialog = 'movimiento')} disabled={!!closed}><Wallet size={16} /> Entrada o retiro</button>
+      <aside class="right">
+        <div class="tag-card">
+          <span class="tag-l">Total</span>
+          <strong class="tag-t num">{m(tTotals.total)}</strong>
+          <span class="tag-s num">{pieces.toLocaleString('es-MX', { maximumFractionDigits: 2 })} artículos, IVA incluido {m(tTotals.iva)}</span>
         </div>
-        <div class="kpis">
-          {#each byMethod as b (b.k)}
-            {@const Icon = methodIcon[b.k]}
-            <div class="kpi"><span><Icon size={16} /> {methodName[b.k]}</span><strong class="mono">{m(b.cents)}</strong></div>
-          {/each}
-        </div>
-        <div class="cols">
-          <div class="card">
-            <h2>Efectivo esperado</h2>
-            <dl class="calc">
-              <div><dt>Fondo inicial</dt><dd class="mono">{m(openingCents)}</dd></div>
-              <div><dt>Ventas en efectivo</dt><dd class="mono">+ {m(byMethod[0].cents)}</dd></div>
-              <div><dt>Entradas</dt><dd class="mono">+ {m(inCents)}</dd></div>
-              <div><dt>Retiros</dt><dd class="mono">− {m(outCents)}</dd></div>
-              <div class="eq"><dt>Debe haber en el cajón</dt><dd class="mono">{m(expectedCash)}</dd></div>
-            </dl>
-            <h3>Movimientos</h3>
-            <ul class="moves">
-              {#each moves as mv, i (i)}
-                <li>
-                  {#if mv.kind === 'entrada'}<ArrowDownToLine size={15} />{:else}<ArrowUpFromLine size={15} />{/if}
-                  <span>{mv.reason}<small class="mono">{mv.at}</small></span>
-                  <strong class="mono" class:neg={mv.kind === 'salida'}>{mv.kind === 'salida' ? '−' : '+'}{m(mv.cents)}</strong>
-                </li>
-              {:else}
-                <li class="empty">Sin movimientos.</li>
-              {/each}
-            </ul>
-          </div>
-          <div class="card">
-            <h2>Conteo del cajón</h2>
-            <div class="dens">
-              {#each dens as d (d)}
-                <label>
-                  <span class="mono">{d >= 2000 ? 'Billete' : 'Moneda'} {m(d)}</span>
-                  <input type="number" min="0" inputmode="numeric" value={counted[d] ?? ''} disabled={!!closed}
-                    oninput={(e) => (counted[d] = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} />
-                  <span class="mono sub">{m(d * (counted[d] ?? 0))}</span>
-                </label>
-              {/each}
-            </div>
-            <div class="verdict" class:ok={diff === 0} class:short={diff < 0} class:over={diff > 0}>
-              <div><span>Contado</span><strong class="mono">{m(countedCents)}</strong></div>
-              <div><span>{diff === 0 ? 'Cuadra' : diff < 0 ? 'Faltante' : 'Sobrante'}</span><strong class="mono">{m(Math.abs(diff))}</strong></div>
-            </div>
-            {#if closed}
-              <p class="closed"><Check size={16} /> Corte cerrado a las {closed.at}{closed.diff ? ` con ${closed.diff < 0 ? 'faltante' : 'sobrante'} de ${m(Math.abs(closed.diff))}` : ', cuadrado'}.</p>
-            {:else}
-              <button type="button" class="pay wide" disabled={!countedCents} onclick={() => (closed = { at: now(), diff })}>Cerrar corte</button>
-            {/if}
-          </div>
-        </div>
-      </section>
-
-    {:else}
-      <section class="page">
-        <div class="p-head">
-          <div><h1>Productos</h1><p>{products.length} productos · {lowCount} por resurtir</p></div>
-          <div class="p-tools">
-            <label class="search sm"><Search size={16} aria-hidden="true" /><span class="sr-only">Buscar producto</span><input bind:value={pQuery} placeholder="Nombre o código" /></label>
-            <label class="check"><input type="checkbox" bind:checked={onlyLow} /> Solo por resurtir</label>
-          </div>
-        </div>
-        <div class="tbl-wrap">
-          <table class="tbl">
-            <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th class="r">Costo</th><th class="r">Precio</th><th class="r">Margen</th><th class="r">Existencia</th></tr></thead>
-            <tbody>
-              {#each pShown as p (p.code)}
-                {@const mg = marginPct(p.price, p.cost)}
-                <tr>
-                  <td class="mono muted">{p.code}</td>
-                  <td>{p.name}</td>
-                  <td class="muted">{p.cat}</td>
-                  <td class="r mono">{m(p.cost)}</td>
-                  <td class="r"><input class="cell mono" value={(p.price / 100).toFixed(2)} aria-label="Precio de {p.name}" onchange={(e) => { const c = toCents(e.currentTarget.value); if (c) p.price = c; else e.currentTarget.value = (p.price / 100).toFixed(2); }} /></td>
-                  <td class="r mono" class:neg={mg < 15}>{mg}%</td>
-                  <td class="r"><span class="stock mono" class:low={p.stock <= p.min}>{#if p.stock <= p.min}<AlertTriangle size={13} />{/if}{qtyText(p.stock, p.unit)}</span></td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    {/if}
-  </main>
-
-  {#if notice}<div class="toast" role="status">{notice}</div>{/if}
-
-  {#if dialog}
-    <div class="scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) dialog = null; }}>
-      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
-        {#if dialog === 'pagar'}
-          <div class="dlg-h"><h2 id="dlg-t">Cobrar {m(t.total)}</h2><button type="button" class="icon" onclick={() => (dialog = null)} aria-label="Cerrar"><X size={18} /></button></div>
-          <div class="methods" role="radiogroup" aria-label="Forma de pago">
-            {#each ['efectivo', 'tarjeta', 'transferencia', 'mixto', 'credito'] as k (k)}
-              {@const Icon = methodIcon[k as keyof typeof methodIcon]}
-              <button type="button" role="radio" aria-checked={payMode === k} class:on={payMode === k} onclick={() => { payMode = k as typeof payMode; payError = ''; }}>
-                <Icon size={20} />{k === 'mixto' ? 'Mixto' : methodName[k as Method]}
+        {#if on('rapidas')}
+          <div class="keys">
+            {#each quickKeys as p (p.code)}
+              <button type="button" onclick={() => take(p)} disabled={p.stock <= 0}>
+                <span>{p.key}</span>
+                <small class="num">{m(p.price)}{#if p.unit === 'kg'}<Scale size={11} />{/if}</small>
               </button>
             {/each}
           </div>
-          {#if payMode === 'efectivo'}
-            <label class="big"><span>Recibido</span><input bind:value={cashText} inputmode="decimal" placeholder="0.00" {@attach (el) => el.focus()} /></label>
-            <div class="quick">
-              {#each quickCash(t.total) as c (c)}<button type="button" onclick={() => (cashText = (c / 100).toFixed(2))}>{c === t.total ? 'Exacto' : m(c)}</button>{/each}
-            </div>
-          {:else if payMode === 'tarjeta' || payMode === 'transferencia'}
-            <label class="big"><span>{payMode === 'tarjeta' ? 'Últimos 4 dígitos o autorización' : 'Clave de rastreo'} (opcional)</span><input bind:value={cardRef} maxlength="30" /></label>
-            <p class="note">Cobra {m(t.total)} en la terminal o confirma la transferencia antes de registrar.</p>
-          {:else if payMode === 'mixto'}
-            <div class="mix">
-              <label><span>Tarjeta</span><input bind:value={mix.tarjeta} inputmode="decimal" placeholder="0.00" /></label>
-              <label><span>Transferencia</span><input bind:value={mix.transferencia} inputmode="decimal" placeholder="0.00" /></label>
-              <label><span>Efectivo</span><input bind:value={mix.efectivo} inputmode="decimal" placeholder="0.00" /></label>
-            </div>
-            <p class="note mono">Suma {m(mixCents)} de {m(t.total)}</p>
-          {:else}
-            <div class="credit">
-              {#if customerId === 'pg'}
-                <p>Elige el cliente para venderle a crédito.</p>
-                <button type="button" class="ghost" onclick={() => (dialog = 'cliente')}><User size={16} /> Elegir cliente</button>
-              {:else}
-                <p><strong>{customer.name}</strong></p>
-                <p class="mono">Límite {m(customer.creditCents)} · Debe {m(customer.owedCents)} · Disponible {m(Math.max(creditLeft, 0))}</p>
-              {/if}
-            </div>
-          {/if}
-          {#if (payMode === 'efectivo' || payMode === 'mixto') && changeCents > 0}
-            <div class="change"><span>Cambio</span><strong class="mono">{m(changeCents)}</strong></div>
-          {/if}
-          {#if payError}<p class="err" role="alert">{payError}</p>{/if}
-          <button type="button" class="pay wide" onclick={confirmPay}><Check size={18} /> Registrar venta</button>
+        {/if}
+        <div class="go">
+          <button type="button" class="ghost" onclick={park} disabled={!ticket.length}>Espera</button>
+          <button type="button" class="ghost" onclick={() => { ticket = []; lastId = null; }} disabled={!ticket.length}>Cancelar</button>
+          {#if on('fiado')}<button type="button" class="ghost" onclick={() => { picking = true; acctQ = ''; }} disabled={!ticket.length}><BookUser size={16} /> Fiar</button>{/if}
+          <button type="button" class="cta" onclick={openPay} disabled={!ticket.length}>Cobrar <kbd>F12</kbd></button>
+        </div>
+      </aside>
+    </main>
 
-        {:else if dialog === 'espera'}
-          <div class="dlg-h"><h2 id="dlg-t">Ventas en espera</h2><button type="button" class="icon" onclick={() => (dialog = null)} aria-label="Cerrar"><X size={18} /></button></div>
-          <ul class="list">
-            {#each parked as p (p.id)}
-              {@const tt = totals(p.cart.map((l) => ({ priceCents: byCode(l.code).price, qty: l.qty, discountPct: l.discountPct })), p.globalPct)}
-              <li>
-                <span><strong>Espera {p.id}</strong><small>{p.at} · {p.cart.length} productos · {customers.find((c) => c.id === p.customerId)?.name}</small></span>
-                <strong class="mono">{m(tt.total)}</strong>
-                <button type="button" class="ghost" onclick={() => resume(p)}><Play size={15} /> Retomar</button>
-              </li>
-            {/each}
-          </ul>
-
-        {:else if dialog === 'cliente'}
-          <div class="dlg-h"><h2 id="dlg-t">Cliente de la venta</h2><button type="button" class="icon" onclick={() => (dialog = null)} aria-label="Cerrar"><X size={18} /></button></div>
-          <ul class="list">
-            {#each customers as c (c.id)}
-              <li>
-                <span><strong>{c.name}</strong><small>{c.rfc ? `RFC ${c.rfc} · ` : ''}{c.creditCents ? `Crédito disponible ${m(c.creditCents - c.owedCents)}` : 'Sin crédito'}</small></span>
-                <button type="button" class:ghost={customerId !== c.id} class:pay={customerId === c.id} onclick={() => { customerId = c.id; dialog = payMode === 'credito' && cart.length ? 'pagar' : null; }}>
-                  {customerId === c.id ? 'Elegido' : 'Elegir'}
-                </button>
-              </li>
-            {/each}
-          </ul>
-
-        {:else if dialog === 'movimiento'}
-          <div class="dlg-h"><h2 id="dlg-t">Movimiento de caja</h2><button type="button" class="icon" onclick={() => (dialog = null)} aria-label="Cerrar"><X size={18} /></button></div>
-          <div class="seg full" role="radiogroup" aria-label="Tipo">
-            <button type="button" role="radio" aria-checked={moveKind === 'salida'} class:on={moveKind === 'salida'} onclick={() => (moveKind = 'salida')}>Retiro</button>
-            <button type="button" role="radio" aria-checked={moveKind === 'entrada'} class:on={moveKind === 'entrada'} onclick={() => (moveKind = 'entrada')}>Entrada</button>
+  {:else if view === 'fiado'}
+    <main class="pane split">
+      <section>
+        <h1>Fiado</h1>
+        <p class="soft">Lo que deben tus clientes de confianza: {m(accounts.reduce((s, a) => s + a.owed, 0))}</p>
+        <ul class="accts">
+          {#each accounts as a (a.id)}
+            <li><button type="button" class:on={openAcct === a.id} onclick={() => { openAcct = a.id; abono = ''; }}>
+              <span class="a-n">{a.name}</span>
+              <span class="meter" aria-hidden="true"><i style="width:{Math.min(100, (a.owed / a.limit) * 100)}%" class:full={a.owed / a.limit > 0.85}></i></span>
+              <span class="num">{m(a.owed)}<small> de {m(a.limit)}</small></span>
+            </button></li>
+          {/each}
+        </ul>
+      </section>
+      <section class="sheet">
+        {#if openAcct}
+          {@const a = accounts.find((x) => x.id === openAcct)!}
+          <h2>{a.name}</h2>
+          <a class="soft" href="tel:{a.phone.replace(/\s/g, '')}">{a.phone}</a>
+          <p class="big num">{m(a.owed)}</p>
+          <p class="soft">Puede llevar {m(Math.max(0, a.limit - a.owed))} más.</p>
+          <div class="inline">
+            <input bind:value={abono} inputmode="decimal" placeholder="Abono" aria-label="Importe del abono" />
+            <button type="button" class="cta" onclick={() => abonar(a)} disabled={!toCents(abono) || !a.owed}>Registrar abono</button>
           </div>
-          <label class="big"><span>Importe</span><input bind:value={moveAmount} inputmode="decimal" placeholder="0.00" /></label>
-          <label class="big"><span>Motivo</span><input bind:value={moveReason} maxlength="60" placeholder="Pago a proveedor, cambio, depósito…" /></label>
-          <button type="button" class="pay wide" onclick={saveMove} disabled={!toCents(moveAmount) || !moveReason.trim()}>Guardar movimiento</button>
+          <ul class="moves">
+            {#each a.moves.slice().reverse() as mv, i (i)}<li><span>{mv.text}</span><span class="soft">{mv.at}</span><span class="num" class:good={mv.cents < 0}>{mv.cents < 0 ? '−' : ''}{m(Math.abs(mv.cents))}</span></li>{/each}
+          </ul>
+        {:else}
+          <p class="soft">Elige un cliente para ver su cuenta o registrar un abono.</p>
+        {/if}
+      </section>
+    </main>
 
-        {:else if dialog === 'cancelar' && openSale}
-          <div class="dlg-h"><h2 id="dlg-t">Cancelar venta {openSale.folio}</h2><button type="button" class="icon" onclick={() => (dialog = null)} aria-label="Cerrar"><X size={18} /></button></div>
-          <p class="note">Se devuelven {m(openSale.totals.total)} al cliente y la mercancía regresa al inventario.</p>
-          <label class="big"><span>Motivo</span><input bind:value={cancelReason} maxlength="80" placeholder="Producto en mal estado, error de cobro…" /></label>
-          <button type="button" class="pay wide danger-bg" onclick={cancelSale} disabled={!cancelReason.trim()}>Cancelar venta</button>
+  {:else}
+    <main class="pane split">
+      <section>
+        <h1>Corte de caja</h1>
+        <dl class="calc">
+          <div><dt>Fondo inicial</dt><dd class="num">{m(opening)}</dd></div>
+          <div><dt>Ventas en efectivo</dt><dd class="num">{m(sumBy('efectivo'))}</dd></div>
+          <div><dt>Abonos de fiado</dt><dd class="num">{m(cashIn)}</dd></div>
+          {#each cashOut as o, i (i)}<div><dt>Retiro: {o.text}</dt><dd class="num">−{m(o.cents)}</dd></div>{/each}
+          <div class="eq"><dt>Debe haber en el cajón</dt><dd class="num">{m(expected)}</dd></div>
+        </dl>
+        <div class="inline">
+          <input bind:value={outText} placeholder="Motivo del retiro" aria-label="Motivo del retiro" />
+          <input bind:value={outAmt} inputmode="decimal" placeholder="Importe" aria-label="Importe del retiro" class="short" />
+          <button type="button" class="ghost" onclick={addOut} disabled={!toCents(outAmt) || !outText.trim()}>Retirar</button>
+        </div>
+        <dl class="calc other">
+          <div><dt>Tarjeta</dt><dd class="num">{m(sumBy('tarjeta'))}</dd></div>
+          <div><dt>Transferencia</dt><dd class="num">{m(sumBy('transferencia'))}</dd></div>
+          <div><dt>Fiado</dt><dd class="num">{m(sumBy('fiado'))}</dd></div>
+        </dl>
+        <h2>Tickets del turno</h2>
+        <ul class="moves">
+          {#each sales.slice().reverse() as s (s.folio)}
+            <li class:void={s.cancelled}>
+              <span class="num">{s.folio}</span><span class="soft">{s.at} {methodName[s.method]}{s.customer ? `, ${s.customer}` : ''}</span><span class="num">{m(s.total)}</span>
+              {#if !s.cancelled && s.lines.length}<button type="button" class="ghost sm" onclick={() => (receipt = s)}>Ver</button>{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+      <section class="sheet">
+        <h2>Cuenta el cajón</h2>
+        <div class="dens">
+          {#each dens as d (d)}
+            <label><span class="num">{m(d)}</span>
+              <input type="number" min="0" inputmode="numeric" value={counted[d] ?? ''} oninput={(e) => (counted[d] = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} />
+            </label>
+          {/each}
+        </div>
+        <div class="verdict" class:ok={countedCents === expected} class:bad={countedCents && countedCents < expected}>
+          <span>Contaste <b class="num">{m(countedCents)}</b></span>
+          <strong class="num">{countedCents === expected ? 'Cuadra' : countedCents < expected ? `Faltan ${m(expected - countedCents)}` : `Sobran ${m(countedCents - expected)}`}</strong>
+        </div>
+      </section>
+    </main>
+  {/if}
+
+  {#if notice}<div class="toast" class:okt={notice.tone === 'ok'} role="status">{notice.text}</div>{/if}
+
+  {#if scale}
+    <div class="scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) scale = null; }}>
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sc-t">
+        <div class="dlg-h"><h2 id="sc-t">{scale.name}</h2><button type="button" class="ico" onclick={() => (scale = null)} aria-label="Cerrar"><X size={18} /></button></div>
+        <div class="scale" class:reading>
+          <Scale size={20} />
+          <input bind:value={grams} inputmode="numeric" aria-label="Peso en gramos" onkeydown={(e) => { if (e.key === 'Enter') confirmScale(); }} />
+          <span>g</span>
+        </div>
+        <p class="soft">{reading ? 'Leyendo la báscula…' : `${kg.toLocaleString('es-MX', { maximumFractionDigits: 3 })} kg a ${m(scale.price)} el kilo`}</p>
+        <div class="presets">
+          {#each [250, 500, 1000] as g (g)}<button type="button" class="ghost" onclick={() => (grams = String(g))}>{g < 1000 ? `${g} g` : '1 kg'}</button>{/each}
+          <button type="button" class="ghost" onclick={readScale}>Volver a pesar</button>
+        </div>
+        <button type="button" class="cta wide" onclick={confirmScale} disabled={reading || kg <= 0}>Agregar {m(Math.round(scale.price * kg))}</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if paying}
+    <div class="pay-screen" role="dialog" aria-modal="true" aria-labelledby="pay-t">
+      <div class="pay-l">
+        <button type="button" class="ico" onclick={() => (paying = false)} aria-label="Volver al ticket"><ArrowLeft size={18} /></button>
+        <p class="soft" id="pay-t">Cobrar</p>
+        <strong class="pay-total num">{m(tTotals.total)}</strong>
+        {#if on('tarjeta')}
+          <div class="seg" role="radiogroup" aria-label="Forma de pago">
+            {#each ['efectivo', 'tarjeta', 'transferencia'] as k (k)}
+              <button type="button" role="radio" aria-checked={method === k} class:on={method === k} onclick={() => { method = k as Method; payErr = ''; }}>{methodName[k as Method]}</button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <div class="pay-r">
+        {#if method === 'efectivo'}
+          <p class="soft">Toca los billetes que te dio el cliente</p>
+          <div class="bills">
+            {#each bills as b (b.c)}<button type="button" class="bill" style="--tone:{b.tone}" onclick={() => { typed = ''; received += b.c; payErr = ''; }}><span>{b.label}</span></button>{/each}
+          </div>
+          <div class="coins">
+            {#each coins as c (c)}<button type="button" class="coin" onclick={() => { typed = ''; received += c; }}>{m(c).replace('.00', '')}</button>{/each}
+            <button type="button" class="ghost sm" onclick={() => { received = tTotals.total; typed = ''; }}>Exacto</button>
+            <button type="button" class="ghost sm" onclick={() => { received = 0; typed = ''; }}>Borrar</button>
+          </div>
+          <label class="recv"><span>Recibido</span><input value={typed || (received ? (received / 100).toFixed(2) : '')} oninput={(e) => (typed = e.currentTarget.value)} inputmode="decimal" placeholder="0.00" /></label>
+          <div class="change" class:short={changeDue < 0}>
+            <span>{changeDue < 0 ? 'Falta' : 'Cambio'}</span>
+            <strong class="num">{m(Math.abs(got ? changeDue : 0))}</strong>
+          </div>
+          {#if payErr}<p class="err" role="alert">{payErr}</p>{/if}
+          <button type="button" class="cta wide" onclick={() => finish('efectivo')} disabled={got < tTotals.total}><Check size={18} /> Cobrar y abrir cajón</button>
+        {:else}
+          <div class="terminal">
+            <Calculator size={28} />
+            <p>{method === 'tarjeta' ? `Pasa ${m(tTotals.total)} en la terminal y espera "Aprobada".` : `Confirma en la app del banco que llegaron ${m(tTotals.total)}.`}</p>
+          </div>
+          <button type="button" class="cta wide" onclick={() => finish(method)}><Check size={18} /> {method === 'tarjeta' ? 'La terminal aprobó' : 'Ya llegó'}</button>
         {/if}
       </div>
     </div>
   {/if}
 
-  {#if lastSale}
+  {#if picking}
+    <div class="scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) picking = false; }}>
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pk-t">
+        <div class="dlg-h"><h2 id="pk-t">Fiar {m(tTotals.total)} a…</h2><button type="button" class="ico" onclick={() => (picking = false)} aria-label="Cerrar"><X size={18} /></button></div>
+        <label class="find"><Search size={16} /><span class="sr-only">Buscar cliente</span><input bind:value={acctQ} placeholder="Nombre" {@attach (el) => el.focus()} /></label>
+        <ul class="accts compact">
+          {#each accounts.filter((a) => a.name.toLowerCase().includes(acctQ.toLowerCase())) as a (a.id)}
+            {@const over = a.owed + tTotals.total > a.limit}
+            <li><button type="button" onclick={() => fiar(a)} class:over>
+              <span class="a-n">{a.name}</span>
+              <span class="num">{over ? 'Pasa su límite' : `Quedaría en ${m(a.owed + tTotals.total)}`}</span>
+            </button></li>
+          {/each}
+        </ul>
+      </div>
+    </div>
+  {/if}
+
+  {#if receipt}
     <div class="scrim" role="presentation">
-      <div class="dlg receipt-dlg" role="dialog" aria-modal="true" aria-label="Ticket de venta">
-        <div class="printable">{@render receipt(lastSale)}</div>
-        <div class="d-acts">
+      <div class="dlg done" role="dialog" aria-modal="true" aria-label="Venta registrada">
+        {#if receipt.method === 'efectivo' && receipt.change}
+          <p class="soft">Cambio</p>
+          <strong class="done-big num">{m(receipt.change)}</strong>
+        {:else}
+          <p class="soft">{receipt.method === 'fiado' ? `Fiado a ${receipt.customer}` : 'Pagado'}</p>
+          <strong class="done-big num">{m(receipt.total)}</strong>
+        {/if}
+        <article class="paper printable">
+          <header><b>{look.businessName}</b><span>{look.tagline}</span></header>
+          <div><span>Folio {receipt.folio}</span><span>{receipt.at}</span></div>
+          <hr />
+          {#each receipt.lines as l, i (i)}<div><span>{qtyText(l.qty, l.unit)} {l.name}</span><span>{m(l.cents)}</span></div>{/each}
+          <hr />
+          <div><span>Subtotal</span><span>{m(receipt.base)}</span></div>
+          <div><span>IVA</span><span>{m(receipt.iva)}</span></div>
+          <div class="t"><span>Total</span><span>{m(receipt.total)}</span></div>
+          <div><span>{methodName[receipt.method]}</span><span>{m(receipt.got)}</span></div>
+          {#if receipt.change}<div><span>Cambio</span><span>{m(receipt.change)}</span></div>{/if}
+        </article>
+        <div class="done-acts">
           <button type="button" class="ghost" onclick={() => window.print()}><Printer size={16} /> Imprimir</button>
-          <button type="button" class="pay" onclick={() => { lastSale = null; searchEl?.focus(); }}>Nueva venta</button>
+          <button type="button" class="cta" onclick={nextCustomer} {@attach (el) => el.focus()}>Siguiente cliente</button>
         </div>
       </div>
     </div>
   {/if}
 </div>
 
-{#snippet receipt(s: Sale)}
-  <article class="rcpt mono" class:void={s.cancelled}>
-    <header>
-      <strong>ABARROTES LA ESQUINA</strong>
-      <span>Av. Hidalgo 214, Col. Centro</span>
-      <span>RFC EJE900101AB1</span>
-    </header>
-    <div class="r-meta"><span>Folio {s.folio}</span><span>{s.at}</span></div>
-    <div class="r-meta"><span>Cliente</span><span>{s.customer}</span></div>
-    <hr />
-    {#each s.items as it (it.code)}
-      <div class="r-item"><span>{it.name}</span></div>
-      <div class="r-meta"><span>{qtyText(it.qty, it.unit)} x {m(byCode(it.code).price)}</span><span>{m(it.cents)}</span></div>
-    {/each}
-    <hr />
-    <div class="r-meta"><span>Subtotal</span><span>{m(s.totals.base)}</span></div>
-    <div class="r-meta"><span>IVA 16%</span><span>{m(s.totals.iva)}</span></div>
-    {#if s.totals.discount}<div class="r-meta"><span>Ahorro</span><span>-{m(s.totals.discount)}</span></div>{/if}
-    <div class="r-meta r-total"><span>TOTAL</span><span>{m(s.totals.total)}</span></div>
-    {#each s.pays as p, i (i)}<div class="r-meta"><span>{methodName[p.method]}{p.ref ? ` ${p.ref}` : ''}</span><span>{m(p.cents)}</span></div>{/each}
-    {#if s.change}<div class="r-meta"><span>Recibido</span><span>{m(s.received)}</span></div><div class="r-meta"><span>Cambio</span><span>{m(s.change)}</span></div>{/if}
-    {#if s.cancelled}<p class="r-void">CANCELADA: {s.cancelled}</p>{/if}
-    <footer>Gracias por su compra. Factura en cuenta.laesquina.mx con este folio, dentro del mes.</footer>
-  </article>
-{/snippet}
-
 <style>
   .pos {
-    --bg: #f1efe9; --panel: #fbfaf7; --ink: #1d211f; --ink-2: #5c625e; --line: #dcd8ce; --accent: #1f5c46; --accent-ink: #fff;
-    --warn: #a6510f; --bad: #b3261e; --good: #1f6f43; --r: 10px;
-    --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
-    position: fixed; inset: 0; display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: 60px minmax(0, 1fr);
-    background: var(--bg); color: var(--ink); font: 400 15px/1.4 var(--sans); overflow: hidden;
+    --pad: 1.25rem; --bad: #c0392b; --good: #2f7d4a;
+    position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+    background: var(--paper); color: var(--ink); font-family: var(--font); line-height: 1.4; overflow: hidden;
   }
   .pos :global(*) { box-sizing: border-box; }
-  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .muted { color: var(--ink-2); }
+  .num { font-variant-numeric: tabular-nums; }
+  .soft { color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: 0.45; }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  input, select { font: inherit; color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  /* app.css da sombra y relleno a todo input; aquí cada campo define el suyo. */
+  input { padding: 0; box-shadow: none !important; border-radius: 0; }
+  button { cursor: pointer; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  :is(button, input, a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  kbd { font: inherit; font-size: 0.72em; padding: 0.1em 0.4em; border: 1px solid currentColor; border-radius: 4px; opacity: 0.6; }
 
-  .rail { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; background: #1d211f; color: #e9e6dd; }
-  .back { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #b7b3a8; display: grid; place-items: center; }
-  .back:hover { background: #2c312e; color: #fff; }
-  .brand { width: 44px; height: 44px; margin: 6px 0 14px; border-radius: 12px; background: #e8c547; color: #1d211f; display: grid; place-items: center; font: 700 15px var(--mono); }
-  .tab { position: relative; width: 68px; padding: 10px 0 8px; border: 0; border-radius: 12px; background: transparent; color: #b7b3a8; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; }
-  .tab:hover { color: #fff; background: #2c312e; }
-  .tab.on { background: #e9e6dd; color: #1d211f; }
-  .dot { position: absolute; top: 4px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e0733a; color: #fff; font: 600 11px/18px var(--mono); font-style: normal; }
+  .bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem var(--pad); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; overflow: hidden; }
+  .brand img { width: 28px; height: 28px; object-fit: contain; align-self: center; }
+  .brand strong { font-size: 1.05rem; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand span { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+  .bar nav { margin-left: auto; display: flex; gap: 0.25rem; }
+  .bar nav button { min-height: 40px; padding: 0 0.9rem; border: 0; background: none; color: var(--muted); font-weight: 500; }
+  .bar nav button.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--radius); background: none; color: var(--muted); }
+  .ico:hover { color: var(--ink); background: var(--line); }
+  .ico.bad { color: var(--bad); }
+  .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 500; }
+  .ghost:hover:not(:disabled) { border-color: var(--ink); }
+  .ghost.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .ghost.sm { min-height: 32px; padding: 0 0.7rem; font-size: 0.85rem; }
+  .cta { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 56px; padding: 0 1.3rem; border: 2px solid var(--ink); border-radius: var(--radius); background: var(--ink); color: var(--paper); font-weight: 600; font-size: 1.1rem; }
+  [data-buttons='contorno'] .cta { background: transparent; color: var(--ink); }
+  .cta:hover:not(:disabled) { transform: translateY(-1px); }
+  .cta.wide { width: 100%; margin-top: 1rem; }
 
-  .top { display: flex; justify-content: space-between; align-items: center; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  .top strong { display: block; font-size: 15px; }
-  .top span { font-size: 13px; color: var(--ink-2); }
-  .top-r { display: flex; align-items: center; gap: 14px; }
-  .pill { padding: 4px 10px; border-radius: 99px; background: #dcefe4; color: var(--good) !important; font-weight: 600; font-size: 12px !important; }
-  .pill.warn { background: #f6e3d3; color: var(--warn) !important; }
+  /* ——— Vender ——— */
+  .sell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); min-height: 0; }
+  .left { display: flex; flex-direction: column; min-height: 0; padding: var(--pad) var(--pad) 0; }
+  .capture { position: relative; display: flex; gap: 0.6rem; }
+  .scan { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; height: 64px; padding: 0 1.1rem; border: 2px solid var(--ink); border-radius: var(--radius); background: var(--surface); }
+  .checking .scan { border-style: dashed; }
+  .scan input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 1.3rem; }
+  .scan input::placeholder { color: var(--muted); }
+  .mult { padding: 0.15rem 0.5rem; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); font-size: 1.05rem; }
+  .capture > .ghost { min-height: 64px; }
+  .suggest { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 5; margin: 0; padding: 0.3rem; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 12px 30px #0002; }
+  .suggest button { width: 100%; display: flex; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.8rem; border: 0; border-radius: var(--radius); background: none; text-align: left; }
+  .suggest button.hi, .suggest button:hover { background: var(--line); }
+  .check-card { display: flex; align-items: center; gap: 1rem; margin-top: 0.75rem; padding: 0.8rem 0.8rem 0.8rem 1.1rem; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); }
+  .check-card > div { flex: 1; display: flex; flex-direction: column; }
+  .check-card strong { font-size: 1.7rem; letter-spacing: -0.02em; }
+  .check-card .soft { color: inherit; opacity: 0.75; }
+  .check-card .ghost { background: transparent; border-color: currentColor; }
+  .check-card .ico { color: inherit; }
 
-  .body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 390px; min-height: 0; }
-  .catalog { display: flex; flex-direction: column; min-height: 0; padding: 18px 20px 0; }
-  .find { display: flex; gap: 10px; }
-  .search { flex: 1; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink-2); }
-  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #1f5c4622; }
-  .search { min-width: 0; }
-  .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; color: var(--ink); text-overflow: ellipsis; }
-  .search.sm { height: 42px; }
-  .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-weight: 500; white-space: nowrap; }
-  .ghost:hover:not(:disabled) { border-color: var(--ink-2); }
-  .ghost b { min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: #fff; font: 600 12px/20px var(--mono); }
-  .ghost.danger { color: var(--bad); }
-  .chips { display: flex; gap: 6px; padding: 14px 0; overflow-x: auto; scrollbar-width: none; }
-  .chips button { flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: transparent; font-size: 14px; color: var(--ink-2); }
-  .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; align-content: start; padding-bottom: 24px; }
-  .item { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 120px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); text-align: left; transition: transform 120ms, border-color 120ms; }
-  .item:hover:not(:disabled) { border-color: var(--accent); }
-  .item:active:not(:disabled) { transform: scale(0.98); }
-  .item.out { background: transparent; }
-  .i-cat { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); }
-  .i-name { flex: 1; font-weight: 600; line-height: 1.25; }
-  .i-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12px; color: var(--ink-2); }
-  .i-foot strong { font: 600 16px var(--mono); color: var(--ink); }
-  .i-foot small { font-size: 11px; color: var(--ink-2); }
-  .low { color: var(--warn) !important; font-weight: 600; }
-  .badge { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: #fff; font: 600 12px var(--mono); }
-  .empty { color: var(--ink-2); padding: 20px 0; }
+  .last { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 1rem; padding: 1.6rem 0 1.1rem; border-bottom: 2px solid var(--ink); }
+  .last-q { font-size: 1.4rem; color: var(--muted); }
+  .last-n { font-size: clamp(1.4rem, 2.6vw, 2.2rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .last-n.idle { grid-column: 1 / -1; color: var(--muted); font-weight: 400; }
+  .last-p { font-size: clamp(1.4rem, 2.6vw, 2.2rem); font-weight: 600; }
+  .lines { flex: 1; overflow-y: auto; margin: 0; padding: 0 0 1rem; list-style: none; }
+  .lines li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+  .lines li.fresh { animation: flash 700ms ease-out; }
+  @keyframes flash { from { background: color-mix(in srgb, var(--accent) 45%, transparent); } }
+  .row { flex: 1; min-width: 0; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 0.75rem; padding: 0.75rem 0.25rem; border: 0; background: none; text-align: left; }
+  .row .q { color: var(--muted); }
+  .row .n { display: flex; flex-direction: column; overflow: hidden; }
+  .row small { color: var(--muted); font-size: 0.8rem; }
+  .sel { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .row-acts { display: flex; gap: 0.15rem; padding-right: 0.25rem; }
+  .parked { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
 
-  .ticket { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
-  .t-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .cust { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px dashed var(--line); border-radius: var(--r); background: transparent; font-weight: 500; text-align: left; }
-  .cust span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); }
-  .icon:hover { background: var(--bg); }
-  .icon.danger { color: var(--bad); }
-  .close-sheet { display: none; }
-  .lines { flex: 1; overflow-y: auto; margin: 0; padding: 6px 8px; list-style: none; }
-  .lines li { border-radius: var(--r); }
-  .lines li.sel { background: var(--bg); }
-  .l-main { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px; border: 0; background: transparent; text-align: left; }
-  .l-name { font-weight: 600; }
-  .l-sub { grid-column: 1; font-size: 12.5px; color: var(--ink-2); }
-  .l-main strong { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 15px; }
-  .l-edit { display: flex; align-items: center; gap: 8px; padding: 0 10px 10px; }
-  .qty { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
-  .qty button { width: 38px; height: 38px; border: 0; background: transparent; display: grid; place-items: center; }
-  .qty input { width: 56px; height: 38px; border: 0; border-inline: 1px solid var(--line); background: transparent; text-align: center; font-family: var(--mono); }
-  .disc { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink-2); }
-  .disc select, .gdisc select { border: 0; background: transparent; }
-  .l-edit .icon { margin-left: auto; }
-  .t-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; color: var(--ink-2); }
-  .t-empty p { margin: 0; max-width: 220px; }
-  .hint { font-size: 12px; margin-top: 8px !important; }
-  .sum { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
-  .row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--ink-2); padding: 2px 0; }
-  .row.save { color: var(--good); }
-  .gdisc select { text-align: right; color: var(--ink); }
-  .total { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
-  .total span { font-weight: 600; }
-  .total strong { font-size: 32px; letter-spacing: -0.02em; }
-  .acts { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; }
-  .pay { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 16px; }
-  .pay:hover:not(:disabled) { background: #174a38; }
-  .pay span { font-size: 12px; opacity: 0.7; }
-  .pay.wide { width: 100%; margin-top: 14px; }
-  .danger-bg { background: var(--bad); }
-  .danger-bg:hover:not(:disabled) { background: #8f1e18 !important; }
-  .cart-bar { display: none; }
+  .right { display: flex; flex-direction: column; gap: 1rem; min-height: 0; padding: var(--pad); border-left: 1px solid var(--line); background: var(--surface); }
+  .tag-card { position: relative; display: flex; flex-direction: column; padding: 1.1rem 1.2rem 1.2rem; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-offset) var(--shadow-offset) 0 var(--ink); }
+  .tag-card::before { content: ''; position: absolute; top: 14px; right: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-ink) 30%, transparent); }
+  .tag-l { font-weight: 500; }
+  .tag-t { font-size: clamp(2.6rem, 4.6vw, 3.6rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 0.35rem 0 0.5rem; }
+  .tag-s { font-size: 0.85rem; opacity: 0.75; }
+  .keys { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; align-content: start; }
+  .keys button { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0.3rem; min-height: 70px; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); text-align: left; font-weight: 600; }
+  .keys button:hover:not(:disabled) { border-color: var(--ink); }
+  .keys button:active:not(:disabled) { transform: scale(0.97); }
+  .keys small { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+  .go { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin-top: auto; }
+  .go .cta { grid-column: 1 / -1; }
 
-  .page { grid-column: 1 / -1; overflow-y: auto; padding: 24px 28px 40px; }
-  .p-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
-  .p-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
-  .p-head p { margin: 2px 0 0; color: var(--ink-2); }
-  .p-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); flex-wrap: wrap; }
-  .seg button { min-height: 38px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; font-size: 14px; color: var(--ink-2); }
-  .seg button.on { background: var(--ink); color: #fff; }
-  .seg.full { display: flex; margin-bottom: 10px; }
-  .seg.full button { flex: 1; }
-
-  .split { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
-  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
-  .tbl { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--r); overflow: hidden; }
-  .split .tbl { border: 1px solid var(--line); }
-  .tbl th { padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .tbl td { padding: 10px 12px; border-bottom: 1px solid #ebe8df; white-space: nowrap; }
-  .tbl tr:last-child td { border-bottom: 0; }
-  .tbl tbody tr { cursor: default; }
-  .split .tbl tbody tr { cursor: pointer; }
-  .split .tbl tbody tr:hover { background: #f4f2ec; }
-  .tbl tr.sel { background: #e7efe9 !important; }
-  .tbl tr.void td { color: var(--ink-2); text-decoration: line-through; }
-  .r { text-align: right !important; }
-  .neg { color: var(--bad); }
-  .link { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-  .cell { width: 96px; height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: right; }
-  .cell:hover, .cell:focus { border-color: var(--line); background: #fff; }
-  .stock { display: inline-flex; align-items: center; gap: 4px; }
-  .detail { position: sticky; top: 0; }
-  .d-acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-  .d-acts > * { flex: 1; }
-
-  .rcpt { padding: 18px 18px 14px; background: #fff; border: 1px solid var(--line); border-radius: 4px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 1px 0 var(--line); }
-  .rcpt header { display: grid; justify-items: center; text-align: center; margin-bottom: 10px; }
-  .rcpt header strong { font-size: 14px; letter-spacing: 0.06em; }
-  .rcpt hr { border: 0; border-top: 1px dashed #b9b5ab; margin: 8px 0; }
-  .r-meta { display: flex; justify-content: space-between; gap: 12px; }
-  .r-item { font-weight: 600; }
-  .r-total { font-size: 15px; font-weight: 600; margin: 4px 0; }
-  .r-void { color: var(--bad); font-weight: 600; text-align: center; }
-  .rcpt.void { opacity: 0.75; }
-  .rcpt footer { margin-top: 10px; text-align: center; color: var(--ink-2); font-size: 11.5px; }
-
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-  .kpi { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
-  .kpi span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
-  .kpi strong { display: block; margin-top: 6px; font-size: 22px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
-  .card { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
-  .card h2 { margin: 0 0 12px; font-size: 17px; }
-  .card h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ink-2); font-weight: 600; }
-  .calc { margin: 0; }
-  .calc div { display: flex; justify-content: space-between; padding: 6px 0; }
-  .calc dt { color: var(--ink-2); }
+  /* ——— Páginas ——— */
+  .pane { overflow-y: auto; padding: 1.5rem var(--pad) 5rem; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: -0.03em; }
+  h2 { margin: 1.8rem 0 0.6rem; font-size: 1.15rem; letter-spacing: -0.01em; }
+  .sheet { padding: 1.4rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .sheet h2:first-child { margin-top: 0; }
+  .big { margin: 0.6rem 0 0.2rem; font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; }
+  .accts { margin: 1.2rem 0 0; padding: 0; list-style: none; }
+  .accts button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; align-items: center; gap: 1rem; padding: 0.9rem 0.25rem; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+  .accts button.on { box-shadow: inset 3px 0 0 var(--ink); padding-left: 0.8rem; }
+  .accts small { color: var(--muted); }
+  .accts.compact button { grid-template-columns: minmax(0, 1fr) auto; }
+  .accts button.over .num { color: var(--bad); }
+  .a-n { font-weight: 600; }
+  .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ink); }
+  .meter i.full { background: var(--bad); }
+  .inline { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+  .inline input, .find input { flex: 1; min-width: 0; height: 48px; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+  .inline input.short { flex: 0 1 120px; }
+  .inline .cta { min-height: 48px; font-size: 1rem; }
+  .moves { margin: 0.8rem 0 0; padding: 0; list-style: none; }
+  .moves li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.8rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .moves li.void { opacity: 0.45; text-decoration: line-through; }
+  .good { color: var(--good); }
+  .calc { margin: 1.2rem 0 0; }
+  .calc div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; }
+  .calc dt { color: var(--muted); }
   .calc dd { margin: 0; }
-  .calc .eq { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; font-size: 17px; }
+  .calc .eq { margin-top: 0.4rem; padding-top: 0.8rem; border-top: 2px solid var(--ink); font-size: 1.25rem; font-weight: 700; }
   .calc .eq dt { color: var(--ink); }
-  .moves { margin: 0; padding: 0; list-style: none; }
-  .moves li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #ebe8df; color: var(--ink-2); }
-  .moves span { flex: 1; color: var(--ink); display: flex; flex-direction: column; }
-  .moves small { font-size: 12px; color: var(--ink-2); }
-  .dens { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
-  .dens label { display: grid; grid-template-columns: 1fr 70px; grid-template-rows: auto auto; align-items: center; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid #ebe8df; }
-  .dens label > span:first-child { font-size: 13px; }
-  .dens input { grid-row: 1 / 3; grid-column: 2; height: 38px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; text-align: right; font-family: var(--mono); }
-  .dens .sub { font-size: 12px; color: var(--ink-2); }
-  .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-  .verdict div { padding: 12px 14px; border-radius: var(--r); background: var(--bg); }
-  .verdict span { font-size: 13px; color: var(--ink-2); }
-  .verdict strong { display: block; font-size: 22px; }
-  .verdict.ok div:last-child { background: #dcefe4; color: var(--good); }
-  .verdict.short div:last-child { background: #f8dedb; color: var(--bad); }
-  .verdict.over div:last-child { background: #f6e9cf; color: var(--warn); }
-  .closed { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--good); font-weight: 600; }
+  .calc.other { margin-top: 1.5rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+  .dens { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1rem; }
+  .dens label { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
+  .dens input { width: 76px; height: 40px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); text-align: right; }
+  .verdict { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.2rem; padding: 1rem 1.1rem; border-radius: var(--radius); background: var(--line); }
+  .verdict strong { font-size: 1.4rem; }
+  .verdict.ok { background: var(--accent); color: var(--accent-ink); }
+  .verdict.bad strong { color: var(--bad); }
 
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; max-width: min(90vw, 460px); padding: 12px 18px; border-radius: var(--r); background: var(--ink); color: #fff; box-shadow: 0 10px 30px #0003; animation: up 180ms ease-out; }
-  @keyframes up { from { opacity: 0; transform: translate(-50%, 8px); } }
+  /* ——— Diálogos ——— */
+  .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60; max-width: min(92vw, 520px); padding: 0.85rem 1.2rem; border-radius: var(--radius); background: var(--bad); color: #fff; font-weight: 500; box-shadow: 0 10px 30px #0003; }
+  .toast.okt { background: var(--ink); color: var(--paper); }
+  .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+  .dlg { width: min(100%, 460px); max-height: calc(100vh - 2rem); overflow-y: auto; padding: 1.4rem; border-radius: calc(var(--radius) + 4px); background: var(--surface); box-shadow: 0 30px 70px #0004; }
+  .dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .dlg-h h2 { margin: 0; font-size: 1.35rem; }
+  .scale { display: flex; align-items: center; gap: 0.8rem; margin-top: 1.2rem; padding: 0 1.2rem; height: 84px; border: 2px solid var(--ink); border-radius: var(--radius); }
+  .scale input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 2.6rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .scale span { font-size: 1.4rem; color: var(--muted); }
+  .scale.reading input { color: var(--muted); }
+  .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
+  .find { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; color: var(--muted); }
 
-  .scrim { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: #1d211f88; animation: fade 140ms; }
-  @keyframes fade { from { opacity: 0; } }
-  .dlg { width: min(100%, 480px); max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px; border-radius: 14px; background: var(--panel); box-shadow: 0 24px 60px #0004; }
-  .dlg-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  .dlg-h h2 { margin: 0; font-size: 20px; }
-  .methods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px; }
-  .methods button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; font-size: 12.5px; font-weight: 500; }
-  .methods button.on { border-color: var(--accent); background: #e7efe9; color: var(--accent); }
-  .big { display: grid; gap: 6px; margin-bottom: 10px; font-size: 13px; color: var(--ink-2); }
-  .big input { height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; font: 600 20px var(--mono); color: var(--ink); }
-  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .quick button { min-height: 44px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font: 600 14px var(--mono); }
-  .mix { display: grid; gap: 8px; }
-  .mix label { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; color: var(--ink-2); }
-  .mix input { height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; font: 600 17px var(--mono); }
-  .note { color: var(--ink-2); font-size: 14px; margin: 8px 0 0; }
-  .credit p { margin: 0 0 8px; }
-  .change { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding: 12px 14px; border-radius: var(--r); background: #dcefe4; color: var(--good); }
-  .change strong { font-size: 26px; }
-  .err { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--r); background: #f8dedb; color: var(--bad); font-weight: 500; }
-  .list { margin: 0; padding: 0; list-style: none; }
-  .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ebe8df; }
-  .list li > span { flex: 1; display: flex; flex-direction: column; }
-  .list small { color: var(--ink-2); font-size: 12.5px; }
-  .list .pay { min-height: 44px; font-size: 14px; }
-  .receipt-dlg { width: min(100%, 360px); background: var(--bg); }
+  .pay-screen { position: fixed; inset: 0; z-index: 45; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); background: var(--paper); animation: in 160ms ease-out; }
+  @keyframes in { from { opacity: 0; } }
+  .pay-l { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 2rem; background: var(--accent); color: var(--accent-ink); }
+  .pay-l .soft { color: inherit; opacity: 0.75; margin: auto 0 0; font-size: 1.2rem; }
+  .pay-l .ico { color: inherit; }
+  .pay-total { font-size: clamp(3.4rem, 9vw, 7.5rem); font-weight: 700; letter-spacing: -0.05em; line-height: 0.95; }
+  .seg { display: inline-flex; gap: 0.25rem; margin: 1.5rem 0 auto; padding: 0.25rem; border-radius: calc(var(--radius) + 4px); background: color-mix(in srgb, var(--accent-ink) 12%, transparent); }
+  .seg button { min-height: 44px; padding: 0 1rem; border: 0; border-radius: var(--radius); background: none; color: inherit; font-weight: 500; }
+  .seg button.on { background: var(--accent-ink); color: var(--accent); }
+  .pay-r { display: flex; flex-direction: column; justify-content: center; padding: 2rem clamp(1.2rem, 4vw, 3.5rem); overflow-y: auto; }
+  .bills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.6rem; }
+  .bill { position: relative; aspect-ratio: 2.2; border: 0; border-radius: 6px; background: var(--tone); color: #fff; overflow: hidden; font-weight: 700; font-size: 1.3rem; box-shadow: inset 0 0 0 4px color-mix(in srgb, #fff 22%, transparent); transition: transform 90ms; }
+  .bill::after { content: ''; position: absolute; right: 12%; top: 50%; width: 34%; aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%); background: color-mix(in srgb, #fff 16%, transparent); }
+  .bill span { position: absolute; left: 12%; top: 50%; transform: translateY(-50%); }
+  .bill:active { transform: scale(0.95) rotate(-1deg); }
+  .coins { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.7rem; align-items: center; }
+  .coin { width: 52px; height: 52px; border: 2px solid var(--line); border-radius: 50%; background: var(--surface); font-weight: 600; font-size: 0.85rem; }
+  .recv { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.4rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .recv input { width: 60%; border: 0; outline: none; background: none; text-align: right; font-size: 1.8rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .change { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.8rem; }
+  .change span { font-size: 1.2rem; }
+  .change strong { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 700; letter-spacing: -0.04em; }
+  .change.short strong { color: var(--bad); }
+  .terminal { display: flex; flex-direction: column; gap: 0.8rem; padding: 1.5rem; border: 2px dashed var(--line); border-radius: var(--radius); }
+  .terminal p { margin: 0; font-size: 1.25rem; line-height: 1.35; }
+  .err { margin: 0.6rem 0 0; color: var(--bad); font-weight: 500; }
 
-  @media (max-width: 1100px) {
-    .body { grid-template-columns: minmax(0, 1fr) 340px; }
-    .split { grid-template-columns: minmax(0, 1fr); }
-    .detail { position: static; }
-    .kpis { grid-template-columns: repeat(2, 1fr); }
-    .cols { grid-template-columns: 1fr; }
+  .done { text-align: center; width: min(100%, 400px); }
+  .done > .soft { margin: 0.4rem 0 0; font-size: 1.1rem; }
+  .done-big { display: block; font-size: 3.8rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+  .paper { margin: 1.2rem 0 0; padding: 1rem 1.1rem 1.4rem; background: #fff; color: #222; text-align: left; font: 0.82rem/1.55 ui-monospace, 'Cascadia Mono', Consolas, monospace; border: 1px solid #ddd; }
+  .paper header { display: grid; justify-items: center; margin-bottom: 0.6rem; }
+  .paper div { display: flex; justify-content: space-between; gap: 0.8rem; }
+  .paper .t { font-weight: 700; font-size: 0.95rem; }
+  .paper hr { border: 0; border-top: 1px dashed #aaa; margin: 0.4rem 0; }
+  .done-acts { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; margin-top: 1rem; }
+
+  @media (max-width: 900px) {
+    .sell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .right { border-left: 0; border-top: 1px solid var(--line); padding: 0.8rem 0.8rem 4.4rem; gap: 0.6rem; }
+    .tag-card { flex-direction: row; align-items: baseline; justify-content: space-between; flex-wrap: wrap; padding: 0.7rem 1rem; }
+    .tag-t { font-size: 2.1rem; margin: 0; }
+    .tag-s { flex-basis: 100%; }
+    .tag-card::before { display: none; }
+    .keys { flex: none; grid-template-columns: repeat(4, 1fr); max-height: 150px; }
+    .keys button { min-height: 52px; }
+    .go { grid-template-columns: repeat(4, 1fr); }
+    .go .cta { grid-column: auto; min-height: 44px; font-size: 1rem; }
+    .go .cta kbd { display: none; }
+    .split { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .pay-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .pay-l { padding: 1rem 1.2rem; }
+    .pay-l .soft { margin-top: 0; }
+    .seg { margin: 0.6rem 0 0; }
   }
-  @media (max-width: 820px) {
-    .pos { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr) 66px; }
-    .rail { grid-row: 3; flex-direction: row; justify-content: space-around; padding: 6px; }
-    .rail .brand { display: none; }
-    .rail .back { order: 9; }
-    .tab { width: auto; flex: 1; padding: 6px 0; }
-    .top { padding: 0 14px; }
-    .top-r .mono { display: none; }
-    .body { grid-template-columns: minmax(0, 1fr); }
-    .catalog { padding: 12px 12px 0; }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); padding-bottom: 80px; }
-    .ticket { position: fixed; inset: 0 0 66px 0; z-index: 20; transform: translateY(100%); visibility: hidden; transition: transform 220ms ease, visibility 220ms; border: 0; }
-    .ticket.open { transform: none; visibility: visible; }
-    .close-sheet { display: grid; }
-    .cart-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 8px 24px #1f5c4655; }
-    .cart-bar strong { margin-left: auto; font-size: 17px; }
-    .page { padding: 16px 14px 32px; }
-    .find .ghost { padding: 0 10px; }
-    .methods { grid-template-columns: repeat(3, 1fr); }
-    .dens { grid-template-columns: 1fr; }
-    .toast { bottom: 84px; }
+  @media (max-width: 560px) {
+    .brand span, .capture > .ghost kbd { display: none; }
+    .bar { gap: 0.3rem; padding: 0.5rem 0.6rem; }
+    .bar nav button { padding: 0 0.55rem; }
+    .left { padding: 0.8rem 0.8rem 0; }
+    .scan { height: 56px; }
+    .scan input { font-size: 1.05rem; }
+    .capture > .ghost { min-height: 56px; padding: 0 0.7rem; }
+    .last { padding: 1rem 0 0.8rem; }
+    .row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; }
+    .keys { grid-template-columns: repeat(3, 1fr); }
+    .go { grid-template-columns: repeat(3, 1fr); }
+    .go .cta { grid-column: 1 / -1; }
+    .accts button { grid-template-columns: minmax(0, 1fr) auto; }
+    .accts .meter { display: none; }
+    .bills { grid-template-columns: repeat(2, 1fr); }
   }
+  /* Con un diálogo abierto, el botón flotante de Personalizar no tapa sus acciones. */
+  .pos.modal :global(.studio-launcher) { display: none; }
   @media (prefers-reduced-motion: reduce) { .pos :global(*) { animation: none !important; transition: none !important; } }
-
   @media print {
     :global(body *) { visibility: hidden; }
     .printable, .printable :global(*) { visibility: visible; }
-    .printable { position: fixed; inset: 0 auto auto 0; width: 80mm; }
-    .rcpt { border: 0; box-shadow: none; }
+    .printable { position: fixed; inset: 0 auto auto 0; width: 80mm; border: 0; }
   }
 </style>

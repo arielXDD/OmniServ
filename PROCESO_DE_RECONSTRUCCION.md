@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-26 (cuatro plantillas de negocio completas: punto de venta de mostrador y de restaurante, inventario y compras, agenda de salón; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-11-26 (las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -817,6 +817,29 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Datos de ejemplo; nada llama a la API. Conectarlas al backend real (ventas, inventario, citas) sería tarea aparte.
 
 **Commit:** `feat(web): cuatro plantillas de negocio completas (punto de venta de mostrador y de restaurante, inventario y compras, agenda de salón)`
+
+### 2026-11-26: Sesión · Rediseño de las cuatro plantillas de negocio con casos de uso reales y personalización
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): los diseños de `PosMostrador`, `PosRestaurante`, `InventarioAdmin` y `AgendaSalon` quedaron básicos; rehacerlos según cómo se usan en un negocio real, minimalistas y creativos, con la opción de personalizar.
+- Mostrador: ticket que crece con el escáner, multiplicador `3*`, teclas rápidas con báscula, consulta de precio, fiado y cobro con billetes mexicanos. Restaurante: plano dibujado con sillas, tiempos (enviar y marchar), agotados y cocina por tiempo. Inventario: días de cobertura contra el tiempo de entrega del proveedor, recepción contra la orden con faltantes, dañados y alza de costo, y conteo por pasillo. Salón: línea de tiempo con tiempo de pose libre, fila de espera con el hueco más cercano y confirmación por WhatsApp.
+- Las cuatro con `StudioPanel` (identidad, tipografía, paleta, tema, densidad, bordes y secciones activas).
+
+**Hecho**
+- Las cuatro reescritas desde cero, cada una con su identidad y el panel **Personalizar** (`StudioPanel` + `studioLook`): nombre, logo, tipografía, paleta, tema claro u oscuro, densidad, botones, bordes y secciones que se encienden o apagan.
+  - `PosMostrador` (Space Grotesk, amarillo de etiqueta de precio): el ticket crece con el escáner y el último producto se ve en grande; `3*` multiplica, búsqueda por nombre con flechas, consulta de precio (F4), teclas rápidas con báscula simulada, espera, fiado con límite y abonos, cobro de pantalla completa con billetes mexicanos en sus colores y el cambio enorme, ticket y corte por denominación.
+  - `PosRestaurante` (Fraunces, Bosque): plano dibujado con sillas que se llenan, lista "Atender ahora", carta por tiempos, entradas que marchan y fuertes que esperan hasta "Marchar", agotados desde cocina, cocina con "Marchando" y "En espera", cuenta única, por comensal o en partes iguales con propina.
+  - `InventarioAdmin` (Outfit, Industrial): "Hoy" con barra de días de cobertura contra el tiempo de entrega, pedido sugerido redondeado a la caja del proveedor y enviado por WhatsApp, recepción contra la orden con faltantes, dañados y alza de costo (sugiere el precio que conserva el margen), traspasos y conteo a ciegas por pasillo.
+  - `AgendaSalon` (Newsreader, ciruela): línea del día por estilista donde la pose del tinte queda libre y se intercala otra clienta, fila de quienes llegan sin cita con el hueco más cercano, confirmación y recordatorio por WhatsApp, cobro con productos y propina, ficha con alergias y fórmula, y comisiones.
+- Textos de la galería y de `offerings.ts` (web y POS) actualizados; miniaturas regeneradas.
+- Se encontró que `app.css` define `.page` y `.muted` globales (fondo fijo, tamaño 13 px): las plantillas usan `.pane` y `.soft`, y anulan la sombra global de los `input`.
+- El botón flotante de Personalizar se oculta con un diálogo abierto y en celular se deja espacio para que no tape "Cobrar".
+- Verificado: `pnpm check` 0 errores en web y POS, `pnpm build`, 20 pruebas de Node y 46 comprobaciones con Playwright (multiplicador, sugerencias, agotado, consulta de precio, báscula, total $133.50 y cambio $16.50, fiado con límite y abono, tiempos y marchar, agotado desde cocina, cuenta en 5 partes, pedido por caja, alza de costo con precio nuevo $2,067.50, conteo a ciegas, choque en la pose, sin cita al hueco, cobro de salón $506, personalización que oculta secciones, tema oscuro) sin errores de página y sin desborde a 390 px.
+
+**Pendiente / notas**
+- Siguen con datos de ejemplo y sin API. La báscula, la terminal y el WhatsApp son simulados. La hora de la agenda del salón está fija en 12:40 para que la demostración tenga sentido a cualquier hora.
+
+**Commit:** `feat(web): rediseño de las plantillas de negocio con casos de uso reales y personalización`
 
 ## 7. Cómo verificar cada fase
 
