@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-02 (pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-04 (local integrado con GitHub: reporte final de Desarrollo Móvil Integral del 2026-11-27 y hallazgos QA.10–QA.12; antes, pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -32,7 +32,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
-| **QA** | Errores encontrados en el ensayo con datos de práctica | 🔧 | 6 / 9 (faltan QA.4, QA.6, QA.9) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 12 (faltan QA.4, QA.6, QA.9, QA.10–QA.12) |
 | **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 13 (D.1, D.3, D.6, D.8, D.12 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
@@ -182,6 +182,9 @@ Detalle y evidencia en `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx`
 | QA.7 | `/device/sync/batch` cuenta los duplicados como `applied` | Baja — los reenvíos salen en `duplicates`, no en `applied` (P33); las apps solo usan `rejected_items` | ✅ |
 | QA.8 | Las ventas no registran movimiento en `inventory_movements` (sin historial de salidas) | Baja — cada venta deja un movimiento `sale` con su `reference_id` | ✅ |
 | QA.9 | Mago de Oz con clientes reales: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía | — | ❌ |
+| QA.10 | Móvil, modo dueño: al abrir turno la API responde `shift_id` y `Shift.fromJson` lee `id`; la primera venta sale con `shift_id` vacío y la API la rechaza con 422 (visto el 2026-11-27) | Alta | ❌ |
+| QA.11 | Móvil, modo dueño: `AppState.checkout` encola la venta ante **cualquier** error (también 4xx): muestra ticket `OFF-…` de una venta rechazada y la reintenta para siempre. Encolar solo errores de red/5xx | Alta | ❌ |
+| QA.12 | Móvil, Ajustes/Más: "Efectivo esperado $0.00" con ventas en efectivo (Reportes sí calcula $1,207.60) y Ajustes no muestra nombre ni correo del usuario | Baja | ❌ |
 
 ### D: Distribución e instalables
 
@@ -898,6 +901,30 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Datos de ejemplo y sin API. En celular el plano se desplaza de lado.
 
 **Commit:** `feat(web): punto de venta de restaurante con diseño de alta gama`
+
+### 2026-11-27: Sesión · Reporte final de Desarrollo Móvil Integral
+
+**Plan de la sesión**
+- Pedido del usuario (fuera de las fases): verificar que el repo local esté al día con GitHub y armar el reporte final de la materia según `DESARROLLO MÓVIL INTEGRAL.docx`, con evidencias reales de la app en ejecución y del APK.
+
+**Hecho**
+- Repo local al día con `origin/main` (sin commits pendientes en ningún sentido).
+- `Entrega_Desarrollo_Movil_Integral/`: reporte en Word y PDF (33 páginas, secciones 1–7 del anexo), APK de release firmado, capturas y `LEEME.md`.
+- Verificado en una copia temporal de la app, sin tocar el repo:
+  - `flutter analyze` sin problemas y `flutter test`: 82 pruebas aprobadas y 8 omitidas (E2E y red).
+  - `app-debug.apk` y `app-release.apk` (84.5 MB) compilados con `scripts/build-release.sh`; firma v2 verificada con `apksigner` (keystore de prueba).
+  - App de escritorio conectada a la API local con el seed: login, turno, cobro con IVA, venta con tarjeta aceptada (201), agenda, clientes, inventario, reportes y ajustes.
+  - `go test ./internal/modules/billing/` en verde.
+- Hallazgos nuevos: QA.10, QA.11 y QA.12.
+
+**Pendiente / notas**
+- Con Flutter 3.44.4 el `pubspec.lock` no resuelve (pide `meta 1.19.0` y `sqlite3 ^3.6.0`): el equipo debe correr `flutter upgrade`. Para el reporte se usó una copia con `sqlite3 ^3.5.2` y sin `build_runner`/`drift_dev`.
+- En este equipo `omniserv-api/keys/private.pem` (29/10) no corresponde al `public.pem` del repo: el login falla con "token inválido". Para la prueba se usó un par temporal fuera del repo.
+- Gradle necesita JDK 17+ (aquí solo había Java 8); se usó un JDK 21 portátil.
+- La versión web de la app no compila: SQLCipher usa `dart:ffi`.
+- El APK de la entrega usa una URL de ejemplo; se recompila cuando haya dominio (D.6).
+
+**Commit:** `docs: reporte final de Desarrollo Móvil Integral con evidencias`
 
 ### 2026-12-02: Sesión · Simulación del pago en desarrollo
 
