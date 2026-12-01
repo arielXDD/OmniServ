@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-04 (local integrado con GitHub: reporte final de Desarrollo Móvil Integral del 2026-11-27 y hallazgos QA.10–QA.12; antes, pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-04 (local integrado con GitHub: reporte final de Desarrollo Móvil Integral del 2026-11-27 con hallazgos QA.10–QA.12 y evaluación comparativa del 2026-12-01 con hallazgos QA.13–QA.15; antes, pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -32,7 +32,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
-| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 12 (faltan QA.4, QA.6, QA.9, QA.10–QA.12) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 15 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
 | **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 13 (D.1, D.3, D.6, D.8, D.12 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
@@ -185,6 +185,9 @@ Detalle y evidencia en `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx`
 | QA.10 | Móvil, modo dueño: al abrir turno la API responde `shift_id` y `Shift.fromJson` lee `id`; la primera venta sale con `shift_id` vacío y la API la rechaza con 422 (visto el 2026-11-27) | Alta | ❌ |
 | QA.11 | Móvil, modo dueño: `AppState.checkout` encola la venta ante **cualquier** error (también 4xx): muestra ticket `OFF-…` de una venta rechazada y la reintenta para siempre. Encolar solo errores de red/5xx | Alta | ❌ |
 | QA.12 | Móvil, Ajustes/Más: "Efectivo esperado $0.00" con ventas en efectivo (Reportes sí calcula $1,207.60) y Ajustes no muestra nombre ni correo del usuario | Baja | ❌ |
+| QA.13 | `coreModules()` en `quote.go` activa siempre `pos`: con cualquier compra se obtiene el punto de venta sin pagar el servicio "caja" | Media | ❌ |
+| QA.14 | El cotizador no tiene paquete para el nicho piloto (estética/barbería) y Emprendedor ($249) da lo mismo que A la Carta ($0); decidir precios antes de probar H2 | Media | ❌ |
+| QA.15 | Las citas no funcionan sin internet: `applyEvent` en `sync.go` no tiene evento de cita y H1 lo promete. Construirlo o ajustar la promesa | Media | ❌ |
 
 ### D: Distribución e instalables
 
@@ -925,6 +928,21 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - El APK de la entrega usa una URL de ejemplo; se recompila cuando haya dominio (D.6).
 
 **Commit:** `docs: reporte final de Desarrollo Móvil Integral con evidencias`
+
+### 2026-12-01: Sesión · Evaluación comparativa y modelo Lean
+
+**Plan de la sesión**
+- Pedido del usuario: PDF con tabla comparativa, cumplimiento de objetivos, evolución del Lean Canvas y conclusión. No avanza IDs del plan.
+
+**Hecho**
+- `Tabla_Comparativa_Objetivos_y_Lean_OmniServ.pdf` (10 páginas). `pnpm check`: 0 errores en web y POS.
+- Hallazgos nuevos por lectura del código: QA.13, QA.14 y QA.15.
+
+**Pendiente / notas**
+- No se corrieron los tests de Go (Go no instalado en este equipo) ni de Flutter (Dart 3.12.2 no resuelve dependencias); se citan los del 17 y 27 de noviembre.
+- Siguiente tarea del plan: F2.5.
+
+**Commit:** `docs: evaluación comparativa, objetivos y evolución del modelo Lean`
 
 ### 2026-12-02: Sesión · Simulación del pago en desarrollo
 
