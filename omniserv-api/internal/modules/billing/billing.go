@@ -73,8 +73,12 @@ func New(opt Options) *Service {
 }
 
 func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
+	checkoutLimit := 10
+	if s.devMode {
+		checkoutLimit = 200 // pago simulado: se prueba muchas veces seguidas; en producción sigue en 10
+	}
 	checkoutLim := ratelimit.Middleware(rl, s.log, "billing_checkout",
-		ratelimit.Rule{Name: "ip", Limit: 10, Window: 15 * time.Minute, Key: ratelimit.ByIP})
+		ratelimit.Rule{Name: "ip", Limit: checkoutLimit, Window: 15 * time.Minute, Key: ratelimit.ByIP})
 	readLim := ratelimit.Middleware(rl, s.log, "billing_reveal",
 		ratelimit.Rule{Name: "ip", Limit: 30, Window: time.Minute, Key: ratelimit.ByIP})
 	hookLim := ratelimit.Middleware(rl, s.log, "billing_webhook",

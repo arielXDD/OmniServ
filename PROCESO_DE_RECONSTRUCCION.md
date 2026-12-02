@@ -909,7 +909,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 
 **Pendiente / notas**
 - Cómo probar: `docker compose up -d`, `go run ./cmd/api` (con `APP_ENV=development` y `MP_ACCESS_TOKEN` vacío), `pnpm dev` en `omniserv-web` y abrir `http://localhost:5173/?plan`.
-- El checkout tiene un límite de 10 pedidos cada 15 min por IP; al probar mucho, se libera reiniciando la API (y `docker compose restart redis` si usa Redis).
+- El checkout limita a 10 pedidos cada 15 min por IP; con el pago simulado el límite sube a 200 para poder probar seguido (producción sigue en 10).
 - Para probar el Mercado Pago real se necesitan credenciales de prueba (`TEST-…`) y las tarjetas de prueba de MP. El webhook no llega a localhost; el regreso usa `payment_id`.
 - No se probó entrar al POS con la contraseña generada (el alta es el mismo código de siempre).
 
