@@ -52,7 +52,7 @@
   // theme y switching vienen de la galería: el menú y el plan cambian de tema juntos.
   let { theme = 'light', switching = false }: { theme?: 'light' | 'dark'; switching?: boolean } = $props();
 
-  type Step = 'build' | 'pay' | 'done';
+  type Step = 'build' | 'pay' | 'sandbox' | 'done';
 
   let moduleCategory = $state<'all' | 'negocio' | 'consumidor'>('all');
   let activeDetailModal = $state<Offering | null>(null);
@@ -76,6 +76,9 @@
   let paying = $state(false);
   let confirming = $state(false);
   let reference = $state('');
+  // Pasarela de prueba: solo cuando la API está en desarrollo y sin llave de Mercado Pago.
+  let sandbox = $state<{ id: string; token: string; amountCents: number } | null>(null);
+  let sandboxBusy = $state(false);
 
   function clearCart() {
     selected = [];
@@ -172,8 +175,36 @@
     credentials?: { password: string; activation_code: string };
   };
 
+  // El plan viaja con el claim: al regresar del pago la página se recarga y sin él
+  // la pantalla final no sabría qué plantillas, usuarios ni sucursales mostrar.
   function saveClaim(orderId: string, token: string) {
-    sessionStorage.setItem(claimKey, JSON.stringify({ orderId, token }));
+    const plan = {
+      verticalId, selected, billing, scaleTierId, customUsers, customBranches,
+      planName, sells, storefrontNote, businessName, ownerName, ownerEmail,
+    };
+    sessionStorage.setItem(claimKey, JSON.stringify({ orderId, token, plan }));
+  }
+
+  function restorePlan(orderId: string) {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(claimKey) || '{}');
+      const p = parsed.orderId === orderId ? parsed.plan : null;
+      if (!p) return;
+      verticalId = p.verticalId;
+      selected = p.selected;
+      billing = p.billing;
+      scaleTierId = p.scaleTierId;
+      customUsers = p.customUsers;
+      customBranches = p.customBranches;
+      planName = p.planName;
+      sells = p.sells;
+      storefrontNote = p.storefrontNote;
+      businessName = p.businessName;
+      ownerName = p.ownerName;
+      ownerEmail = p.ownerEmail;
+    } catch {
+      /* claim viejo o dañado: se queda el plan vacío */
+    }
   }
 
   function readClaim(orderId: string): string {
@@ -221,6 +252,7 @@
 
   async function resume(orderId: string) {
     const token = readClaim(orderId);
+    restorePlan(orderId);
     const params = new URLSearchParams(location.search);
     if (params.get('pago') === 'fallo') {
       step = 'pay';
@@ -376,8 +408,9 @@
         return;
       }
       if (res.dev_mode) {
-        await billingRequest('/billing/dev/approve', 'POST', { order_id: res.order_id, claim_token: res.claim_token });
-        await showAccess(res.order_id, res.claim_token);
+        sandbox = { id: res.order_id, token: res.claim_token, amountCents: res.amount_cents };
+        step = 'sandbox';
+        window.scrollTo({ top: 0 });
         return;
       }
       payError = 'El cobro no devolvió una página de pago.';
@@ -385,6 +418,23 @@
       payError = err instanceof Error ? err.message : 'No se pudo iniciar el pago.';
     } finally {
       paying = false;
+    }
+  }
+
+  // Regresa como lo haría Mercado Pago, para probar el mismo camino de vuelta (resume).
+  async function sandboxResult(result: 'aprobado' | 'fallo' | 'pendiente') {
+    if (!sandbox || sandboxBusy) return;
+    sandboxBusy = true;
+    payError = '';
+    try {
+      if (result === 'aprobado') {
+        await billingRequest('/billing/dev/approve', 'POST', { order_id: sandbox.id, claim_token: sandbox.token });
+      }
+      const extra = result === 'aprobado' ? '' : `&pago=${result}`;
+      location.href = `/?contratacion=${encodeURIComponent(sandbox.id)}${extra}`;
+    } catch (err) {
+      payError = err instanceof Error ? err.message : 'No se pudo simular el pago.';
+      sandboxBusy = false;
     }
   }
 
@@ -531,6 +581,26 @@
         <button type="button" class="btn-solid" onclick={anotherPlan}>Armar otro plan</button>
       </div>
     </section>
+  {:else if step === 'sandbox' && sandbox}
+    <section class="sandbox-card" aria-labelledby="sandbox-title">
+      <p class="status-pill warning">Pago de prueba · solo desarrollo</p>
+      <h2 id="sandbox-title">Pasarela simulada</h2>
+      <p class="note">La API no tiene llave de Mercado Pago, así que aquí no se cobra nada. Elige qué respondería el banco: la página regresa igual que desde Mercado Pago.</p>
+      <p class="ref">Pedido <span class="money">{sandbox.id}</span></p>
+      <p class="due">
+        <span>{businessName.trim() || 'Negocio'} · {ownerEmail.trim()}</span>
+        <strong class="money">{money(pesos(sandbox.amountCents))}</strong>
+      </p>
+      {#if payError}<p class="pay-error">{payError}</p>{/if}
+      <div class="sandbox-acts">
+        <button type="button" class="btn-solid" onclick={() => sandboxResult('aprobado')} disabled={sandboxBusy}>
+          {sandboxBusy ? 'Procesando…' : 'Aprobar pago'}
+        </button>
+        <button type="button" class="btn-outline" onclick={() => sandboxResult('fallo')} disabled={sandboxBusy}>Rechazar pago</button>
+        <button type="button" class="btn-outline" onclick={() => sandboxResult('pendiente')} disabled={sandboxBusy}>Dejar pendiente</button>
+      </div>
+      <button type="button" class="sandbox-back" onclick={() => { step = 'pay'; sandbox = null; }} disabled={sandboxBusy}>Cancelar y volver a los datos</button>
+    </section>
   {:else if step === 'pay'}
     <div class="pay-layout">
       <section class="summary">
@@ -597,7 +667,7 @@
 
       <form class="pay-card" onsubmit={onPay}>
         <h2>Datos para activar el negocio</h2>
-        <p class="note">El servidor recalcula el total. Mercado Pago cobra exactamente esa cantidad. Aquí no se escribe la tarjeta. Sin llave de Mercado Pago, el entorno de desarrollo activa el negocio en este momento para que puedas probar el alta.</p>
+        <p class="note">El servidor recalcula el total. Mercado Pago cobra exactamente esa cantidad. Aquí no se escribe la tarjeta. Sin llave de Mercado Pago, el entorno de desarrollo abre una pasarela de prueba para aprobar, rechazar o dejar pendiente el pago.</p>
         <div class="field-group">
           <label for="pay-email">Correo del dueño</label>
           <input id="pay-email" type="email" bind:value={ownerEmail} autocomplete="email" required maxlength="120" />
@@ -2248,6 +2318,18 @@
   }
   
   .continue { width: 100%; margin-top: 14px; padding: 13px; font-size: 15px; }
+  .sandbox-card {
+    max-width: 560px;
+    margin: 32px auto;
+    padding: 28px;
+    border: 1px dashed var(--line-2);
+    border-radius: 16px;
+    display: grid;
+    gap: 12px;
+  }
+  .sandbox-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .sandbox-acts button { flex: 1 1 150px; }
+  .sandbox-back { background: none; border: 0; padding: 4px 0; color: inherit; text-decoration: underline; cursor: pointer; justify-self: start; font: inherit; font-size: 13px; }
   .pay-error { color: var(--danger-ink); font-size: 13px; margin-top: 8px; font-weight: 600; }
   
   .field-group {

@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-11-26 (punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-02 (pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -894,6 +894,26 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Datos de ejemplo y sin API. En celular el plano se desplaza de lado.
 
 **Commit:** `feat(web): punto de venta de restaurante con diseño de alta gama`
+
+### 2026-12-02: Sesión · Simulación del pago en desarrollo
+
+**Plan de la sesión**
+- Pedido del usuario (relacionado con M1.2): poder simular el pago para probar el cobro y lo que pasa después (alta del negocio, accesos, código de activación).
+- Sin llave de Mercado Pago, en desarrollo, mostrar una pasarela de prueba con "Aprobar", "Rechazar" y "Dejar pendiente" que regrese a la página igual que Mercado Pago (`?contratacion=…&pago=…`).
+
+**Hecho**
+- `Contratar.svelte`: con `dev_mode` ya no se aprueba en automático; aparece la "Pasarela simulada" (monto que recalculó el servidor, pedido y correo). "Aprobar" llama a `/billing/dev/approve` y recarga en `/?contratacion=<id>`; "Rechazar" regresa con `&pago=fallo` y "Dejar pendiente" con `&pago=pendiente`. Así se prueba el mismo camino de regreso (`resume`) que usa Mercado Pago.
+- Error corregido (también afectaba el cobro real): al regresar del pago la página se recarga y perdía el plan, así que la pantalla final decía "Sin plan seleccionado" y no listaba plantillas. Ahora el plan se guarda junto al claim en `sessionStorage` y se restaura.
+- Sin cambios en la API: `/billing/dev/approve` ya existía y solo responde con `APP_ENV=development` y sin `MP_ACCESS_TOKEN`.
+- Verificado con Playwright contra la API y Postgres reales (10/10): pasarela con monto; aprobado → "Negocio activo" con contraseña temporal y código de activación y con el plan restaurado; al recargar, los accesos ya no se muestran; rechazado → vuelve a los datos con el error; pendiente → "Confirmando…" y luego "sigue en proceso"; sin errores de página. En la base, el aprobado crea negocio, usuario y código; el rechazado y el pendiente no crean nada. `pnpm check` sin errores.
+
+**Pendiente / notas**
+- Cómo probar: `docker compose up -d`, `go run ./cmd/api` (con `APP_ENV=development` y `MP_ACCESS_TOKEN` vacío), `pnpm dev` en `omniserv-web` y abrir `http://localhost:5173/?plan`.
+- El checkout tiene un límite de 10 pedidos cada 15 min por IP; al probar mucho, se libera reiniciando la API (y `docker compose restart redis` si usa Redis).
+- Para probar el Mercado Pago real se necesitan credenciales de prueba (`TEST-…`) y las tarjetas de prueba de MP. El webhook no llega a localhost; el regreso usa `payment_id`.
+- No se probó entrar al POS con la contraseña generada (el alta es el mismo código de siempre).
+
+**Commit:** `feat(web): pasarela de pago simulada en desarrollo y plan conservado al regresar del pago`
 
 ## 7. Cómo verificar cada fase
 
