@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-02 (pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-02 ("Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 1 / 9 (D.1, D.3 🟡; D.6 ⏸️) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 2 / 10 (D.1, D.3, D.8 🟡; D.6 ⏸️) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -196,8 +196,9 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.5 | Tauri: firma de código (certificado o Microsoft Store) y auto-actualización (`tauri-plugin-updater` + clave de firma + URL de descargas) | ❌ |
 | D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — ⏸️ faltan el dominio https, la keystore y decidir el `applicationId` | ⏸️ |
 | D.7 | Activación por QR / enlace: `omniserv://activar?codigo=…` + App Links; QR en la pantalla final de `Contratar.svelte` y en el correo de bienvenida | ❌ |
-| D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | ❌ |
+| D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | — hecho: instalables y plantillas por plan en la pantalla final del pago y en "Mi cuenta"; faltan las URL reales de descarga (`VITE_ANDROID_URL`, `VITE_WINDOWS_URL`), la página pública de Descargas y "Primeros pasos" | 🟡 |
 | D.9 | iOS (App Store) cuando haya demanda | ❌ |
+| D.10 | "Mi cuenta" en la web pública: entrar sin contraseña (correo + código de 6 dígitos), perfil con nombre editable, negocios contratados con sus instalables y plantillas, cerrar sesión en todos los dispositivos | ✅ |
 
 ---
 
@@ -914,6 +915,34 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - No se probó entrar al POS con la contraseña generada (el alta es el mismo código de siempre).
 
 **Commit:** `feat(web): pasarela de pago simulada en desarrollo y plan conservado al regresar del pago`
+
+### 2026-12-02: Sesión · Instalables por plan y "Mi cuenta" con acceso por código
+
+**Plan de la sesión**
+- Pedido del usuario: en la pantalla de "ya pagado", mostrar los instalables y las plantillas que corresponden al plan (D.8).
+- Pedido del usuario: login para el cliente, lo más seguro posible, solo con correo y nombre, y con un apartado de perfil (D.10, nuevo).
+
+**Hecho**
+- `lib/EntregaPlan.svelte` (nuevo): "Instala y empieza" (POS en el navegador e instalable como PWA, app Android, y caja de Windows solo si el plan trae `caja`) y las plantillas del plan como enlaces: las de la galería abren `/?t=<id>` y los giros abren el POS. Las URL salen de `VITE_POS_URL` (en desarrollo, `http://localhost:5174`), `VITE_ANDROID_URL` y `VITE_WINDOWS_URL`; sin URL, la tarjeta dice "En preparación" (`omniserv-web/.env.example`). Se usa en la pantalla final del pago y en "Mi cuenta".
+- Migración **023** `cuenta_cliente`: `buyer_accounts`, `buyer_login_codes` y `buyer_sessions` con RLS forzada y sin permisos para `omniserv_app`; todo pasa por funciones `SECURITY DEFINER`. Se guardan hashes: el código como HMAC-SHA256 con el pepper y el correo, y la sesión como SHA-256 del token.
+- API `billing/account.go`, rutas `/api/v1/cuenta/*`:
+  - `POST /codigo`: siempre la misma respuesta, para no revelar qué correos existen. Límite: 10 cada 15 min por IP y 5 por hora por correo. Correo validado sin nombre ni saltos de línea (evita inyectar cabeceras). En producción sin SMTP responde 503; en desarrollo sin SMTP devuelve el código (`dev_code`) y lo escribe en el log.
+  - `POST /entrar`: código de 6 dígitos con `crypto/rand`, vence en 10 min, sirve una vez y se borra tras 5 intentos fallidos. Límite: 30 por IP y 10 por correo cada 15 min.
+  - Sesión: cookie `omni_cuenta` HttpOnly, `SameSite=Strict` y `Secure` fuera de desarrollo, con `Path=/api/v1/cuenta` y 7 días de duración. Respuestas con `Cache-Control: no-store`.
+  - Contra CSRF, además de `SameSite`, se exige que el `Origin` sea igual a `APP_PUBLIC_URL`.
+  - `GET` y `PATCH /perfil` (nombre de 2 a 80 caracteres, sin control ni `<>`), `POST /salir` (`todas: true` cierra todas las sesiones).
+  - El perfil lista los pedidos pagados y pendientes del correo, sin secretos.
+- `Mailer.SendLoginCode` en `mail.go`.
+- Web: vista `Cuenta.svelte` (`/?cuenta`) con tres pasos: correo y nombre, código (`autocomplete="one-time-code"`) y perfil (datos, seguridad y negocios con `EntregaPlan`). "Mi cuenta" está en la barra de la galería y de "Arma tu plan", y "Ir a mi cuenta" en la pantalla final del pago.
+- Verificado: `go build`, `go vet` y `go test ./internal/modules/billing/` (validación de correo y nombre, código, HMAC y origen). Pruebas con curl contra la API real: sin sesión responde 401; los códigos malos se rechazan; un código usado no vuelve a servir; otro `Origin` recibe 403; tras salir responde 401; un correo con `
+Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pagar → "Instala y empieza" → "Ir a mi cuenta" → código malo rechazado → entrar → negocio activo con sus instalables → renombrar y recargar (la sesión persiste) → cookie HttpOnly y Strict que JS no puede leer → salir. Sin desborde a 390 px y sin errores de página. `pnpm check` sin errores.
+
+**Pendiente / notas**
+- En producción hace falta SMTP (`SMTP_HOST`…): sin él, "Mi cuenta" responde que el correo no está configurado.
+- Faltan las URL reales de Android y Windows (D.6, D.3 y D.5) y la página pública de Descargas (D.8).
+- La cuenta de la web es distinta del usuario del POS: comparten el correo, pero el POS sigue entrando con contraseña y MFA.
+
+**Commit:** `feat: "Mi cuenta" con acceso por código al correo e instalables y plantillas por plan`
 
 ## 7. Cómo verificar cada fase
 

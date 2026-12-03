@@ -203,6 +203,11 @@ func main() {
 		Log:           log,
 		Mail:          billing.MailerFromEnv(),
 	}).RegisterRoutes(api, limiter)
+	// "Mi cuenta" de la web pública: entrar con código al correo (sin contraseña).
+	billing.NewAccount(billing.AccountOptions{
+		Pool: pool, Pepper: pepper, Mail: billing.MailerFromEnv(), PublicURL: publicURL,
+		Development: cfg.App.IsDevelopment(), Log: log,
+	}).RegisterRoutes(api, limiter)
 	// Panel de la plataforma (PA.1): planes de cada negocio, solo superadmin.
 	billing.NewPlatform(pool, log).RegisterRoutes(api, platformMW)
 	if gateway == nil && !cfg.App.IsDevelopment() {

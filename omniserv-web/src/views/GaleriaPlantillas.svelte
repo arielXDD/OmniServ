@@ -12,7 +12,7 @@
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
   } from 'lucide-svelte';
 
-  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'pos-mostrador-preview' | 'pos-restaurante-preview' | 'inventario-admin-preview' | 'agenda-salon-preview' | 'arma-tu-plan';
+  type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'pos-mostrador-preview' | 'pos-restaurante-preview' | 'inventario-admin-preview' | 'agenda-salon-preview' | 'arma-tu-plan' | 'cuenta';
   // La vista vive en la URL (ver fromUrl): Atrás del navegador funciona y cada plantilla tiene enlace propio.
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
@@ -344,7 +344,7 @@
     const q = new URLSearchParams(location.search);
     const t = templates.find((x) => x.id === q.get('t'));
     negocioId = t && 'studio' in t && t.studio ? t.id : null;
-    activeView = q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : q.has('editor') ? 'editor-preview' : (t && !negocioId ? t.target : 'catalog');
+    activeView = q.has('cuenta') ? 'cuenta' : q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : q.has('editor') ? 'editor-preview' : (t && !negocioId ? t.target : 'catalog');
   }
   fromUrl();
   function go(search: string) {
@@ -429,6 +429,7 @@
     'inventario-admin-preview': () => import('./InventarioAdmin.svelte'),
     'agenda-salon-preview': () => import('./AgendaSalon.svelte'),
     'arma-tu-plan': () => import('./Contratar.svelte'),
+    cuenta: () => import('./Cuenta.svelte'),
   };
 
   // Las 3 plantillas más compradas, en orden; llevan la llama en el catálogo.
@@ -673,11 +674,13 @@
   </button>
 {/snippet}
 
-{#snippet navBar(inPlan = false)}
+{#snippet navBar(inPlan = false, inAccount = false)}
   <header class="nav">
     <div class="wrap nav-row">
-      <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">{inPlan ? 'Arma tu plan' : 'Plantillas'}</span></span>
-      {#if inPlan}
+      <span class="brand"><img class="mark" src="/logo_sinfondo-96.png" width="34" height="34" alt="" /><span class="brand-name">OmniServ</span> <span class="brand-sub">{inAccount ? 'Mi cuenta' : inPlan ? 'Arma tu plan' : 'Plantillas'}</span></span>
+      {#if inAccount}
+        <span></span>
+      {:else if inPlan}
         <nav class="nav-links" aria-label="Secciones del plan">
           {#each planSections as s (s.id)}
             <button type="button" onclick={() => goPlanSection(s.id)}>{s.label}</button>
@@ -696,7 +699,10 @@
           <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
           <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
         </button>
-        {#if inPlan}
+        {#if !inAccount}
+          <button type="button" class="btn ghost" onclick={() => go('?cuenta')}>Mi cuenta</button>
+        {/if}
+        {#if inPlan || inAccount}
           <button type="button" class="btn solid" onclick={() => showCatalog('all')}>Ver plantillas</button>
         {:else}
           <button type="button" class="btn solid" onclick={openPlan}>Arma tu plan</button>
@@ -715,6 +721,13 @@
     <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
   {:then { default: Contratar }}
     <Contratar {theme} {switching} />
+  {/await}
+{:else if activeView === 'cuenta'}
+  <div class="gal os-theme nav-shell" class:switching data-theme={theme}>{@render navBar(false, true)}</div>
+  {#await previews.cuenta()}
+    <div class="loading" role="status" aria-label="Cargando tu cuenta"><span></span></div>
+  {:then { default: Cuenta }}
+    <Cuenta {theme} {switching} />
   {/await}
 {:else if activeView !== 'catalog'}
   {#await previews[activeView]()}

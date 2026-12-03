@@ -28,6 +28,7 @@
     Copy,
   } from 'lucide-svelte';
   import { money } from '../lib/format';
+  import EntregaPlan from '../lib/EntregaPlan.svelte';
   import {
     CUSTOM_PLAN_ID,
     SCALE_TIERS,
@@ -42,11 +43,9 @@
     toggleService,
     selectionForVertical,
     buildQuote,
-    templatesForPayment,
     type Billing,
     type Offering,
     type OfferingStatus,
-    type Template,
   } from '../lib/offerings';
 
   // theme y switching vienen de la galería: el menú y el plan cambian de tema juntos.
@@ -154,12 +153,8 @@
   const planTitle = $derived(
     custom ? (planName.trim() || 'Plan personalizado') : (vertical?.name ?? (currentTier ? currentTier.name : 'Sin plan seleccionado')),
   );
-  const unlocked = $derived(
-    templatesForPayment(selected, custom ? { name: planName, summary: customBlurb } : null),
-  );
-  const negocioTemplates = $derived(unlocked.filter((item) => item.side === 'negocio'));
-  const consumidorTemplates = $derived(unlocked.filter((item) => item.side === 'consumidor'));
   const claimKey = 'omniserv.billing.claim';
+
 
   type CheckoutResponse = {
     order_id: string;
@@ -551,35 +546,14 @@
         </div>
       </div>
 
-      <h2 class="block-title">Plantillas de este pago</h2>
-      <p class="muted">Entran las plantillas cuyos servicios cubre este plan.</p>
-
-      <h3>Para tu negocio</h3>
-      {#if negocioTemplates.length === 0}
-        <p class="empty-line">Este pago no cubre una plantilla de giro.</p>
-      {:else}
-        <div class="tpls">
-          {#each negocioTemplates as item (item.id)}
-            {@render templateCard(item)}
-          {/each}
-        </div>
-      {/if}
-
-      <h3>Para tus clientes</h3>
-      {#if consumidorTemplates.length === 0}
-        <p class="empty-line">Este pago no cubre una plantilla de consumidor.</p>
-      {:else}
-        <div class="tpls">
-          {#each consumidorTemplates as item (item.id)}
-            {@render templateCard(item)}
-          {/each}
-        </div>
-      {/if}
+      <EntregaPlan serviceIds={selected} custom={custom ? { name: planName, summary: customBlurb } : null} />
 
       <div class="summary-acts">
         <button type="button" class="btn-outline" onclick={editAgain}>Volver a editar</button>
         <button type="button" class="btn-solid" onclick={anotherPlan}>Armar otro plan</button>
+        <a class="btn-outline" href="/?cuenta">Ir a mi cuenta</a>
       </div>
+      <p class="note">En "Mi cuenta" vuelves a ver estos instalables y plantillas cuando quieras: entras con tu correo y un código que te enviamos.</p>
     </section>
   {:else if step === 'sandbox' && sandbox}
     <section class="sandbox-card" aria-labelledby="sandbox-title">
@@ -1330,13 +1304,6 @@
 {/if}
 </div>
 
-{#snippet templateCard(item: Template)}
-  <article class="tpl">
-    <strong>{item.name}</strong>
-    <span>{item.summary}</span>
-  </article>
-{/snippet}
-
 {#snippet giroIcon(id: string)}
   {#if id === 'mostrador'}
     <Store size={18} />
@@ -1859,8 +1826,8 @@
     color: var(--ok-ink-3);
   }
 
-  .giros, .cards, .tpls { display: grid; gap: 10px; min-width: 0; }
-  .giros, .tpls { grid-template-columns: 1fr; }
+  .giros, .cards { display: grid; gap: 10px; min-width: 0; }
+  .giros { grid-template-columns: 1fr; }
   .cards, .cards.compact-grid {
     display: grid !important;
     grid-template-columns: 1fr !important;
@@ -1922,7 +1889,7 @@
     overflow-wrap: break-word;
   }
   
-  .card, .tpl {
+  .card {
     text-align: left;
     background: var(--surface);
     border: 2px solid var(--border-strong);
@@ -1932,12 +1899,11 @@
     box-shadow: 3px 3px 0px var(--shadow-hard);
     transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   }
-  .card:hover:not(.on), .tpl:hover {
+  .card:hover:not(.on) {
     transform: translateY(-1px);
     box-shadow: 4px 4px 0px var(--shadow-hard);
   }
-  .tpl { display: flex; flex-direction: column; gap: 4px; }
-  .tpl span, .deps, .card .card-desc { font-size: 13px; color: var(--ink-2); line-height: 1.4; overflow-wrap: break-word; }
+  .deps, .card .card-desc { font-size: 13px; color: var(--ink-2); line-height: 1.4; overflow-wrap: break-word; }
   
   .giro.on {
     background: var(--solid-bg);
@@ -1984,7 +1950,7 @@
   }
   .card-top { display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; }
   .card-title-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .card-title-group strong, .giro strong, .tpl strong { font-size: 13.5px; font-weight: 800; overflow-wrap: break-word; }
+  .card-title-group strong, .giro strong { font-size: 13.5px; font-weight: 800; overflow-wrap: break-word; }
   .card-right-group { display: flex; align-items: center; gap: 6px; flex: none; }
   
   .side-pill {
@@ -2471,16 +2437,17 @@
   .ref { margin: 10px 0; font-size: 14px; }
   .empty-line { font-size: 13.5px; color: var(--ink-3); padding: 12px; background: var(--fill-1); border: 1px dashed var(--line-2); border-radius: 6px; }
   .summary-acts { display: flex; gap: 12px; margin-top: 24px; }
+  .summary-acts a { text-decoration: none; display: inline-flex; align-items: center; }
   .equiv { margin-top: 4px; }
 
   @media (min-width: 641px) {
-    .giros, .tpls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .giros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cards, .cards.compact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     .capacity-adjusters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (min-width: 1280px) {
-    .giros, .tpls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .giros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
   @media (max-width: 1024px) {
@@ -2762,9 +2729,6 @@
     }
     .key-string {
       font-size: 16px;
-    }
-    .tpls {
-      grid-template-columns: 1fr;
     }
   }
 

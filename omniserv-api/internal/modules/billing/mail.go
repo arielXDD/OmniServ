@@ -16,14 +16,18 @@ type Welcome struct {
 	Code     string
 }
 
-// Mailer envía el correo de bienvenida. Nil significa que no hay SMTP.
+// Mailer envía el correo de bienvenida y los códigos para entrar a "Mi cuenta".
+// Nil significa que no hay SMTP.
 type Mailer interface {
 	SendWelcome(ctx context.Context, w Welcome) error
+	SendLoginCode(ctx context.Context, to, code string) error
 }
 
 type smtpMailer struct {
 	host, port, user, password, from string
 }
+
+const crlf = "\r\n"
 
 // MailerFromEnv usa SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD y SMTP_FROM.
 // Si SMTP_HOST está vacío, devuelve nil y las credenciales solo salen en el navegador.
@@ -63,19 +67,35 @@ func (m *smtpMailer) SendWelcome(_ context.Context, w Welcome) error {
 		"En el teléfono, abre la app e ingresa el código de activación.",
 		"",
 		"Esta contraseña no se vuelve a mostrar.",
-	}, "\r\n")
+	}, crlf)
+	return m.send(w.To, "Tu acceso a OmniServ", body)
+}
+
+func (m *smtpMailer) SendLoginCode(_ context.Context, to, code string) error {
+	body := strings.Join([]string{
+		"Tu código para entrar a tu cuenta de OmniServ es:",
+		"",
+		"    " + code,
+		"",
+		"Vence en 10 minutos y sirve una sola vez.",
+		"Si no lo pediste, ignora este correo: nadie puede entrar sin el código.",
+	}, crlf)
+	return m.send(to, "Tu código de acceso: "+code, body)
+}
+
+func (m *smtpMailer) send(to, subject, body string) error {
 	msg := strings.Join([]string{
 		"From: " + m.from,
-		"To: " + w.To,
-		"Subject: Tu acceso a OmniServ",
+		"To: " + to,
+		"Subject: " + subject,
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8",
 		"",
 		body,
-	}, "\r\n")
+	}, crlf)
 	var auth smtp.Auth
 	if m.user != "" {
 		auth = smtp.PlainAuth("", m.user, m.password, m.host)
 	}
-	return smtp.SendMail(m.host+":"+m.port, auth, m.from, []string{w.To}, []byte(msg))
+	return smtp.SendMail(m.host+":"+m.port, auth, m.from, []string{to}, []byte(msg))
 }
