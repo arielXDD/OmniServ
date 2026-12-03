@@ -3,6 +3,7 @@ package pos
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -277,6 +278,7 @@ func (s *Service) handleCreateSale(c *echo.Context) error {
 
 	var saleID string
 	var ticketNum int64
+	var negatives []StockWarning
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		// 1. Verificar que el event_id no existe (idempotencia)
 		var exists bool
@@ -394,20 +396,15 @@ func (s *Service) handleCreateSale(c *echo.Context) error {
 			}
 		}
 
-		// 10. Descontar inventario de forma asíncrona (no bloquea la venta)
-		// En producción: publicar evento a worker de inventario
-		// Por ahora, actualizamos dentro de la misma tx para consistencia
+		// 10. Descontar existencias en la misma transacción (QA.3, QA.8). La venta no se frena si el
+		// conteo del sistema está desfasado: la existencia queda en negativo y se avisa en la respuesta.
 		for _, li := range calc.Lines {
-			if _, err := tx.Exec(ctx, `
-				UPDATE inventory
-				SET quantity = quantity - $1
-				WHERE tenant_id = $2 AND item_id = $3 AND quantity >= $1
-			`, li.Quantity, tenantID, li.ItemID); err != nil {
-				// No fallar la venta por esto; registrar discrepancia
-				s.log.Error("error descontando inventario",
-					zap.String("item_id", li.ItemID),
-					zap.Error(err),
-				)
+			after, err := moveStock(ctx, tx, tenantID, li.ItemID, -li.Quantity, "sale", saleID, cashierID, "Venta")
+			if err != nil {
+				return fmt.Errorf("descontar existencias: %w", err)
+			}
+			if after != nil && *after < 0 {
+				negatives = append(negatives, StockWarning{ItemID: li.ItemID, Name: li.ItemName, QtyAfter: *after})
 			}
 		}
 
@@ -424,11 +421,16 @@ func (s *Service) handleCreateSale(c *echo.Context) error {
 	s.auditAsync(tenantID, cashierID, "sale.create", "sale", saleID,
 		map[string]interface{}{"event_id": req.EventID}, "info")
 
-	return c.JSON(http.StatusCreated, map[string]interface{}{
+	out := map[string]interface{}{
 		"sale_id":       saleID,
 		"ticket_number": ticketNum,
 		"message":       "venta registrada",
-	})
+	}
+	if len(negatives) > 0 {
+		out["stock_warnings"] = negatives
+		s.log.Warn("venta con existencias en negativo", zap.String("tenant_id", tenantID), zap.Int("items", len(negatives)))
+	}
+	return c.JSON(http.StatusCreated, out)
 }
 
 func (s *Service) handleVoidSale(c *echo.Context) error {
@@ -442,16 +444,20 @@ func (s *Service) handleVoidSale(c *echo.Context) error {
 	actorID := middleware.GetUserID(c)
 	ctx := c.Request().Context()
 
+	if len([]rune(strings.TrimSpace(req.Reason))) < 10 {
+		return echo.NewHTTPError(http.StatusBadRequest, "escribe el motivo de la anulación (mínimo 10 caracteres)")
+	}
+
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		// Verificar que la venta existe y no está ya anulada
+		// FOR UPDATE: dos anulaciones simultáneas no devuelven dos veces las existencias.
 		var status string
 		if err := tx.QueryRow(ctx,
-			"SELECT status FROM sales WHERE id = $1 AND tenant_id = $2", saleID, tenantID,
+			"SELECT status FROM sales WHERE id = $1 AND tenant_id = $2 FOR UPDATE", saleID, tenantID,
 		).Scan(&status); err != nil {
-			return fmt.Errorf("venta no encontrada")
+			return echo.NewHTTPError(http.StatusNotFound, "venta no encontrada")
 		}
 		if status == "voided" {
-			return fmt.Errorf("la venta ya fue anulada")
+			return echo.NewHTTPError(http.StatusConflict, "la venta ya fue anulada")
 		}
 
 		// Insertar evento de anulación (la venta no se modifica)
@@ -462,17 +468,51 @@ func (s *Service) handleVoidSale(c *echo.Context) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO sale_voids (sale_id, tenant_id, actor_id, authorizer_id, reason)
 			VALUES ($1, $2, $3, $4, $5)
-		`, saleID, tenantID, actorID, authIDPtr, req.Reason); err != nil {
+		`, saleID, tenantID, actorID, authIDPtr, strings.TrimSpace(req.Reason)); err != nil {
 			return err
 		}
 
-		// Marcar la venta como anulada
-		_, err := tx.Exec(ctx,
-			"UPDATE sales SET status = 'voided' WHERE id = $1", saleID)
+		// Devolver las existencias de lo vendido (QA.2).
+		rows, err := tx.Query(ctx, `
+			SELECT item_id::text, quantity FROM sale_items WHERE sale_id = $1 AND tenant_id = $2
+		`, saleID, tenantID)
+		if err != nil {
+			return err
+		}
+		type line struct {
+			itemID string
+			qty    float64
+		}
+		var lines []line
+		for rows.Next() {
+			var l line
+			if err := rows.Scan(&l.itemID, &l.qty); err != nil {
+				rows.Close()
+				return err
+			}
+			lines = append(lines, l)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, l := range lines {
+			if _, err := moveStock(ctx, tx, tenantID, l.itemID, l.qty, "return", saleID, actorID, "Anulación de venta"); err != nil {
+				return err
+			}
+		}
+
+		_, err = tx.Exec(ctx,
+			"UPDATE sales SET status = 'voided' WHERE id = $1 AND tenant_id = $2", saleID, tenantID)
 		return err
 	})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+		var he *echo.HTTPError
+		if errors.As(err, &he) {
+			return he
+		}
+		s.log.Error("anular venta", zap.Error(err), zap.String("tenant_id", tenantID))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo anular la venta")
 	}
 
 	s.auditAsync(tenantID, actorID, "sale.void", "sale", saleID,
@@ -890,3 +930,38 @@ func (s *Service) handleGetTicketEscPos(c *echo.Context) error {
 	return c.Blob(http.StatusOK, "application/octet-stream", bytes)
 }
 
+
+// StockWarning avisa que una venta dejó un artículo con existencia negativa.
+type StockWarning struct {
+	ItemID   string  `json:"item_id"`
+	Name     string  `json:"name"`
+	QtyAfter float64 `json:"qty_after"`
+}
+
+// moveStock suma delta a la existencia y deja el movimiento en el historial. Los artículos sin
+// registro de inventario (servicios) no se controlan: devuelve nil sin error.
+func moveStock(ctx context.Context, tx pgx.Tx, tenantID, itemID string, delta float64, kind, refID, actorID, note string) (*float64, error) {
+	var after float64
+	err := tx.QueryRow(ctx, `
+		UPDATE inventory SET quantity = quantity + $1, updated_at = now()
+		WHERE tenant_id = $2 AND item_id = $3
+		RETURNING quantity
+	`, delta, tenantID, itemID).Scan(&after)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var actor *string
+	if actorID != "" {
+		actor = &actorID
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO inventory_movements (tenant_id, item_id, type, delta, qty_after, reference_id, note, actor_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, tenantID, itemID, kind, delta, after, refID, note, actor); err != nil {
+		return nil, err
+	}
+	return &after, nil
+}

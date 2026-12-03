@@ -22,3 +22,14 @@ cd "$(dirname "$0")/.."
 flutter build "$target" --release --obfuscate --split-debug-info=build/symbols \
   --dart-define=API_BASE_URL="$API_BASE_URL" \
   --dart-define=LICENSE_PUBKEY_B64="$key_b64"
+
+# APK descargable desde la web (D.8): Caddy sirve ../descargas en https://WEB_DOMAIN/descargas/.
+if [ "$target" = "apk" ]; then
+  out="../descargas"
+  mkdir -p "$out"
+  cp build/app/outputs/flutter-apk/app-release.apk "$out/omniserv.apk"
+  (cd "$out" && sha256sum omniserv.apk > omniserv.apk.sha256)
+  echo "✅ APK listo: descargas/omniserv.apk"
+  echo "   SHA-256: $(cut -d' ' -f1 "$out/omniserv.apk.sha256")"
+  echo "   Sube la carpeta descargas/ al servidor y compila la web con VITE_ANDROID_URL=/descargas/omniserv.apk"
+fi

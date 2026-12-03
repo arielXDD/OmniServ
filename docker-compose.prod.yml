@@ -53,6 +53,19 @@ services:
       APP_ENCRYPT_KEY: ${APP_ENCRYPT_KEY}
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+      # Códigos de activación de las apps (HMAC). Si cambia, los códigos emitidos dejan de servir.
+      ACTIVATION_PEPPER: ${ACTIVATION_PEPPER:?ACTIVATION_PEPPER es obligatorio (32+ caracteres)}
+      # Cobro (Mercado Pago). Sin token, el checkout responde que los pagos no están configurados.
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      # A dónde regresa Mercado Pago y desde dónde se aceptan peticiones de "Mi cuenta" (Origin).
+      APP_PUBLIC_URL: https://${WEB_DOMAIN:?WEB_DOMAIN es obligatorio}
+      # Correo (Resend o Brevo por SMTP): bienvenida y códigos de "Mi cuenta".
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST es obligatorio (sin correo no se puede entrar a "Mi cuenta")}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:?SMTP_FROM es obligatorio, p. ej. OmniServ <no-responder@tudominio.com>}
       # Dominios propios de los sitios: destino que se le indica al cliente en su DNS.
       SITES_DNS_IP: ${SITES_DNS_IP:-}
       SITES_DNS_TARGET: ${SITES_DNS_TARGET:-}
@@ -90,6 +103,7 @@ services:
       # Compilar antes: `pnpm build` en omniserv-pos y omniserv-web (D.2).
       - ./omniserv-pos/dist:/srv/pos:ro
       - ./omniserv-web/dist:/srv/web:ro
+      - ./descargas:/srv/descargas:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

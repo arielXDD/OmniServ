@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-02 (dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-02 (preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -32,8 +32,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
-| **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 3 / 13 (D.1, D.3, D.8, D.12 🟡; D.6 ⏸️) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica | 🔧 | 6 / 9 (faltan QA.4, QA.6, QA.9) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 13 (D.1, D.3, D.6, D.8, D.12 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -173,14 +173,14 @@ Detalle y evidencia en `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (casos P01–
 
 | ID | Tarea | Gravedad | Estado |
 | -- | ----- | -------- | ------ |
-| QA.1 | Recibir una orden de compra falla con 500: `inventory.go` usa el tipo `purchase_receive` (la tabla solo acepta `purchase`) e ignora el error con `_, _ =` | Alta | ❌ |
-| QA.2 | Anular una venta no devuelve las existencias (`handleVoidSale`) | Alta | ❌ |
-| QA.3 | Vender más de lo que hay: la venta pasa y la existencia no cambia ni avisa (`pos.go`, `quantity >= $1`) | Media | ❌ |
+| QA.1 | Recibir una orden de compra falla con 500: `inventory.go` usa el tipo `purchase_receive` (la tabla solo acepta `purchase`) e ignora el error con `_, _ =` | Alta — upsert con `RETURNING` y tipo `purchase`; los errores ya no se ignoran (P14) | ✅ |
+| QA.2 | Anular una venta no devuelve las existencias (`handleVoidSale`) | Alta — la anulación devuelve las existencias con movimiento `return` y bloquea la venta (`FOR UPDATE`) para no devolver dos veces (P25) | ✅ |
+| QA.3 | Vender más de lo que hay: la venta pasa y la existencia no cambia ni avisa (`pos.go`, `quantity >= $1`) | Media — la venta descuenta siempre; si queda en negativo responde `stock_warnings` y se registra en el log (P22) | ✅ |
 | QA.4 | Las 28 etiquetas `validate:"..."` no se ejecutan (no hay validador en Echo); p. ej. anular con motivo de 1 letra | Media | ❌ |
-| QA.5 | Estado de cita inválido responde 404 con el mensaje de PostgreSQL (`appointments.go:215`; parte de F2.7) | Media | ❌ |
+| QA.5 | Estado de cita inválido responde 404 con el mensaje de PostgreSQL (`appointments.go:215`; parte de F2.7) | Media — se valida el estado antes de la base: 400 con los valores permitidos (P17) | ✅ |
 | QA.6 | `ticket_number_seq` es global: los folios saltan entre negocios y revelan su volumen | Media | ❌ |
-| QA.7 | `/device/sync/batch` cuenta los duplicados como `applied` | Baja | ❌ |
-| QA.8 | Las ventas no registran movimiento en `inventory_movements` (sin historial de salidas) | Baja | ❌ |
+| QA.7 | `/device/sync/batch` cuenta los duplicados como `applied` | Baja — los reenvíos salen en `duplicates`, no en `applied` (P33); las apps solo usan `rejected_items` | ✅ |
+| QA.8 | Las ventas no registran movimiento en `inventory_movements` (sin historial de salidas) | Baja — cada venta deja un movimiento `sale` con su `reference_id` | ✅ |
 | QA.9 | Mago de Oz con clientes reales: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía | — | ❌ |
 
 ### D: Distribución e instalables
@@ -194,14 +194,14 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — falta instalar Rust (rustup) y compilar el primer `.exe` | 🟡 |
 | D.4 | Tauri: la app empaquetada llama a la API real (hoy usa `/api/v1` relativo, que en Tauri no existe) y su sesión no depende de la cookie `SameSite=Lax` (refresh en el body, junto con F2.11) | ❌ |
 | D.5 | Tauri: firma de código (certificado o Microsoft Store) y auto-actualización (`tauri-plugin-updater` + clave de firma + URL de descargas) | ❌ |
-| D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — ⏸️ faltan el dominio https, la keystore y decidir el `applicationId` | ⏸️ |
+| D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — hecho: `applicationId` y `namespace` = `com.omniserv.app` (decisión del usuario); primera entrega por APK desde la web, no Google Play. Faltan la keystore (la crea el dueño, ver `doc/salida-a-produccion.md`) y el dominio https | 🟡 |
 | D.7 | Activación por QR / enlace: `omniserv://activar?codigo=…` + App Links; QR en la pantalla final de `Contratar.svelte` y en el correo de bienvenida | ❌ |
-| D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | — hecho: instalables y plantillas por plan en la pantalla final del pago y en "Mi cuenta"; faltan las URL reales de descarga (`VITE_ANDROID_URL`, `VITE_WINDOWS_URL`), la página pública de Descargas y "Primeros pasos" | 🟡 |
+| D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | — hecho: instalables y plantillas por plan en la pantalla final del pago y en "Mi cuenta"; `build-release.sh` deja `descargas/omniserv.apk` con su SHA-256 y Caddy lo sirve en `/descargas/` como descarga. Faltan publicar el APK real (`VITE_ANDROID_URL`), el instalador de Windows, la página pública de Descargas y "Primeros pasos" | 🟡 |
 | D.9 | iOS (App Store) cuando haya demanda | ❌ |
 | D.10 | "Mi cuenta" en la web pública: entrar sin contraseña (correo + código de 6 dígitos), perfil con nombre editable, negocios contratados con sus instalables y plantillas, cerrar sesión en todos los dispositivos | ✅ |
 | D.11 | Ícono del usuario (iniciales) en la barra con sesión y filtro "Tuyas" en el catálogo, con abrir o descargar cada plantilla (web, Android, Windows) | ✅ |
 | D.12 | Dominio propio del sitio: búsqueda en tiempo real (RDAP + WHOIS de NIC México), solicitud de dominio administrado (cobro extra) o conexión de uno propio con verificación TXT, y on-demand TLS en Caddy — faltan el cobro del dominio administrado, que la plataforma registre y active los administrados desde `/plataforma`, y probar el certificado con un dominio real | 🟡 |
-| D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) | ❌ |
+| D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) — agregadas; `ACTIVATION_PEPPER`, `WEB_DOMAIN`, `SMTP_HOST` y `SMTP_FROM` son obligatorias (compose falla con mensaje) | ✅ |
 
 ---
 
@@ -1006,6 +1006,38 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Nueva **D.13**: faltan variables de entorno de la API en `docker-compose.prod.yml` (Mercado Pago, SMTP, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER`).
 
 **Commit:** `feat: dominio propio de los sitios con búsqueda en tiempo real y filtro "Tuyas"`
+
+### 2026-12-02: Sesión · Preparar apps y sitios para entregar a clientes
+
+**Plan de la sesión**
+- Pedido del usuario: dejar listas las apps móviles y los sitios para entregarlos a clientes. Decisiones del usuario: todavía no hay dominio ni VPS (se usa un dominio de ejemplo que se cambia en un solo lugar); `applicationId` = `com.omniserv.app`; primera entrega del móvil = APK descargable desde la web; correo con Resend o Brevo.
+- QA.1, QA.2 y QA.3 (errores que un cliente encontraría el primer día), D.13 (variables de producción), D.6 (Android sin la parte que depende del dominio) y D.8 (APK descargable). Guía de salida a producción.
+
+**Hecho**
+- API:
+  - QA.1: recibir una orden de compra ya no truena (upsert con `RETURNING`, movimiento `purchase`, errores propagados).
+  - QA.2, QA.3 y QA.8 (`pos.go`, helper `moveStock`): la venta descuenta existencias y deja movimiento `sale`; si queda en negativo, la respuesta trae `stock_warnings`. La anulación bloquea la venta, devuelve las existencias (`return`) y responde 404/409/400 en vez de 422 con texto interno.
+  - QA.5: el estado de cita se valida antes de tocar la base.
+  - QA.7: los reenvíos de ventas sin internet se reportan en `duplicates`.
+  - Correo: el sobre SMTP usa solo la dirección de `SMTP_FROM` (Resend y Brevo rechazan `Nombre <dir>` en `MAIL FROM`), asunto codificado en UTF-8 y encabezado `Date`.
+- D.13: `docker-compose.prod.yml` pasa a la API el pepper, Mercado Pago, `APP_PUBLIC_URL` (desde `WEB_DOMAIN`) y SMTP; sin las obligatorias, compose se detiene con un mensaje claro.
+- D.6: `applicationId` = `com.omniserv.app` (y `MainActivity` movida al paquete).
+- D.8: `build-release.sh apk` deja `descargas/omniserv.apk` y su `.sha256`; Caddy sirve `/descargas/` en `WEB_DOMAIN` como descarga; `descargas/` está fuera de git.
+- `doc/salida-a-produccion.md`: lista de pasos (dominio, VPS, correo Resend/Brevo, `.env`, compilación, arranque, keystore y APK, prueba final). El dominio real se escribe en cuatro lugares que la guía lista.
+- Verificado:
+  - Práctica completa (`doc/pruebas/practica.mjs`) 37/37 contra la API y la base reales (antes fallaban P17 y P33, y P14/P22/P25 eran los casos de QA.1–3). En la base quedan los movimientos `sale`, `return`, `purchase` y `adjustment`.
+  - `go vet` y `go test ./...` pasan.
+  - `flutter analyze` sin problemas, `flutter test` 82 pasan, y `flutter build apk --debug` genera un APK con paquete `com.omniserv.app` (revisado con `aapt`).
+  - `docker compose ... config`: sin variables se detiene con el mensaje; con ellas, `APP_PUBLIC_URL` y el volumen `/srv/descargas` quedan bien.
+  - `caddy validate` acepta el Caddyfile; en un Caddy de prueba, `/descargas/omniserv.apk` responde 200 con `Content-Type: application/vnd.android.package-archive` y `Content-Disposition: attachment`; un archivo que no existe y `../` responden 404.
+
+**Pendiente / notas**
+- No hay dominio ni VPS todavía: sin ellos no se puede firmar el APK de release (exige `API_BASE_URL` https) ni probar Let's Encrypt. Todo lo demás está listo; se sigue `doc/salida-a-produccion.md`.
+- La keystore la debe crear el dueño y respaldarla; no se generó aquí para que no quede una copia en esta máquina sin respaldo.
+- QA.4 (validador de Echo) y QA.6 (folios por negocio, requiere migración) siguen abiertas. QA.4 se dejó porque activar las 28 etiquetas de golpe puede rechazar peticiones que hoy funcionan; hay que revisarlas una por una.
+- Gradle de Flutter pide 8 GB; en esta máquina se compiló con `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx1536m"`.
+
+**Commit:** `fix: listo para entregar a clientes (existencias, citas, sincronización, variables de producción y APK descargable)`
 
 ## 7. Cómo verificar cada fase
 

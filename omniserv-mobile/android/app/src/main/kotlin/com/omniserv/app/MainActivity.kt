@@ -1,4 +1,4 @@
-package com.omniserv.omniserv_mobile
+package com.omniserv.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -355,25 +355,24 @@ func (s *Service) updatePurchaseOrderStatus(c *echo.Context) error {
 			rows.Close()
 
 			for _, it := range items {
+				// Upsert con RETURNING: un error dentro de la transacción la aborta entera (QA.1),
+				// así que no se puede "intentar UPDATE y si falla INSERT" ignorando el error.
 				var qtyAfter float64
 				if err := tx.QueryRow(ctx, `
-					UPDATE inventory SET quantity = quantity + $1, updated_at = now()
-					WHERE tenant_id = $2 AND item_id = $3
+					INSERT INTO inventory (tenant_id, item_id, quantity, min_stock)
+					VALUES ($1, $2, $3, 0)
+					ON CONFLICT (tenant_id, item_id)
+					DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = now()
 					RETURNING quantity
-				`, it.qty, tenantID, it.itemID).Scan(&qtyAfter); err != nil {
-					// Si el registro de inventario no existía, lo insertamos
-					qtyAfter = it.qty
-					_, _ = tx.Exec(ctx, `
-						INSERT INTO inventory (tenant_id, item_id, quantity, min_stock)
-						VALUES ($1, $2, $3, 0)
-						ON CONFLICT (tenant_id, item_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity
-					`, tenantID, it.itemID, it.qty)
+				`, tenantID, it.itemID, it.qty).Scan(&qtyAfter); err != nil {
+					return err
 				}
-
-				_, _ = tx.Exec(ctx, `
-					INSERT INTO inventory_movements (tenant_id, item_id, type, delta, qty_after, note, actor_id)
-					VALUES ($1, $2, 'purchase_receive', $3, $4, $5, $6)
-				`, tenantID, it.itemID, it.qty, qtyAfter, "Recepción OC "+id, actorID)
+				if _, err := tx.Exec(ctx, `
+					INSERT INTO inventory_movements (tenant_id, item_id, type, delta, qty_after, reference_id, note, actor_id)
+					VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7)
+				`, tenantID, it.itemID, it.qty, qtyAfter, id, "Recepción OC "+id, actorID); err != nil {
+					return err
+				}
 			}
 		}
 

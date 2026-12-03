@@ -2,9 +2,12 @@ package billing
 
 import (
 	"context"
+	"mime"
+	"net/mail"
 	"net/smtp"
 	"os"
 	"strings"
+	"time"
 )
 
 // Welcome es el acceso que se entrega una sola vez al dueño.
@@ -84,12 +87,20 @@ func (m *smtpMailer) SendLoginCode(_ context.Context, to, code string) error {
 }
 
 func (m *smtpMailer) send(to, subject, body string) error {
+	// SMTP_FROM puede ser "OmniServ <no-responder@dominio>": el encabezado lleva el nombre,
+	// pero el sobre SMTP (MAIL FROM) solo acepta la dirección.
+	envelope := m.from
+	if a, err := mail.ParseAddress(m.from); err == nil {
+		envelope = a.Address
+	}
 	msg := strings.Join([]string{
 		"From: " + m.from,
 		"To: " + to,
-		"Subject: " + subject,
+		"Subject: " + mime.QEncoding.Encode("UTF-8", subject),
+		"Date: " + time.Now().Format(time.RFC1123Z),
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8",
+		"Content-Transfer-Encoding: 8bit",
 		"",
 		body,
 	}, crlf)
@@ -97,5 +108,5 @@ func (m *smtpMailer) send(to, subject, body string) error {
 	if m.user != "" {
 		auth = smtp.PlainAuth("", m.user, m.password, m.host)
 	}
-	return smtp.SendMail(m.host+":"+m.port, auth, m.from, []string{to}, []byte(msg))
+	return smtp.SendMail(m.host+":"+m.port, auth, envelope, []string{to}, []byte(msg))
 }

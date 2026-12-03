@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.omniserv.omniserv_mobile"
+    namespace = "com.omniserv.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -18,8 +18,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.omniserv.omniserv_mobile"
+        // Definitivo (D.6): una vez publicado en Google Play ya no se puede cambiar.
+        applicationId = "com.omniserv.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // flutter_secure_storage 11 (tokens en el Keystore, F2.2) requiere Android 7.0 (API 24).

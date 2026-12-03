@@ -1,6 +1,7 @@
 package appointments
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -193,9 +194,17 @@ func (s *Service) handleUpdateStatus(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "request inválida")
 	}
 
+	// QA.5: se valida antes de tocar la base; el error de PostgreSQL nunca llega al cliente.
+	switch req.Status {
+	case "scheduled", "confirmed", "in_progress", "completed", "cancelled", "no_show":
+	default:
+		return echo.NewHTTPError(http.StatusBadRequest, "estado inválido (scheduled, confirmed, in_progress, completed, cancelled, no_show)")
+	}
+
 	tenantID := middleware.GetTenantID(c)
 	ctx := c.Request().Context()
 
+	errNotFound := errors.New("cita no encontrada")
 	err := s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		res, err := tx.Exec(ctx, `
 			UPDATE appointments
@@ -206,13 +215,17 @@ func (s *Service) handleUpdateStatus(c *echo.Context) error {
 			return err
 		}
 		if res.RowsAffected() == 0 {
-			return fmt.Errorf("cita no encontrada")
+			return errNotFound
 		}
 		return nil
 	})
 
+	if errors.Is(err, errNotFound) {
+		return echo.NewHTTPError(http.StatusNotFound, "cita no encontrada")
+	}
 	if err != nil {
-		return echo.NewHTTPError(http.StatusNotFound, err.Error())
+		s.log.Error("cambiar estado de cita", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo actualizar la cita")
 	}
 
 	return c.JSON(http.StatusOK, map[string]string{

@@ -30,3 +30,7 @@ skills-lock.json
 # ─── Cobertura de tests ────────────────────────────────────────────────────────
 coverage.out
 coverage.html
+
+# ─── Instalables publicados (APK, .exe): se sirven, no se versionan ───────────
+descargas/*
+!descargas/.gitkeep

@@ -271,14 +271,17 @@ func (s *Service) handleDeviceBatch(c *echo.Context) error {
 			continue
 		}
 		result, reason := s.processEvent(ctx, tenantID, deviceID, evt.ActorID, evt)
-		if result == "rejected" {
+		switch result {
+		case "rejected":
 			res.Rejected++
 			res.RejectedItems = append(res.RejectedItems, RejectedEvent{EventID: evt.EventID, Reason: reason})
-		} else {
+		case "duplicate":
+			res.Duplicates++
+		default:
 			res.Applied++
 		}
 	}
-	s.finishBatch(ctx, tenantID, batchID, res.Applied, res.Rejected)
+	s.finishBatch(ctx, tenantID, batchID, res.Applied+res.Duplicates, res.Rejected)
 	s.log.Info("sync batch del dispositivo",
 		zap.String("batch_id", batchID), zap.String("device_id", deviceID),
 		zap.Int("applied", res.Applied), zap.Int("rejected", res.Rejected))

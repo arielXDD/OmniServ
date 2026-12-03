@@ -72,6 +72,7 @@ type SyncBatchResponse struct {
 	BatchID       string          `json:"batch_id"`
 	Received      int             `json:"received"`
 	Applied       int             `json:"applied"`
+	Duplicates    int             `json:"duplicates"` // reenvíos ya aplicados antes (QA.7)
 	Rejected      int             `json:"rejected"`
 	RejectedItems []RejectedEvent `json:"rejected_items,omitempty"`
 }
@@ -130,7 +131,7 @@ func (s *Service) handleSyncBatch(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo registrar el lote")
 	}
 
-	applied := 0
+	applied, duplicates := 0, 0
 	rejected := 0
 	var rejectedItems []RejectedEvent
 
@@ -141,8 +142,8 @@ func (s *Service) handleSyncBatch(c *echo.Context) error {
 		case "applied":
 			applied++
 		case "duplicate":
-			// Idempotente: contar como aplicado
-			applied++
+			// Idempotente: no se vuelve a aplicar y se reporta aparte.
+			duplicates++
 		case "rejected":
 			rejected++
 			rejectedItems = append(rejectedItems, RejectedEvent{
@@ -152,7 +153,7 @@ func (s *Service) handleSyncBatch(c *echo.Context) error {
 		}
 	}
 
-	s.finishBatch(ctx, tenantID, batchID, applied, rejected)
+	s.finishBatch(ctx, tenantID, batchID, applied+duplicates, rejected)
 
 	s.log.Info("sync batch procesado",
 		zap.String("batch_id", batchID),
@@ -166,6 +167,7 @@ func (s *Service) handleSyncBatch(c *echo.Context) error {
 		BatchID:       batchID,
 		Received:      len(req.Events),
 		Applied:       applied,
+		Duplicates:    duplicates,
 		Rejected:      rejected,
 		RejectedItems: rejectedItems,
 	})

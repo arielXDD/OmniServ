@@ -48,6 +48,13 @@
 
 {$WEB_DOMAIN} {
 	import comun
+	# Instalables (APK de Android, instalador de Windows) que deja scripts/build-release.sh en ./descargas.
+	handle /descargas/* {
+		root * /srv
+		header Content-Disposition attachment
+		header /descargas/*.apk Content-Type application/vnd.android.package-archive
+		file_server
+	}
 	handle {
 		root * /srv/web
 		# scripts/rutas.mjs ya deja index.html en cada ruta y un 404.html.
