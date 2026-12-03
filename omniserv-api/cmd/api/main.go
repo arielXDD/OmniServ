@@ -21,8 +21,8 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/inventory"
 	"github.com/ariel/omniserv-api/internal/modules/pos"
 	"github.com/ariel/omniserv-api/internal/modules/reports"
-	"github.com/ariel/omniserv-api/internal/modules/sync"
 	"github.com/ariel/omniserv-api/internal/modules/sites"
+	"github.com/ariel/omniserv-api/internal/modules/sync"
 	"github.com/ariel/omniserv-api/internal/modules/tenant"
 	"github.com/ariel/omniserv-api/internal/platform/config"
 	"github.com/ariel/omniserv-api/internal/platform/db"
@@ -207,6 +207,7 @@ func main() {
 	billing.NewAccount(billing.AccountOptions{
 		Pool: pool, Pepper: pepper, Mail: billing.MailerFromEnv(), PublicURL: publicURL,
 		Development: cfg.App.IsDevelopment(), Log: log,
+		DNSIP: os.Getenv("SITES_DNS_IP"), DNSTarget: os.Getenv("SITES_DNS_TARGET"),
 	}).RegisterRoutes(api, limiter)
 	// Panel de la plataforma (PA.1): planes de cada negocio, solo superadmin.
 	billing.NewPlatform(pool, log).RegisterRoutes(api, platformMW)

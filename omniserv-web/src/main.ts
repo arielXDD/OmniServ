@@ -12,14 +12,33 @@ const path = location.pathname.replace(/\/+$/, '') || '/';
 const target = document.getElementById('app')!;
 const legal = { '/privacidad': 'privacidad', '/terminos': 'terminos', '/cookies': 'cookies' } as const;
 const sitio = new URLSearchParams(location.search).get('sitio');
-if ((path === '/' || path === '/index.html') && sitio && /^[a-z0-9][a-z0-9-]{1,62}$/.test(sitio)) {
-  // Sitio publicado de un negocio: sin galería ni aviso de la plataforma.
-  mount(SitioPublico, { target, props: { slug: sitio } });
-} else if (path === '/' || path === '/index.html') {
-  mount(GaleriaPlantillas, { target });
-} else if (path in legal) {
-  mount(Legal, { target, props: { page: legal[path as keyof typeof legal] } });
-} else {
-  mount(NotFound, { target });
+// Hosts de la plataforma (WEB_DOMAIN). Cualquier otro host es el dominio propio de un negocio
+// (Caddy solo da certificado a los activos) y se pregunta a la API qué sitio mostrar.
+const host = location.hostname.toLowerCase();
+const platformHosts = (import.meta.env.VITE_WEB_HOSTS || '').split(',').map((h: string) => h.trim().toLowerCase()).filter(Boolean);
+const isPlatform = host === 'localhost' || host === '127.0.0.1' || platformHosts.includes(host);
+
+async function slugForHost(): Promise<string | null> {
+  if (isPlatform) return null;
+  try {
+    const r = await fetch(`/api/v1/public/dominios/${encodeURIComponent(host)}`);
+    return r.ok ? ((await r.json()) as { slug: string }).slug : null;
+  } catch {
+    return null;
+  }
 }
-if (path !== '/cookies' && !sitio) mount(AvisoCookies, { target: document.body });
+
+async function start() {
+  const isHome = path === '/' || path === '/index.html';
+  const slug = isHome && sitio && /^[a-z0-9][a-z0-9-]{1,62}$/.test(sitio) ? sitio : isHome ? await slugForHost() : null;
+  if (slug) {
+    // Sitio publicado de un negocio: sin galería ni aviso de la plataforma.
+    mount(SitioPublico, { target, props: { slug } });
+    return;
+  }
+  if (isHome) mount(GaleriaPlantillas, { target });
+  else if (path in legal) mount(Legal, { target, props: { page: legal[path as keyof typeof legal] } });
+  else mount(NotFound, { target });
+  if (path !== '/cookies') mount(AvisoCookies, { target: document.body });
+}
+void start();

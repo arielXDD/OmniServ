@@ -53,6 +53,9 @@ services:
       APP_ENCRYPT_KEY: ${APP_ENCRYPT_KEY}
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+      # Dominios propios de los sitios: destino que se le indica al cliente en su DNS.
+      SITES_DNS_IP: ${SITES_DNS_IP:-}
+      SITES_DNS_TARGET: ${SITES_DNS_TARGET:-}
     secrets:
       - jwt_private_key
       - jwt_public_key

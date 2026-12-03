@@ -6,25 +6,12 @@
   import { Mail, LogOut, ShieldCheck, UserRound, Store } from 'lucide-svelte';
   import { money } from '../lib/format';
   import EntregaPlan from '../lib/EntregaPlan.svelte';
-  import { scaleTierById, verticalById } from '../lib/offerings';
+  import DominioSitio from '../lib/DominioSitio.svelte';
+  import { scaleTierById, verticalById, templatesForPayment } from '../lib/offerings';
+  import { sesion, type Order, type Profile } from '../lib/sesion.svelte';
 
   let { theme = 'light', switching = false }: { theme?: string; switching?: boolean } = $props();
 
-  type Order = {
-    id: string;
-    business_name: string;
-    billing: 'monthly' | 'annual';
-    scale_tier: string;
-    users: number;
-    branches: number;
-    service_ids: string[];
-    vertical_id: string;
-    amount_cents: number;
-    status: 'provisioned' | 'pending';
-    created_at: string;
-    paid_at: string | null;
-  };
-  type Profile = { email: string; name: string; created_at: string; orders: Order[] };
 
   let step = $state<'loading' | 'email' | 'code' | 'profile'>('loading');
   let email = $state('');
@@ -59,17 +46,31 @@
 
   function showProfile(p: Profile) {
     profile = p;
+    sesion.profile = p;
+    sesion.checked = true;
     editName = p.name;
     step = 'profile';
     code = '';
     devCode = '';
   }
 
+  // Con sitio web en el plan (alguna plantilla para clientes) se ofrece el dominio propio.
+  const hasSite = (o: Order) => templatesForPayment(o.service_ids, null).some((t) => t.side === 'consumidor');
+
   onMount(async () => {
     try {
       const r = await api<Profile>('/perfil');
-      if (r.status === 200) showProfile(r.data);
-      else step = 'email';
+      if (r.status === 200) {
+        showProfile(r.data);
+        // Desde "Tuyas" se llega con #dominio-<pedido>: abre ese negocio y baja a su dominio.
+        const anchor = location.hash.slice(1);
+        if (anchor) {
+          await tick();
+          const el = document.getElementById(anchor);
+          el?.closest('details')?.setAttribute('open', '');
+          el?.scrollIntoView({ block: 'start' });
+        }
+      } else step = 'email';
     } catch {
       step = 'email';
     }
@@ -148,6 +149,7 @@
 
   function signedOut() {
     profile = null;
+    sesion.profile = null;
     code = '';
     step = 'email';
   }
@@ -263,6 +265,9 @@
             {#if o.status === 'provisioned'}
               <p class="muted small">Pagado el {fmtDate(o.paid_at)} · pedido {o.id}</p>
               <EntregaPlan serviceIds={o.service_ids} />
+              {#if hasSite(o)}
+                <div id="dominio-{o.id}"><DominioSitio order={o} ownerName={profile.name} /></div>
+              {/if}
             {:else}
               <p class="muted small">Creado el {fmtDate(o.created_at)}. Cuando Mercado Pago confirme el pago, aquí aparecen tus instalables y plantillas.</p>
             {/if}

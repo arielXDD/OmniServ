@@ -2,15 +2,11 @@
   // Lo que se entrega con un plan pagado: instalables y plantillas que cubren sus servicios.
   // Se usa al terminar el pago (Contratar) y en "Mi cuenta" por cada negocio.
   import { Monitor, Smartphone, Download, ExternalLink } from 'lucide-svelte';
+  import { posUrl, androidUrl, windowsUrl } from './descargas';
   import { CUSTOM_PLAN_ID, templatesForPayment, verticals, type CustomPlan, type Template } from './offerings';
 
   let { serviceIds, custom = null }: { serviceIds: readonly string[]; custom?: CustomPlan | null } = $props();
 
-  // El POS vive en otro dominio (APP_DOMAIN); Android y Windows se publican aparte.
-  // Sin URL configurada, la tarjeta dice que está en preparación.
-  const posUrl = import.meta.env.VITE_POS_URL || (import.meta.env.DEV ? 'http://localhost:5174' : '');
-  const androidUrl = import.meta.env.VITE_ANDROID_URL || '';
-  const windowsUrl = import.meta.env.VITE_WINDOWS_URL || '';
 
   const hasCaja = $derived(serviceIds.includes('caja'));
   const hasInventario = $derived(serviceIds.includes('inventario'));

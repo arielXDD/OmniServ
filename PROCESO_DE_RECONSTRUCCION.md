@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-02 ("Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-02 (dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica | ❌ | 0 / 9 |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 2 / 10 (D.1, D.3, D.8 🟡; D.6 ⏸️) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 3 / 13 (D.1, D.3, D.8, D.12 🟡; D.6 ⏸️) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -199,6 +199,9 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.8 | Página "Descargas" en la web pública (Windows, Android, abrir en el navegador) y "Primeros pasos" por plan | — hecho: instalables y plantillas por plan en la pantalla final del pago y en "Mi cuenta"; faltan las URL reales de descarga (`VITE_ANDROID_URL`, `VITE_WINDOWS_URL`), la página pública de Descargas y "Primeros pasos" | 🟡 |
 | D.9 | iOS (App Store) cuando haya demanda | ❌ |
 | D.10 | "Mi cuenta" en la web pública: entrar sin contraseña (correo + código de 6 dígitos), perfil con nombre editable, negocios contratados con sus instalables y plantillas, cerrar sesión en todos los dispositivos | ✅ |
+| D.11 | Ícono del usuario (iniciales) en la barra con sesión y filtro "Tuyas" en el catálogo, con abrir o descargar cada plantilla (web, Android, Windows) | ✅ |
+| D.12 | Dominio propio del sitio: búsqueda en tiempo real (RDAP + WHOIS de NIC México), solicitud de dominio administrado (cobro extra) o conexión de uno propio con verificación TXT, y on-demand TLS en Caddy — faltan el cobro del dominio administrado, que la plataforma registre y active los administrados desde `/plataforma`, y probar el certificado con un dominio real | 🟡 |
+| D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) | ❌ |
 
 ---
 
@@ -934,7 +937,8 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
   - El perfil lista los pedidos pagados y pendientes del correo, sin secretos.
 - `Mailer.SendLoginCode` en `mail.go`.
 - Web: vista `Cuenta.svelte` (`/?cuenta`) con tres pasos: correo y nombre, código (`autocomplete="one-time-code"`) y perfil (datos, seguridad y negocios con `EntregaPlan`). "Mi cuenta" está en la barra de la galería y de "Arma tu plan", y "Ir a mi cuenta" en la pantalla final del pago.
-- Verificado: `go build`, `go vet` y `go test ./internal/modules/billing/` (validación de correo y nombre, código, HMAC y origen). Pruebas con curl contra la API real: sin sesión responde 401; los códigos malos se rechazan; un código usado no vuelve a servir; otro `Origin` recibe 403; tras salir responde 401; un correo con `
+- Verificado: `go build`, `go vet` y `go test ./internal/modules/billing/` (validación de correo y nombre, código, HMAC y origen). Pruebas con curl contra la API real: sin sesión responde 401; los códigos malos se rechazan; un código usado no vuelve a servir; otro `Origin` recibe 403; tras salir responde 401; un correo con `
+
 Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pagar → "Instala y empieza" → "Ir a mi cuenta" → código malo rechazado → entrar → negocio activo con sus instalables → renombrar y recargar (la sesión persiste) → cookie HttpOnly y Strict que JS no puede leer → salir. Sin desborde a 390 px y sin errores de página. `pnpm check` sin errores.
 
 **Pendiente / notas**
@@ -943,6 +947,65 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - La cuenta de la web es distinta del usuario del POS: comparten el correo, pero el POS sigue entrando con contraseña y MFA.
 
 **Commit:** `feat: "Mi cuenta" con acceso por código al correo e instalables y plantillas por plan`
+
+### 2026-12-02: Sesión · Ícono de la cuenta, filtro "Tuyas" y dominio propio de los sitios
+
+**Plan de la sesión**
+- Pedido del usuario: ícono del usuario con la sesión iniciada (D.11).
+- Pedido del usuario: filtro "Tuyas" en el catálogo para abrir o descargar lo comprado en web, móvil y escritorio (D.11).
+- Pedido del usuario: dominio propio para los sitios (D.12): aviso en los sitios, dominio administrado por nosotros con cobro extra y formulario, o el dominio que el cliente ya tiene, con disponibilidad en tiempo real.
+
+**Hecho**
+- Web:
+  - `lib/sesion.svelte.ts`: sesión compartida, iniciales y plantillas propias.
+  - `lib/descargas.ts`: URL de instalables en un solo lugar.
+  - Galería: botón con iniciales que lleva a "Mi cuenta".
+  - Filtro "Tuyas (n)" con la insignia "Tuya" en cada tarjeta. Bajo cada plantilla, sus acciones:
+    - sitios web: "Ver mi sitio" y "Dominio propio", con el aviso del cobro extra;
+    - teléfono: Android y abrir en web;
+    - negocio web: abrir en web y Windows si el plan trae caja.
+  - Si no hay archivo publicado, la acción dice "en preparación".
+- Migración **024** `dominios`:
+  - Tabla `site_domains` con los modos `administrado` y `propio`, y los estados `solicitado`, `pendiente_dns`, `activo` y `rechazado`. Un dominio solo puede estar en un negocio y hay un máximo de 5 por negocio. RLS forzada y sin permisos para `omniserv_app`.
+  - Funciones de la cuenta: `buyer_domain_create`, `buyer_domains`, `buyer_domain_activate` y `buyer_domain_cancel`.
+  - `site_domain_lookup(host)`, pública, para saber qué sitio corresponde a un host.
+  - `buyer_orders` ahora devuelve el `slug` del negocio.
+  - Se probó la vuelta atrás (`down`) y la subida otra vez.
+- API (`billing/domaincheck.go` y `billing/domains.go`):
+  - `GET /dominios/disponibles?nombre=`: consulta en paralelo RDAP (.com, .net, .shop, .store, .online) y el WHOIS de NIC México (.mx, .com.mx). Caché de 10 min y límite de 40 por minuto por IP. Limpia acentos, ñ, espacios y `www.`.
+  - Precios provisionales por año en `tldOffers`.
+  - `POST /cuenta/dominios`:
+    - modo `administrado`: titular, teléfono y años; el servidor vuelve a comprobar que esté libre y calcula el precio;
+    - modo `propio`: devuelve los registros TXT `_omniserv.<dominio>`, A (`SITES_DNS_IP`) y CNAME de www (`SITES_DNS_TARGET`).
+  - `POST /cuenta/dominios/:id/verificar` lee el TXT y activa el dominio. `DELETE` cancela una solicitud que aún no está activa.
+  - `GET /dominios/permitido` es para el `ask` de Caddy. `GET /public/dominios/:host` le dice a la web qué sitio montar.
+- Caddyfile: `on_demand_tls` con `ask` a la API y un bloque `https://` para cualquier otro dominio. Así solo se emite certificado para dominios activos.
+- `main.ts`: un host que no sea de la plataforma (`VITE_WEB_HOSTS`) monta el sitio del negocio dueño del dominio.
+- `docker-compose.prod.yml`: `SITES_DNS_IP` y `SITES_DNS_TARGET` documentados.
+- "Mi cuenta": panel "¿Quieres tu propio dominio?" en cada negocio con sitio web, con las pestañas "Quiero uno nuevo" (búsqueda en vivo, elegir, formulario) y "Ya tengo uno" (registros DNS con botón de copiar y "Verificar").
+- Verificado:
+  - `go test` cubre la limpieza de nombres y hosts, la terminación (.com.mx antes que .mx) y las respuestas del WHOIS.
+  - Búsqueda real: google sale ocupado en las 7 terminaciones; un nombre nuevo sale disponible en las 7; respuesta en 0.8 s.
+  - Playwright 11/11:
+    - iniciales en la barra;
+    - 7 resultados en vivo;
+    - solicitud de `.com.mx` administrado;
+    - dominio propio con 3 registros, y la verificación sin TXT avisa;
+    - "Tuyas" con 6 plantillas, todas con acciones;
+    - "Dominio propio" abre la cuenta en el negocio;
+    - sin errores de página y sin desborde a 390 px.
+  - Con el dominio activado en la base: el `ask` de Caddy responde 200 para el dominio y para `www`, y 404 para un host ajeno.
+  - La web servida con ese host consulta la API y monta el sitio del negocio, no la galería.
+
+**Pendiente / notas**
+- D.12:
+  - El dominio administrado queda "solicitado": falta cobrarlo (Mercado Pago) y que la plataforma lo registre en un registrador y lo active desde `/plataforma`.
+  - Precios por confirmar.
+  - Falta probar el certificado on-demand con un dominio real (junto con M6.1).
+- "Disponible" quiere decir que el registro no lo tiene; un dominio premium o reservado todavía puede rechazarse al comprarlo.
+- Nueva **D.13**: faltan variables de entorno de la API en `docker-compose.prod.yml` (Mercado Pago, SMTP, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER`).
+
+**Commit:** `feat: dominio propio de los sitios con búsqueda en tiempo real y filtro "Tuyas"`
 
 ## 7. Cómo verificar cada fase
 

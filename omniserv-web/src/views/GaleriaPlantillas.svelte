@@ -3,13 +3,16 @@
   import { fade } from 'svelte/transition';
   import { tick } from 'svelte';
   import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
-  import { templates as planTemplates, offerings, offeringById, verticalById } from '../lib/offerings';
+  import { templates as planTemplates, offerings, offeringById, verticalById, templatesForPayment } from '../lib/offerings';
+  import { sesion, cargarSesion, iniciales, plantillasPropias, type Order } from '../lib/sesion.svelte';
+  import { posUrl, androidUrl, windowsUrl } from '../lib/descargas';
   import { money } from '../lib/format';
   import { THEME_KEY, initialTheme } from '../lib/theme';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
   import TemplateMockup from './TemplateMockup.svelte';
   import {
     ArrowRight, ArrowDown, Search, Store, Smartphone, Monitor, User, ShoppingCart, Sun, Moon, Flame,
+    Download, Globe, ExternalLink, BadgeCheck,
   } from 'lucide-svelte';
 
   type ViewMode = 'catalog' | 'editor-preview' | 'sitio-panaderia-preview' | 'sitio-floreria-preview' | 'sitio-forja-preview' | 'sitio-dental-preview' | 'sitio-estudio-preview' | 'sitio-reparacion-preview' | 'sitio-contable-preview' | 'sitio-hotel-preview' | 'tienda-preview' | 'agendar-preview' | 'menu-preview' | 'b2b-preview' | 'vitrina-preview' | 'encargo-preview' | 'tu-cuenta-preview' | 'taller-preview' | 'inventario-movil-preview' | 'pos-mostrador-preview' | 'pos-restaurante-preview' | 'inventario-admin-preview' | 'agenda-salon-preview' | 'arma-tu-plan' | 'cuenta';
@@ -17,6 +20,9 @@
   let activeView = $state<ViewMode>('catalog');
   let negocioId = $state<string | null>(null);
   let filterSide = $state<'all' | 'consumidor' | 'negocio'>('all');
+  // "Tuyas": solo las plantillas que cubre algún negocio pagado de la cuenta.
+  let onlyMine = $state(false);
+  void cargarSesion();
   let filterSurface = $state<'all' | 'phone' | 'web'>('all');
   let filterCategory = $state<'all' | 'comercio' | 'servicios' | 'ventas' | 'digital'>('all');
   let searchQuery = $state('');
@@ -358,6 +364,16 @@
     else { history.replaceState(null, '', '/'); fromUrl(); }
   }
 
+  // Plantillas de la cuenta: el id de la galería se traduce al de lib/offerings (p. ej. taller-pos → taller).
+  const owned = $derived(plantillasPropias(sesion.profile));
+  const isMine = (id: string) => owned.has(planTemplateId[id] ?? id);
+  const mineCount = $derived(templates.filter((t) => isMine(t.id)).length);
+  /** Primer negocio pagado que cubre la plantilla (para su sitio, su dominio y la caja). */
+  function orderFor(id: string): Order | undefined {
+    const key = planTemplateId[id] ?? id;
+    return sesion.profile?.orders.find((o) => o.status === 'provisioned' && templatesForPayment(o.service_ids, null).some((x) => x.id === key));
+  }
+
   // Con qué parte del plan se activa cada plantilla (fuente: lib/offerings.ts, la misma que usa el cobro).
   const planTemplateId: Record<string, string> = { 'taller-pos': 'taller' };
   function includedWith(t: { id: string; planIncluded?: string }): string {
@@ -485,13 +501,14 @@
     templates.filter((t) => {
       const cat = categoryById[t.id];
       const q = searchQuery.trim().toLowerCase();
-      return (filterSide === 'all' || t.side === filterSide)
+      return (!onlyMine || isMine(t.id))
+        && (filterSide === 'all' || t.side === filterSide)
         && (filterSurface === 'all' || t.surface === filterSurface)
         && (filterCategory === 'all' || cat === filterCategory)
         && (!q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q) || categoryOf(t.id).title.toLowerCase().includes(q));
     })
   ));
-  const filtersOn = $derived(filterSide !== 'all' || filterSurface !== 'all' || filterCategory !== 'all' || searchQuery.trim() !== '');
+  const filtersOn = $derived(onlyMine || filterSide !== 'all' || filterSurface !== 'all' || filterCategory !== 'all' || searchQuery.trim() !== '');
 
   // Con "reducir movimiento" del sistema, nada se anima.
   const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -652,6 +669,7 @@
 
   function clearFilters() {
     searchQuery = '';
+    onlyMine = false;
     filterSide = 'all';
     filterSurface = 'all';
     filterCategory = 'all';
@@ -699,8 +717,12 @@
           <span class="ico" class:on={theme === 'light'}><Sun size={19} /></span>
           <span class="ico" class:on={theme === 'dark'}><Moon size={19} /></span>
         </button>
-        {#if !inAccount}
-          <button type="button" class="btn ghost" onclick={() => go('?cuenta')}>Mi cuenta</button>
+        {#if sesion.profile}
+          <button type="button" class="avatar" onclick={() => go('?cuenta')} title="{sesion.profile.name} · Mi cuenta" aria-label="Mi cuenta ({sesion.profile.name})">
+            {iniciales(sesion.profile.name)}
+          </button>
+        {:else if !inAccount}
+          <button type="button" class="btn ghost" onclick={() => go('?cuenta')}><User size={16} /> Mi cuenta</button>
         {/if}
         {#if inPlan || inAccount}
           <button type="button" class="btn solid" onclick={() => showCatalog('all')}>Ver plantillas</button>
@@ -796,6 +818,11 @@
             {/each}
             <span class="seg-line" class:on={lineOn} style="transform: translateX({lineX}px)" aria-hidden="true"></span>
           </div>
+          {#if sesion.profile && mineCount > 0}
+            <button type="button" class="mine-toggle" aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
+              <BadgeCheck size={16} aria-hidden="true" /> Tuyas <span class="mine-n">{mineCount}</span>
+            </button>
+          {/if}
           <label class="pick">
             <span class="sr-only">Para quién</span>
             <select bind:value={filterSide}>
@@ -824,12 +851,15 @@
             {#each filteredTemplates as t (t.id)}
               {@const cat = categoryOf(t.id)}
               {@const Icon = cat.icon}
-              <li animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
+              {@const mine = isMine(t.id)}
+              <li class:with-acts={onlyMine && mine} animate:flip={{ duration: ms(260) }} in:fade={{ duration: ms(180) }}>
                 <button type="button" class="card" data-id={t.id} use:originFill onclick={() => launch(t as any)}>
                   <span class="card-ring" aria-hidden="true"></span>
                   <span class="card-stage {cat.id}">
                     <span class="card-side">{t.side === 'negocio' ? 'Para tu negocio' : 'Para tus clientes'}</span>
-                    {#if masVendidas.includes(t.id)}
+                    {#if mine}
+                      <span class="card-mine"><BadgeCheck size={13} aria-hidden="true" /> Tuya</span>
+                    {:else if masVendidas.includes(t.id)}
                       <span class="card-hot" title="De las 3 más compradas"><Flame size={14} aria-hidden="true" /> Top {masVendidas.indexOf(t.id) + 1}<span class="sr-only"> en compras</span></span>
                     {/if}
                     <TemplateMockup id={t.id} surface={t.surface} />
@@ -848,6 +878,37 @@
                     <span class="card-go">{('studio' in t && (t as any).studio) ? 'Personalizar' : 'Probar plantilla'} <ArrowRight size={15} aria-hidden="true" /></span>
                   </span>
                 </button>
+                {#if onlyMine && mine}
+                  {@const o = orderFor(t.id)}
+                  <div class="mine-acts" aria-label="Usar {t.name}">
+                    {#if t.side === 'consumidor'}
+                      {#if o?.slug}
+                        <a class="act" href="/?sitio={o.slug}" target="_blank" rel="noopener"><Globe size={15} /> Ver mi sitio</a>
+                      {/if}
+                      <a class="act" href="/?cuenta#dominio-{o?.id ?? ''}"><ExternalLink size={15} /> Dominio propio</a>
+                      <p class="act-note">¿Tu propio dominio? Te lo conseguimos (cobro extra) o conectas el tuyo.</p>
+                    {:else if t.surface === 'phone'}
+                      {#if androidUrl}
+                        <a class="act" href={androidUrl} target="_blank" rel="noopener"><Download size={15} /> App Android</a>
+                      {:else}
+                        <span class="act off" title="La app aún no está publicada"><Smartphone size={15} /> Android · en preparación</span>
+                      {/if}
+                      {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
+                    {:else}
+                      {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
+                      {#if o?.service_ids.includes('caja')}
+                        {#if windowsUrl}
+                          <a class="act" href={windowsUrl}><Download size={15} /> Escritorio (Windows)</a>
+                        {:else}
+                          <span class="act off" title="El instalador aún no está publicado"><Download size={15} /> Windows · en preparación</span>
+                        {/if}
+                      {/if}
+                      {#if androidUrl}
+                        <a class="act" href={androidUrl} target="_blank" rel="noopener"><Smartphone size={15} /> Android</a>
+                      {/if}
+                    {/if}
+                  </div>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -1087,6 +1148,33 @@
 
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 24px; }
   .grid li { display: flex; min-width: 0; }
+  .grid li.with-acts { flex-direction: column; gap: 10px; }
+  .mine-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .act {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 10px;
+    font-size: 0.85rem; font-weight: 600; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2);
+  }
+  a.act:hover { border-color: var(--ink); }
+  .act.off { color: var(--ink-3); border-style: dashed; cursor: default; }
+  .act-note { flex-basis: 100%; margin: 0; font-size: 0.78rem; color: var(--ink-3); }
+  .card-mine {
+    position: absolute; top: 12px; right: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 9px 4px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: var(--t-green); background: var(--t-green-bg);
+  }
+  .mine-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+    font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); background: transparent; border: 1px solid var(--line-2);
+  }
+  .mine-toggle[aria-pressed='true'] { color: var(--solid-ink); background: var(--solid-bg); border-color: var(--solid-bg); }
+  .mine-n { font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; background: var(--hover); }
+  .mine-toggle[aria-pressed='true'] .mine-n { background: rgba(255, 255, 255, 0.18); }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+    font: inherit; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.02em; color: var(--solid-ink); background: var(--solid-bg);
+  }
+  .avatar:hover { box-shadow: 0 0 0 3px var(--hover); }
+  .avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .nav-actions .btn.ghost { display: inline-flex; align-items: center; gap: 6px; }
   /* Tarjeta: vista previa del dispositivo arriba y, abajo, qué es, qué hace y para quién. */
   .card {
     position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; overflow: hidden;

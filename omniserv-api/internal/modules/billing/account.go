@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -46,6 +47,9 @@ type AccountOptions struct {
 	// el código vuelve en la respuesta para poder probar.
 	Development bool
 	Log         *zap.Logger
+	// Destino DNS para dominios propios: IP del servidor (registro A) y host para el CNAME de www.
+	DNSIP     string
+	DNSTarget string
 }
 
 type Account struct {
@@ -55,6 +59,11 @@ type Account struct {
 	origin string
 	dev    bool
 	log    *zap.Logger
+
+	checker   *domainChecker
+	lookupTXT func(ctx context.Context, name string) ([]string, error)
+	dnsIP     string
+	dnsTarget string
 }
 
 func NewAccount(opt AccountOptions) *Account {
@@ -69,6 +78,8 @@ func NewAccount(opt AccountOptions) *Account {
 	return &Account{
 		pool: opt.Pool, key: []byte("cuenta:" + key), mail: opt.Mail,
 		origin: originOf(opt.PublicURL), dev: opt.Development, log: log.Named("cuenta"),
+		checker: newDomainChecker(), lookupTXT: defaultLookupTXT,
+		dnsIP: orDefault(opt.DNSIP, "IP-DEL-SERVIDOR"), dnsTarget: orDefault(opt.DNSTarget, "sitios.omniserv.mx"),
 	}
 }
 
@@ -88,6 +99,14 @@ func (a *Account) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	cg.GET("/perfil", a.handleProfile, readLim)
 	cg.PATCH("/perfil", a.handleRename, readLim)
 	cg.POST("/salir", a.handleLogout, readLim)
+	a.registerDomainRoutes(g, cg, rl)
+}
+
+func orDefault(v, def string) string {
+	if strings.TrimSpace(v) == "" {
+		return def
+	}
+	return strings.TrimSpace(v)
 }
 
 // sameOrigin rechaza peticiones que cambian algo desde otro sitio (CSRF), además de SameSite=Strict.
@@ -280,6 +299,7 @@ type accountOrder struct {
 	Status       string     `json:"status"`
 	CreatedAt    time.Time  `json:"created_at"`
 	PaidAt       *time.Time `json:"paid_at"`
+	Slug         string     `json:"slug"`
 }
 
 func (a *Account) writeProfile(c *echo.Context, th string) error {
@@ -299,7 +319,7 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 		found = true
 		rows, err := tx.Query(ctx, `
 			SELECT id::text, business_name, billing_period, scale_tier, users_count, branches_count,
-			       service_ids, COALESCE(vertical_id, ''), amount_cents, status, created_at, paid_at
+			       service_ids, COALESCE(vertical_id, ''), amount_cents, status, created_at, paid_at, COALESCE(slug, '')
 			FROM buyer_orders($1)`, th)
 		if err != nil {
 			return err
@@ -308,7 +328,7 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 		for rows.Next() {
 			var o accountOrder
 			if err := rows.Scan(&o.ID, &o.BusinessName, &o.Billing, &o.ScaleTier, &o.Users, &o.Branches,
-				&o.ServiceIDs, &o.VerticalID, &o.AmountCents, &o.Status, &o.CreatedAt, &o.PaidAt); err != nil {
+				&o.ServiceIDs, &o.VerticalID, &o.AmountCents, &o.Status, &o.CreatedAt, &o.PaidAt, &o.Slug); err != nil {
 				return err
 			}
 			orders = append(orders, o)
