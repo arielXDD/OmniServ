@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-02 (preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-02 (pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -636,7 +636,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Verificado: `pnpm check` 0 errores; capturas a 1440 y 390 de las tres plantillas nuevas y a 1440 de las dos rediseñadas.
 
 **Pendiente / notas**
-- Ver la sección 6 de `doc/pendientes-web-publica.md` (fotos de ejemplo con crédito, datos de demostración, formularios sin conectar, copia de la tienda en `omniserv-pos`).
+- Ver la sección 6 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8) (fotos de ejemplo con crédito, datos de demostración, formularios sin conectar, copia de la tienda en `omniserv-pos`).
 
 ### 2026-11-19: Sesión · Rediseño de todas las plantillas existentes
 
@@ -659,12 +659,12 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Verificado: `pnpm check` 0 errores; capturas a 1440 y 390; sin desborde horizontal; flujos probados (cita, apartado, pedido a cocina).
 
 **Pendiente / notas**
-- Ver la sección 7 de `doc/pendientes-web-publica.md`.
+- Ver la sección 7 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8).
 
 ### 2026-11-20: Sesión · Pendientes de la web: publicar sitios, API, POS y Flutter
 
 **Plan de la sesión**
-- Pedido del usuario (fuera de las fases): resolver todo lo pendiente de `doc/pendientes-web-publica.md` que no dependa de datos del dueño.
+- Pedido del usuario (fuera de las fases): resolver todo lo pendiente de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8) que no dependa de datos del dueño.
 
 **Hecho**
 - API: migración 022 (`tenant_sites`, `site_assets`, `site_requests` con RLS y funciones públicas SECURITY DEFINER) y módulo `sites`:
@@ -685,7 +685,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Nota: en la base local se activó el módulo `escaparate` del negocio demo (`demo-salon`) para probar.
 
 **Pendiente / notas**
-- Ver la sección 11 de `doc/pendientes-web-publica.md` (datos legales, fotos reales, modo oscuro en Flutter).
+- Ver la sección 11 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8) (datos legales, fotos reales, modo oscuro en Flutter).
 
 ### 2026-11-20: Sesión · Bloques funcionales y panel "App" para las apps móviles
 
@@ -711,7 +711,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Verificado: `pnpm check` 0 errores; vistas previas de los 6 puntos de partida; cotizador y reserva probados; panel App probado (arranque, tema oscuro, pantalla de inicio, barra flotante).
 
 **Pendiente / notas**
-- Ver la sección 9 de `doc/pendientes-web-publica.md`.
+- Ver la sección 9 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8).
 
 ### 2026-11-20: Sesión · Editor de sitios por bloques
 
@@ -731,7 +731,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Verificado: `pnpm check` 0 errores; prueba de punta a punta (arrastrar bloque, editar sobre la página, deshacer y rehacer, subir imagen, vista celular, vista previa, persistencia tras recargar).
 
 **Pendiente / notas**
-- Guardar y publicar en la API por negocio: ver la sección 8 de `doc/pendientes-web-publica.md`.
+- Guardar y publicar en la API por negocio: ver la sección 8 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8).
 
 ### 2026-11-20: Sesión · Apps del negocio e inventario móvil rehechos
 
@@ -756,7 +756,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Verificado: `pnpm check` 0 errores; capturas de las 11 pantallas; flujos de cobro, conteo de efectivo, precio editable, escaneo y ajuste.
 
 **Pendiente / notas**
-- Ver la sección 7 de `doc/pendientes-web-publica.md`.
+- Ver la sección 7 de `doc/pendientes-web-publica.md` (ahora en `PENDIENTES_GENERALES.md`, sección 8).
 
 ### 2026-11-22: Sesión · Distribución, datos e instalables
 
@@ -1038,6 +1038,21 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Gradle de Flutter pide 8 GB; en esta máquina se compiló con `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx1536m"`.
 
 **Commit:** `fix: listo para entregar a clientes (existencias, citas, sincronización, variables de producción y APK descargable)`
+
+### 2026-12-02: Sesión · Pendientes generales en un solo archivo
+
+**Plan de la sesión**
+- Pedido del usuario: dejar en un .md lo que falta para entregar a clientes y juntar todos los pendientes de los .md en uno solo.
+
+**Hecho**
+- `PENDIENTES_GENERALES.md` (raíz): lista única por áreas (lo que hace el dueño, producción, QA, seguridad, móvil, distribución, cobro, plantillas, piloto y entregables académicos). Se quitaron los puntos ya resueltos (Caddy en vez de Nginx, variables de producción, limitador en Redis, migración 020, etc.).
+- Se eliminaron `ESTADO_Y_PENDIENTES.md`, `PENDIENTES_MERCADO_PAGO.md`, `ESTADO_ACTIVIDADES_FALTANTES_CALENDARIO.md` y `doc/pendientes-web-publica.md` (siguen en el historial de git). Las referencias de la bitácora anterior a `doc/pendientes-web-publica.md` apuntan ahora a `PENDIENTES_GENERALES.md`, sección 8.
+- Este archivo sigue siendo el registro técnico por ID; los documentos de arquitectura, auditoría, presentación y calendario no se tocaron.
+
+**Pendiente / notas**
+- Mantener `PENDIENTES_GENERALES.md` al día cuando cambie una tarea aquí.
+
+**Commit:** `docs: pendientes generales en un solo archivo`
 
 ## 7. Cómo verificar cada fase
 

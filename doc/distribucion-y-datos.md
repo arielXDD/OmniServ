@@ -119,5 +119,5 @@ Opción futura: si un cliente grande pide "todo en mi servidor", se le instala e
    - el disco pasa del 80 %,
    - el certificado TLS está por vencer,
    - el respaldo no corrió.
-3. **Aviso de privacidad:** se guardan datos de los negocios y de sus clientes. En México aplica la LFPDPPP. Ver `doc/pendientes-web-publica.md`.
+3. **Aviso de privacidad:** se guardan datos de los negocios y de sus clientes. En México aplica la LFPDPPP. Ver `PENDIENTES_GENERALES.md`, sección 1.
 4. **Exportar datos:** que cada negocio pueda descargar su información en CSV. Da confianza y suele pedirse por ley.
