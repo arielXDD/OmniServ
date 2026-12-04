@@ -1054,6 +1054,21 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 
 **Commit:** `docs: pendientes generales en un solo archivo`
 
+### 2026-12-04: Sesión · Demostración en vivo sin VPS
+
+**Plan de la sesión**
+- Pedido del usuario: la VPS se pospone; dejar las apps listas para una demostración en vivo con la laptop como servidor.
+
+**Hecho**
+- `demo.ps1` (raíz): arranca Docker, la API, la web y el POS (con `--host`, visibles en la red local), espera a la API e imprime la IP de la ruta por defecto (no la de VPN como Radmin) y las direcciones. Si hay un celular por USB hace `adb reverse tcp:8080`, y la app funciona sin Wi-Fi ni firewall. Se probó con un Xiaomi 24069PC21G: el APK se instala y abre, el celular llega a la API (`/health` 200) y el login demo responde. `-Apk` compila el APK de demostración y `-Tunel` abre un túnel HTTPS con cloudflared si la red aísla los equipos.
+- APK de demostración en modo *profile* (`descargas\omniserv-demo.apk`): compilado como release, pero con dirección de servidor editable, HTTP permitido solo en ese build (`android/app/src/profile/res/xml/network_security_config.xml`) y clave de licencias de desarrollo. El release real no cambia.
+- `doc/demo-en-vivo.md`: pasos para preparar y dar la demo.
+
+**Pendiente / notas**
+- El APK de demostración no es para clientes. La entrega real sigue esperando la VPS, el dominio y la keystore (`PENDIENTES_GENERALES.md`).
+
+**Commit:** `feat: demostración en vivo con la laptop como servidor`
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

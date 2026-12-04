@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SOLO el APK de demostración (build en modo profile, ver demo.ps1): permite HTTP
+     a la API que corre en la laptop (IP de la red local). Nunca se empaqueta en release. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
