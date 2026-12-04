@@ -24,8 +24,13 @@ export interface TenantSettings {
   fiscal_rfc: string;
   fiscal_name: string;
   brand_name: string;
-  payment_clabe: string;
-  payment_name: string;
+  payment_accounts: PaymentAccount[];
+}
+
+/** Cuenta para recibir transferencias: se muestra como QR de texto con la CLABE y el titular. */
+export interface PaymentAccount {
+  clabe: string;
+  name: string;
 }
 
 export interface Device {

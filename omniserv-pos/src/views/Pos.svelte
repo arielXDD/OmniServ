@@ -1,16 +1,15 @@
 <script lang="ts">
   import { Plus, Minus, Trash2, Banknote, CreditCard } from 'lucide-svelte';
-  import type { CatalogItem, CartLine, Shift, Customer } from '../lib/types';
+  import type { CatalogItem, CartLine, Shift, Customer, PaymentAccount } from '../lib/types';
   import { money } from '../lib/format';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
 
-  let { catalog, cart, shift, customers, clabe = '', clabeName = '', pendingOutboxCount = 0, onAdd, onQty, onDiscount, onRemove, onDrawer, onPay, onOpenShift, onCloseShift, onSyncOutbox }: {
+  let { catalog, cart, shift, customers, accounts = [], pendingOutboxCount = 0, onAdd, onQty, onDiscount, onRemove, onDrawer, onPay, onOpenShift, onCloseShift, onSyncOutbox }: {
     catalog: CatalogItem[];
     cart: CartLine[];
     shift: Shift | null;
     customers: Customer[];
-    clabe?: string;
-    clabeName?: string;
+    accounts?: PaymentAccount[];
     pendingOutboxCount?: number;
     onAdd: (i: CatalogItem) => void;
     onQty: (id: string, d: number) => void;
@@ -25,6 +24,8 @@
 
   let customerId = $state('');
   let xferOpen = $state(false);
+  let xferIdx = $state(0);
+  const xferAcc = $derived(accounts[Math.min(xferIdx, accounts.length - 1)]);
 
   let q = $state('');
   const items = $derived(
@@ -151,7 +152,16 @@
       <h3 id="xfer-t">Cobro por transferencia</h3>
       <p class="xfer-total">{money(total)}</p>
       <p class="fine">Pide al cliente que escanee el código o copie la CLABE y confirma cuando veas el depósito.</p>
-      <QrTransferencia {clabe} name={clabeName} />
+      {#if accounts.length > 1}
+        <div class="xfer-pick" role="group" aria-label="Cuenta para recibir">
+          {#each accounts as a, i}
+            <button class:on={i === xferIdx} aria-pressed={i === xferIdx} onclick={() => (xferIdx = i)}>
+              {a.name || 'Cuenta'} ···{a.clabe.slice(-4)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <QrTransferencia clabe={xferAcc?.clabe ?? ''} name={xferAcc?.name ?? ''} />
       <div class="xfer-actions">
         <button class="pay-btn" onclick={() => (xferOpen = false)}>Cancelar</button>
         <button class="pay-btn xfer" onclick={() => { xferOpen = false; onPay('transfer', customerId); }}>Ya recibí la transferencia</button>
@@ -165,6 +175,9 @@
   .xfer-card { background: #fff; border-radius: 12px; padding: 24px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: center; }
   .xfer-card h3 { margin: 0; }
   .xfer-total { font-size: 28px; font-weight: 800; margin: 0; }
+  .xfer-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .xfer-pick button { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; cursor: pointer; }
+  .xfer-pick button.on { background: #0f172a; color: #fff; border-color: #0f172a; }
   .xfer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .pos { display: flex; height: 100%; position: relative; background: #f4f1ea; }
   .floor { flex: 1; padding: 16px 18px; overflow-y: auto; }

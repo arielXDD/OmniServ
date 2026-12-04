@@ -2,6 +2,8 @@ package tenant
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -41,23 +43,29 @@ type TenantInfo struct {
 	FiscalName       string   `json:"fiscal_name"`
 	BrandName        string   `json:"brand_name"`
 	// Datos para cobrar por transferencia: se muestran como QR de texto en el POS y en la app.
-	PaymentCLABE string `json:"payment_clabe"`
-	PaymentName  string `json:"payment_name"`
+	PaymentAccounts []PaymentAccount `json:"payment_accounts"`
 }
+
+// PaymentAccount es una cuenta para recibir transferencias (se guarda en tenant_settings.receipt).
+type PaymentAccount struct {
+	CLABE string `json:"clabe"`
+	Name  string `json:"name"`
+}
+
+const maxPaymentAccounts = 10
 
 // patchReq no incluye "modules": los módulos solo los cambia la facturación o el
 // superadmin (hallazgo C4). Si el cliente los envía, se ignoran.
 type patchReq struct {
-	Name             *string  `json:"name"`
-	Timezone         *string  `json:"timezone"`
-	CurrencyCode     *string  `json:"currency_code"`
-	MaxDiscountPct   *float64 `json:"max_discount_pct"`
-	RequireShiftOpen *bool    `json:"require_shift_open"`
-	FiscalRFC        *string  `json:"fiscal_rfc"`
-	FiscalName       *string  `json:"fiscal_name"`
-	BrandName        *string  `json:"brand_name"`
-	PaymentCLABE     *string  `json:"payment_clabe"`
-	PaymentName      *string  `json:"payment_name"`
+	Name             *string           `json:"name"`
+	Timezone         *string           `json:"timezone"`
+	CurrencyCode     *string           `json:"currency_code"`
+	MaxDiscountPct   *float64          `json:"max_discount_pct"`
+	RequireShiftOpen *bool             `json:"require_shift_open"`
+	FiscalRFC        *string           `json:"fiscal_rfc"`
+	FiscalName       *string           `json:"fiscal_name"`
+	BrandName        *string           `json:"brand_name"`
+	PaymentAccounts  *[]PaymentAccount `json:"payment_accounts"`
 }
 
 func (s *Service) get(c *echo.Context) error {
@@ -119,26 +127,19 @@ func (s *Service) patch(c *echo.Context) error {
 		if req.BrandName != nil {
 			brand = *req.BrandName
 		}
-		clabe, holder := info.PaymentCLABE, info.PaymentName
-		if req.PaymentCLABE != nil {
-			clabe = strings.Join(strings.Fields(*req.PaymentCLABE), "")
-			if clabe != "" && !ValidCLABE(clabe) {
-				return echo.NewHTTPError(http.StatusBadRequest, "La CLABE debe tener 18 dígitos y un dígito verificador válido.")
+		if req.PaymentAccounts != nil {
+			accounts, err := CleanAccounts(*req.PaymentAccounts)
+			if err != nil {
+				return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 			}
-		}
-		if req.PaymentName != nil {
-			holder = strings.TrimSpace(*req.PaymentName)
-			if utf8.RuneCountInString(holder) > 80 {
-				return echo.NewHTTPError(http.StatusBadRequest, "El nombre del titular admite hasta 80 caracteres.")
+			raw, _ := json.Marshal(accounts)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO tenant_settings (tenant_id, receipt) VALUES ($1, jsonb_build_object('accounts', $2::jsonb))
+				ON CONFLICT (tenant_id) DO UPDATE
+				SET receipt = (tenant_settings.receipt - 'clabe' - 'clabe_name') || jsonb_build_object('accounts', $2::jsonb)
+			`, tenantID, string(raw)); err != nil {
+				return err
 			}
-		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO tenant_settings (tenant_id, receipt) VALUES ($1, '{}')
-			ON CONFLICT (tenant_id) DO UPDATE
-			SET receipt = tenant_settings.receipt || jsonb_build_object('clabe', $2::text, 'clabe_name', $3::text)
-		`, tenantID, clabe, holder)
-		if err != nil {
-			return err
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO tenant_settings (tenant_id, fiscal, branding)
@@ -179,14 +180,14 @@ func scanTenant(ctx context.Context, tx pgx.Tx, tenantID string) (*TenantInfo, e
 		       t.max_discount_pct, t.require_shift_open,
 		       COALESCE(s.fiscal->>'rfc',''), COALESCE(s.fiscal->>'legal_name',''),
 		       COALESCE(s.branding->>'name',''),
-		       COALESCE(s.receipt->>'clabe',''), COALESCE(s.receipt->>'clabe_name','')
+		       COALESCE(s.receipt->'accounts', '[]'::jsonb)
 		FROM tenants t
 		LEFT JOIN tenant_settings s ON s.tenant_id = t.id
 		WHERE t.id = $1
 	`, tenantID).Scan(
 		&info.ID, &info.Name, &info.Slug, &info.Modules, &info.Timezone, &info.CurrencyCode,
 		&info.MaxDiscountPct, &info.RequireShiftOpen, &rfc, &legal, &brand,
-		&info.PaymentCLABE, &info.PaymentName,
+		&info.PaymentAccounts,
 	)
 	if err != nil {
 		return nil, err
@@ -195,33 +196,38 @@ func scanTenant(ctx context.Context, tx pgx.Tx, tenantID string) (*TenantInfo, e
 	return info, nil
 }
 
-// ValidCLABE revisa los 18 dígitos y el dígito verificador de una CLABE (pesos 3, 7, 1, módulo 10).
-func ValidCLABE(clabe string) bool {
-	if len(clabe) != 18 {
-		return false
+// CleanAccounts quita espacios y valida las cuentas: CLABE de 18 números (no se revisa el
+// dígito verificador, a pedido del negocio) y titular opcional de hasta 80 caracteres.
+func CleanAccounts(in []PaymentAccount) ([]PaymentAccount, error) {
+	if len(in) > maxPaymentAccounts {
+		return nil, fmt.Errorf("Se admiten hasta %d cuentas.", maxPaymentAccounts)
 	}
-	weights := [3]int{3, 7, 1}
-	sum := 0
-	for i := 0; i < 18; i++ {
-		d := int(clabe[i] - '0')
-		if d < 0 || d > 9 {
-			return false
+	out := make([]PaymentAccount, 0, len(in))
+	for i, a := range in {
+		clabe := strings.Join(strings.Fields(a.CLABE), "")
+		name := strings.TrimSpace(a.Name)
+		if clabe == "" && name == "" {
+			continue // renglón vacío
 		}
-		if i < 17 {
-			sum += (d * weights[i%3]) % 10
+		if len(clabe) != 18 || strings.Trim(clabe, "0123456789") != "" {
+			return nil, fmt.Errorf("Cuenta %d: la CLABE debe tener 18 números.", i+1)
 		}
+		if utf8.RuneCountInString(name) > 80 {
+			return nil, fmt.Errorf("Cuenta %d: el nombre del titular admite hasta 80 caracteres.", i+1)
+		}
+		out = append(out, PaymentAccount{CLABE: clabe, Name: name})
 	}
-	return (10-sum%10)%10 == int(clabe[17]-'0')
+	return out, nil
 }
 
-// PaymentData lee la CLABE y el titular del negocio (para la app del teléfono activado).
-func PaymentData(ctx context.Context, tx pgx.Tx, tenantID string) (clabe, name string, err error) {
-	err = tx.QueryRow(ctx, `
-		SELECT COALESCE(receipt->>'clabe',''), COALESCE(receipt->>'clabe_name','')
-		FROM tenant_settings WHERE tenant_id = $1
-	`, tenantID).Scan(&clabe, &name)
+// PaymentAccounts lee las cuentas del negocio (para la app del teléfono activado).
+func PaymentAccounts(ctx context.Context, tx pgx.Tx, tenantID string) ([]PaymentAccount, error) {
+	accounts := []PaymentAccount{}
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(receipt->'accounts', '[]'::jsonb) FROM tenant_settings WHERE tenant_id = $1
+	`, tenantID).Scan(&accounts)
 	if err == pgx.ErrNoRows {
-		return "", "", nil
+		return accounts, nil
 	}
-	return clabe, name, err
+	return accounts, err
 }

@@ -501,18 +501,18 @@ func (s *Service) handleDeviceMe(c *echo.Context) error {
 	})
 }
 
-// handleDevicePayment: CLABE y titular para el QR de cobro por transferencia.
+// handleDevicePayment: cuentas (CLABE y titular) para el QR de cobro por transferencia.
 func (s *Service) handleDevicePayment(c *echo.Context) error {
 	tenantID := middleware.GetTenantID(c)
-	var clabe, name string
+	var accounts []tenant.PaymentAccount
 	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
 		var e error
-		clabe, name, e = tenant.PaymentData(c.Request().Context(), tx, tenantID)
+		accounts, e = tenant.PaymentAccounts(c.Request().Context(), tx, tenantID)
 		return e
 	})
 	if err != nil {
 		s.log.Error("device payment", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
 	}
-	return c.JSON(http.StatusOK, map[string]string{"payment_clabe": clabe, "payment_name": name})
+	return c.JSON(http.StatusOK, map[string]interface{}{"payment_accounts": accounts})
 }

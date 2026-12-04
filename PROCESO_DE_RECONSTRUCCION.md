@@ -1092,6 +1092,14 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 
 **Commit:** `feat: QR de cobro por transferencia, manual de usuario y apps de plantillas en el móvil`
 
+**Ajuste tras la prueba en vivo (mismo día)**
+- A pedido del usuario: la CLABE solo exige 18 números (ya no se revisa el dígito verificador) y el titular es opcional; si falta, el QR lleva solo `CLABE: ...`.
+- Varias cuentas por negocio (hasta 10): `payment_accounts: [{clabe, name}]` en `GET/PATCH /tenant` y en `GET /device/payment`, guardadas en `tenant_settings.receipt.accounts` (`tenant.CleanAccounts`, con prueba). Se borran las llaves anteriores `clabe` y `clabe_name`.
+- POS web: en Ajustes se agregan y quitan cuentas, cada una con su QR de vista previa. En la caja, con varias cuentas, se elige con botones.
+- Móvil: en la pantalla de cuentas se agregan, editan y quitan; al cobrar, con varias cuentas, se elige con chips. Prueba nueva del texto del QR. 85 pruebas OK, instalado en el teléfono.
+
+**Commit:** `feat: varias cuentas de cobro por transferencia y CLABE sin dígito verificador`
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

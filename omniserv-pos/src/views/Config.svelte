@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ActivationCode, Device, Staff, TenantSettings } from '../lib/types';
+  import type { ActivationCode, Device, PaymentAccount, Staff, TenantSettings } from '../lib/types';
   import { api } from '../lib/api';
   import QRCode from 'qrcode';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
@@ -136,8 +136,7 @@
   let brand = $state('');
   let rfc = $state('');
   let legal = $state('');
-  let clabe = $state('');
-  let holder = $state('');
+  let accounts = $state<PaymentAccount[]>([]);
   let tz = $state('America/Mexico_City');
   let currency = $state('MXN');
   let discount = $state('10');
@@ -157,8 +156,7 @@
     brand = tenant.brand_name;
     rfc = tenant.fiscal_rfc;
     legal = tenant.fiscal_name;
-    clabe = tenant.payment_clabe ?? '';
-    holder = tenant.payment_name ?? '';
+    accounts = (tenant.payment_accounts ?? []).map((a) => ({ ...a }));
     tz = tenant.timezone;
     currency = tenant.currency_code;
     discount = String(tenant.max_discount_pct);
@@ -176,8 +174,7 @@
       brand_name: brand,
       fiscal_rfc: rfc,
       fiscal_name: legal,
-      payment_clabe: clabe,
-      payment_name: holder,
+      payment_accounts: accounts,
       timezone: tz,
       currency_code: currency,
       max_discount_pct: Number(discount),
@@ -235,19 +232,27 @@
       <label><input type="checkbox" checked={modInv} disabled /> Inventario</label>
     </div>
     <h3>Cobro por transferencia</h3>
-    <p class="muted">Se muestra como código QR al cobrar con transferencia, aquí y en la app del teléfono.</p>
-    <div class="row2">
-      <div>
-        <label for="t-clabe">CLABE interbancaria (18 dígitos)</label>
-        <input id="t-clabe" bind:value={clabe} inputmode="numeric" maxlength="18" pattern="\d{18}" placeholder="002010077777777771" />
+    <p class="muted">Cada cuenta se muestra como código QR al cobrar con transferencia, aquí y en la app del teléfono.</p>
+    {#each accounts as acc, i (i)}
+      <div class="acct">
+        <div class="row2">
+          <div>
+            <label for="t-clabe-{i}">CLABE de la cuenta {i + 1} (18 números)</label>
+            <input id="t-clabe-{i}" bind:value={acc.clabe} inputmode="numeric" maxlength="18" pattern={'[0-9]{18}'} required />
+          </div>
+          <div>
+            <label for="t-holder-{i}">Nombre del titular (opcional)</label>
+            <input id="t-holder-{i}" bind:value={acc.name} maxlength="80" />
+          </div>
+        </div>
+        {#if /^[0-9]{18}$/.test(acc.clabe)}
+          <QrTransferencia clabe={acc.clabe} name={acc.name} size={130} />
+        {/if}
+        <button type="button" class="btn-outline" onclick={() => (accounts = accounts.filter((_, j) => j !== i))}>Quitar cuenta {i + 1}</button>
       </div>
-      <div>
-        <label for="t-holder">Nombre del titular</label>
-        <input id="t-holder" bind:value={holder} maxlength="80" />
-      </div>
-    </div>
-    {#if /^\d{18}$/.test(clabe)}
-      <QrTransferencia {clabe} name={holder} size={160} />
+    {/each}
+    {#if accounts.length < 10}
+      <button type="button" class="btn-outline" onclick={() => (accounts = [...accounts, { clabe: '', name: '' }])}>+ Agregar cuenta</button>
     {/if}
     <button class="btn-solid" type="submit">Guardar ajustes</button>
   </form>
@@ -463,6 +468,7 @@
   .btn-solid.danger { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); }
   tr.revoked td { opacity: 0.6; }
   .small-note { font-size: 11px; }
+  .acct { border: 1px solid #e2e8f0; padding: 12px; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
   .qr { width: 180px; height: 180px; margin: 8px 0; background: #fff; }
   .qr :global(svg) { width: 100%; height: 100%; }
   .error-text { color: var(--danger, #dc2626); font-size: 13px; margin: 0 0 10px; }

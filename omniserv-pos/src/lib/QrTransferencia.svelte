@@ -6,7 +6,7 @@
   let { clabe, name, size = 200 }: { clabe: string; name: string; size?: number } = $props();
 
   let svg = $state('');
-  const text = $derived(`CLABE: ${clabe}\nTitular: ${name}`);
+  const text = $derived(`CLABE: ${clabe}` + (name.trim() ? `\nTitular: ${name.trim()}` : ''));
 
   $effect(() => {
     const t = text;
@@ -45,7 +45,7 @@
     <button type="button" class="copy" onclick={copy}>{copied ? 'CLABE copiada' : 'Copiar CLABE'}</button>
   </div>
 {:else}
-  <p class="empty">Aún no hay CLABE. Agrégala en Ajustes → Cobro por transferencia.</p>
+  <p class="empty">Aún no hay cuentas. Agrégalas en Ajustes → Cobro por transferencia.</p>
 {/if}
 
 <style>

@@ -704,8 +704,7 @@
             {cart}
             {shift}
             {customers}
-            clabe={tenant?.payment_clabe ?? ''}
-            clabeName={tenant?.payment_name ?? ''}
+            accounts={tenant?.payment_accounts ?? []}
             pendingOutboxCount={pendingOutbox}
             onAdd={addToCart}
             onQty={updateQty}
