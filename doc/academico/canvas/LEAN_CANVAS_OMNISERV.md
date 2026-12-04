@@ -68,7 +68,7 @@ Lienzo estratégico de modelo de negocio adaptado a la plantilla **Lean Canvas**
 
 ### 6. Flujos de Ingresos (Revenue Streams)
 
-- **Suscripción SaaS en MXN (+ IVA):** Planes por escala desde **\$249/mes** (*Emprendedor*) hasta **\$1,499/mes** (*Empresa*), o modalidad **A la Carta** desde \$0 base + módulos (\$99–\$349/mes), implementados en [`quote.go`](../omniserv-api/internal/modules/billing/quote.go) con Mercado Pago Checkout Pro.
+- **Suscripción SaaS en MXN (+ IVA):** Planes por escala desde **\$249/mes** (*Emprendedor*) hasta **\$1,499/mes** (*Empresa*), o modalidad **A la Carta** desde \$0 base + módulos (\$99–\$349/mes), implementados en [`quote.go`](../../../omniserv-api/internal/modules/billing/quote.go) con Mercado Pago Checkout Pro.
 - **Crecimiento por uso:** Usuario extra (\$99/mes) y sucursal extra (\$199/mes); descuentos de 10% en paquetes verticales y 15% por pago anual.
 - **Líneas futuras (no activas en PMV):** Micro-comisión en cobros integrados y venta de kits ESC/POS homologados.
 

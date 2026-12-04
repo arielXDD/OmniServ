@@ -169,7 +169,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 
 ### QA: Hallazgos del ensayo con datos de práctica (2026-11-17)
 
-Detalle y evidencia en `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (casos P01–P37).
+Detalle y evidencia en `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (casos P01–P37).
 
 | ID | Tarea | Gravedad | Estado |
 | -- | ----- | -------- | ------ |
@@ -254,7 +254,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 - Documento "OmniServ — Producción y justificación del PMV" (Claude Docs) con capturas: piloto conserje (H1) + prueba de humo con cobro real (H2), métricas sobre las tablas reales.
 - Ensayo de **Mago de Oz** de la reserva pública (M5 sin construir): 5 reservas ficticias desde "Portal de Reservas"; el mago registró 4 en la agenda real y 1 requirió llamada (servicio sin equivalente). La agenda rechaza empalmes del mismo profesional (409).
 - Pruebas de todo el sistema con "Barbería El Ensayo" (datos ficticios): **31/37** casos; 6 fallas son errores reales → tareas QA.1–QA.8. App Flutter: 80 pruebas OK, 8 omitidas.
-- Entregable: `PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (20 páginas, 19 capturas). Scripts para repetirlo en `doc/pruebas/`.
+- Entregable: `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx` (20 páginas, 19 capturas). Scripts para repetirlo en `doc/pruebas/`.
 
 **Pendiente / notas**
 - En la base local quedan la barbería de práctica y 5 copias de corridas anteriores marcadas con `deleted_at`.
@@ -280,7 +280,7 @@ La auditoría encontró que varias casillas marcadas como ✅ en ese documento n
 ### 2026-10-28: Sesión · Cobro real y alta del negocio
 
 **Plan de la sesión**
-- Seguir el cuello de botella de `PRESENTACION_PROYECTO.md`: `POST /billing/checkout`, webhook de Mercado Pago y alta del tenant al confirmarse el pago.
+- Seguir el cuello de botella de `doc/academico/PRESENTACION_PROYECTO.md`: `POST /billing/checkout`, webhook de Mercado Pago y alta del tenant al confirmarse el pago.
 - Quitar el formulario de tarjeta simulada en Contratar.
 
 **Hecho**
@@ -1099,6 +1099,21 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Móvil: en la pantalla de cuentas se agregan, editan y quitan; al cobrar, con varias cuentas, se elige con chips. Prueba nueva del texto del QR. 85 pruebas OK, instalado en el teléfono.
 
 **Commit:** `feat: varias cuentas de cobro por transferencia y CLABE sin dígito verificador`
+
+### 2026-12-04: Sesión · Repositorio con presentación profesional
+
+**Plan de la sesión**
+- Pedido del usuario: dejar el repositorio con presentación profesional: README actualizado con capturas y orden general.
+
+**Hecho**
+- `README.md` reescrito: logo, insignias, capturas reales (`doc/img/`, tomadas con Playwright contra el entorno local y desde el teléfono), funcionalidades actuales, diagrama de arquitectura (Mermaid), tecnologías, estructura real de carpetas, inicio rápido con `demo.ps1`, pruebas, seguridad, grupos de la API e índice de documentación. Se quitó del README la contraseña del superadmin (se crea con `make provision`).
+- Entregables académicos movidos de la raíz a `doc/academico/` (con `git mv`, conservan su historial), incluidas `canvas/` y `PlanMovil/` (ahora `doc/academico/plan-movil/`). Se corrigieron los enlaces que apuntaban a ellos.
+- Detalles corregidos al revisar las capturas: en el POS, los botones de cuenta del modal de transferencia no tenían estilo y "Cancelar" no se veía (texto blanco sobre blanco). Los estados de citas y ventas se mostraban en inglés (`scheduled`, `confirmed`); ahora dicen "Agendada", "Pagada", etc.
+
+**Pendiente / notas**
+- La descripción y los *topics* del repositorio en GitHub no se cambiaron (no está instalado `gh`): se ponen a mano en la página del repositorio.
+
+**Commit:** `docs: README profesional con capturas y entregables académicos en doc/academico`
 
 ## 7. Cómo verificar cada fase
 

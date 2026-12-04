@@ -1,6 +1,6 @@
 # Visión, Hipótesis de Salto de Fe y Justificación del PMV — OmniServ
 
-> **Instrumento de alineación metodológica:** [`guia_evaluacion_lean_startup.pdf`](../guia_evaluacion_lean_startup.pdf) (Secciones I, II y III)  
+> **Instrumento de alineación metodológica:** [`guia_evaluacion_lean_startup.pdf`](academico/guia_evaluacion_lean_startup.pdf) (Secciones I, II y III)  
 > **Fecha:** 10 de noviembre de 2026  
 > **Equipo:** Ariel Guevara · José Manuel Villa · Julián David Sierra  
 
@@ -23,7 +23,7 @@ Para evitar suposiciones basadas únicamente en intuición, el problema se acota
 | Capacitación tecnológica/gerencial en MiPymes (ENAPROCE) | **< 15%** | El flujo en mostrador debe ser inmediato y de baja fricción, acompañado de *onboarding* asistido en etapa piloto. |
 
 ### 3. Validación de Campo Local (8 a 12 Entrevistas Estructuradas)
-> **Transparencia metodológica:** Para evitar *"teatro del éxito"* y encuestas de intención hipotética (Sección 4 de [`guia_evaluacion_lean_startup.pdf`](../guia_evaluacion_lean_startup.pdf)), no se inventan cifras locales. La siguiente matriz está lista para registrar **8 a 12 entrevistas reales** a dueños/encargados de estéticas, barberías y talleres locales basadas exclusivamente en **hechos pasados observables** (no en preguntas hipotéticas del tipo *"¿compraría usted este software?"*).
+> **Transparencia metodológica:** Para evitar *"teatro del éxito"* y encuestas de intención hipotética (Sección 4 de [`guia_evaluacion_lean_startup.pdf`](academico/guia_evaluacion_lean_startup.pdf)), no se inventan cifras locales. La siguiente matriz está lista para registrar **8 a 12 entrevistas reales** a dueños/encargados de estéticas, barberías y talleres locales basadas exclusivamente en **hechos pasados observables** (no en preguntas hipotéticas del tipo *"¿compraría usted este software?"*).
 
 #### Guion Estructurado (5 Preguntas de Hechos Pasados)
 1. **Herramienta actual:** *¿Cómo registran hoy sus citas/órdenes de servicio, el cobro diario y el inventario (libreta, WhatsApp, Excel, otro sistema)?*
@@ -78,12 +78,12 @@ Siguiendo a Eric Ries, el proyecto parte de **dos supuestos críticos no probado
 ## III. Justificación del PMV Acotado (Nicho Piloto vs. Arquitectura Secundaria)
 
 ### 1. Reconocimiento de Alcance y Prevención de Sobre-Ingeniería
-Durante el desarrollo técnico del proyecto integrador se construyó un ecosistema robusto (API en Go con PostgreSQL RLS, JWT RSA-256, MFA TOTP, Web en Svelte 5, Desktop Tauri, App Flutter con SQLCipher/Outbox, integración Mercado Pago y 8–9 plantillas visuales). Desde la óptica **Lean Startup**, intentar validar todo ese ecosistema simultáneamente con todos los giros comerciales constituiría **sobre-ingeniería antes de validar demanda** (Sección 4 de [`guia_evaluacion_lean_startup.pdf`](../guia_evaluacion_lean_startup.pdf)).
+Durante el desarrollo técnico del proyecto integrador se construyó un ecosistema robusto (API en Go con PostgreSQL RLS, JWT RSA-256, MFA TOTP, Web en Svelte 5, Desktop Tauri, App Flutter con SQLCipher/Outbox, integración Mercado Pago y 8–9 plantillas visuales). Desde la óptica **Lean Startup**, intentar validar todo ese ecosistema simultáneamente con todos los giros comerciales constituiría **sobre-ingeniería antes de validar demanda** (Sección 4 de [`guia_evaluacion_lean_startup.pdf`](academico/guia_evaluacion_lean_startup.pdf)).
 
 Para corregir este desvío metodológico, se delimita estrictamente qué compone el **PMV de Validación (Experimento 1)** y qué corresponde a **catálogo visual** o **arquitectura de ingeniería secundaria**.
 
 ### 2. Definición del PMV Acotado: Un Solo Nicho Piloto
-* **Nicho Piloto Seleccionado:** **Estéticas y Barberías locales (1–3 estaciones)** *(con respaldo secundario inmediato en talleres de servicio con citas)*, alineado con la fase `M5` (*Receptor de reservas — peluquería*) y `M5-02` del plan técnico en [`PROCESO_DE_RECONSTRUCCION.md`](../PROCESO_DE_RECONSTRUCCION.md#L135-L145) y [`CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`](../CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md#L196-L203).
+* **Nicho Piloto Seleccionado:** **Estéticas y Barberías locales (1–3 estaciones)** *(con respaldo secundario inmediato en talleres de servicio con citas)*, alineado con la fase `M5` (*Receptor de reservas — peluquería*) y `M5-02` del plan técnico en [`PROCESO_DE_RECONSTRUCCION.md`](../PROCESO_DE_RECONSTRUCCION.md#L135-L145) y [`CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`](academico/CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md#L196-L203).
 * **Por qué este nicho maximiza el aprendizaje con mínimo esfuerzo:**
   1. Concentra en un solo flujo los dos dolores centrales: **agenda de citas** + **cobro rápido en mostrador** (donde suelen tener Wi-Fi inestable o atender en silla sin PC).
   2. Permite operar con un catálogo simple de **10 a 25 servicios/productos**, reduciendo el tiempo de *onboarding* a menos de 30 minutos.

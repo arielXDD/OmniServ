@@ -33,7 +33,7 @@
           <td>{s.item_summary}</td>
           <td class="money">{money(s.total)}</td>
           <td><span class="status-pill {payClass(s.pay_method)}">{payLabel(s.pay_method)}</span></td>
-          <td>{s.status}</td>
+          <td>{({ confirmed: 'Pagada', voided: 'Anulada', pending: 'Pendiente' } as Record<string, string>)[s.status] ?? s.status}</td>
           <td>{timeHm(s.created_at)}</td>
           <td style="display: flex; gap: 6px;">
             <button class="btn-outline" onclick={() => onPrintTicket(s.id)}>Ticket</button>

@@ -2,7 +2,7 @@
 
 Última revisión: 2 de diciembre de 2026.
 
-Lista única de lo que falta en todo el proyecto. Junta lo que estaba repartido en `ESTADO_Y_PENDIENTES.md`, `PENDIENTES_MERCADO_PAGO.md`, `ESTADO_ACTIVIDADES_FALTANTES_CALENDARIO.md`, `doc/pendientes-web-publica.md` (estos cuatro se eliminaron y siguen en el historial de git), los pendientes de `resumen-ejecutivo-revision.md` y `CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`, y las tareas abiertas de `PROCESO_DE_RECONSTRUCCION.md`.
+Lista única de lo que falta en todo el proyecto. Junta lo que estaba repartido en `ESTADO_Y_PENDIENTES.md`, `PENDIENTES_MERCADO_PAGO.md`, `ESTADO_ACTIVIDADES_FALTANTES_CALENDARIO.md`, `doc/pendientes-web-publica.md` (estos cuatro se eliminaron y siguen en el historial de git), los pendientes de `doc/academico/resumen-ejecutivo-revision.md` y `doc/academico/CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`, y las tareas abiertas de `PROCESO_DE_RECONSTRUCCION.md`.
 
 - `PROCESO_DE_RECONSTRUCCION.md` sigue siendo el registro técnico de cada tarea (con su ID) y la bitácora de sesiones. Si algo cambia allí, se actualiza también aquí.
 - Los pasos para poner el sistema en línea están en `doc/salida-a-produccion.md`.

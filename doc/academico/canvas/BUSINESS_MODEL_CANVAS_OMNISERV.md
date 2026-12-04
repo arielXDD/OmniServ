@@ -22,7 +22,7 @@
 
 ### 3. Canales (*Channels*)
 * **Adquisición Directa en Campo (Etapa Piloto):** Visitas presenciales y demostraciones guiadas en estéticas y talleres locales con tablet/smartphone y enlace interactivo.
-* **Canal Digital Propio:** Portal comercial con plantillas demostrativas ([`omniserv-servicios`](../omniserv-servicios/)), cotizador por pasos *"Arma tu Plan"* y contratación en línea en [`Contratar.svelte`](../omniserv-web/src/views/Contratar.svelte).
+* **Canal Digital Propio:** Portal comercial con plantillas demostrativas ([`omniserv-servicios`](../../../omniserv-servicios/)), cotizador por pasos *"Arma tu Plan"* y contratación en línea en [`Contratar.svelte`](../../../omniserv-web/src/views/Contratar.svelte).
 * **Entrega y Activación:** Aprovisionamiento automático de cuenta y credenciales tras el pago (migración `020`), más activación inmediata de la app móvil Flutter con código único.
 * **Tracción Orgánica (Hipótesis por validar en campo):** Exposición de marca en el pie del enlace público de citas compartido por los negocios piloto con sus propios clientes.
 
@@ -32,7 +32,7 @@
 * **Retención Basada en Confianza Operativa:** Cortes de caja claros, trazabilidad de anulaciones e historial unificado por cliente sin pérdida de registros ante caídas de red.
 
 ### 5. Flujos de Ingresos (*Revenue Streams*)
-Estructura tarifaria real implementada en el servidor ([`omniserv-api/internal/modules/billing/quote.go`](../omniserv-api/internal/modules/billing/quote.go), montos en **MXN + 16% IVA**):
+Estructura tarifaria real implementada en el servidor ([`omniserv-api/internal/modules/billing/quote.go`](../../../omniserv-api/internal/modules/billing/quote.go), montos en **MXN + 16% IVA**):
 
 | Concepto / Nivel | Tarifa Mensual Base | Incluye / Regla |
 | :--- | :---: | :--- |
@@ -44,7 +44,7 @@ Estructura tarifaria real implementada en el servidor ([`omniserv-api/internal/m
 | **Módulos individuales** | \$99 – \$349 MXN/u | Ej.: Caja (\$349), Inventario (\$299), Agenda (\$149), Clientes (\$149), Reportes (\$99), Escaparate (\$349) |
 | **Extras y descuentos** | +\$99 usr / +\$199 suc | **10% dto.** por paquete vertical · **15% dto.** por pago anual |
 
-* **Mecanismo de cobro implementado:** Pago único mensual o anual por adelantado mediante **Mercado Pago Checkout Pro** (la renovación recurrente automática por suscripción y el cobro en producción requieren completar credenciales productivas y migración `020`, detalladas en [`PENDIENTES_GENERALES.md`](../PENDIENTES_GENERALES.md), sección 7).
+* **Mecanismo de cobro implementado:** Pago único mensual o anual por adelantado mediante **Mercado Pago Checkout Pro** (la renovación recurrente automática por suscripción y el cobro en producción requieren completar credenciales productivas y migración `020`, detalladas en [`PENDIENTES_GENERALES.md`](../../../PENDIENTES_GENERALES.md), sección 7).
 
 ### 6. Recursos Clave (*Key Resources*)
 * **Plataforma Tecnológica Multiplataforma:** Backend monolito modular en Go (Echo) + PostgreSQL con RLS + Redis; frontend Web en Svelte 5; app móvil Flutter con Drift + SQLCipher; terminal de escritorio en Tauri.

@@ -91,7 +91,7 @@ Infraestructura Cloud y CI/CD [████████████░░░░�
 
 ## 5. 💡 Asignación de Lean Startup: Visión, Canvas, Hipótesis y PMV Acotado
 
-OmniServ alinea su proceso de validación al circuito **Crear — Medir — Aprender (Eric Ries)** y al **Business Model Canvas de 9 bloques (Osterwalder & Pigneur)**, documentados formalmente en [`doc/VISION_HIPOTESIS_Y_PMV.md`](doc/VISION_HIPOTESIS_Y_PMV.md) y [`canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md`](canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md) ([`CANVA.jpg`](canvas/CANVA.jpg) / [`BUSINNESS MODEL CANVA.pptx`](canvas/BUSINNESS%20MODEL%20CANVA.pptx)):
+OmniServ alinea su proceso de validación al circuito **Crear — Medir — Aprender (Eric Ries)** y al **Business Model Canvas de 9 bloques (Osterwalder & Pigneur)**, documentados formalmente en [`doc/VISION_HIPOTESIS_Y_PMV.md`](../VISION_HIPOTESIS_Y_PMV.md) y [`canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md`](canvas/BUSINESS_MODEL_CANVAS_OMNISERV.md) ([`CANVA.jpg`](canvas/CANVA.jpg) / [`BUSINNESS MODEL CANVA.pptx`](canvas/BUSINNESS%20MODEL%20CANVA.pptx)):
 
 ```
           ┌──────────────────────────────────────────┐
@@ -124,7 +124,7 @@ OmniServ alinea su proceso de validación al circuito **Crear — Medir — Apre
 ### 2. PMV Acotado a 1 Nicho Piloto vs. Catálogo/Arquitectura Secundaria
 
 - **Núcleo PMV de Validación:** Para evitar sobre-ingeniería antes de validar demanda, el primer experimento se acota a **1 solo nicho piloto** (*Estéticas/Barberías* — fase `M5`), usando exclusivamente **Agenda + Venta rápida offline (`Outbox`) + Enlace público de citas + Cotizador/Checkout**.
-- **Catálogo Visual (*Prototipo de Humo*):** Las demás plantillas de [`omniserv-servicios`](file:///c:/Users/Ariel/Documents/OmniServ/omniserv-servicios) (Menú QR, B2B, Vitrina Stock, Pick-Up, Portal CFDI, Recepción Taller) permanecen con datos simulados (`PM-01`) como escaparate para detectar demanda por vertical antes de construir su integración backend.
+- **Catálogo Visual (*Prototipo de Humo*):** Las demás plantillas de [`omniserv-servicios`](../../omniserv-servicios) (Menú QR, B2B, Vitrina Stock, Pick-Up, Portal CFDI, Recepción Taller) permanecen con datos simulados (`PM-01`) como escaparate para detectar demanda por vertical antes de construir su integración backend.
 - **Arquitectura Secundaria:** Componentes como Tauri Desktop, MFA obligatorio o drivers Bluetooth ESC/POS responden a estándares de ingeniería y seguridad de la asignatura, pero no bloquean la ejecución del piloto experimental `M6.2`.
 
 ### 3. Validación Empírica Pendiente (Próximo Paso Crítico)

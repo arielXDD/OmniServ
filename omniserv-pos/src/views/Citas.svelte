@@ -1,4 +1,8 @@
 <script lang="ts">
+  const statusLabel: Record<string, string> = {
+    scheduled: 'Agendada', confirmed: 'Confirmada', in_progress: 'En atención',
+    completed: 'Completada', cancelled: 'Cancelada', no_show: 'No vino',
+  };
   import { RefreshCw } from 'lucide-svelte';
   import type { Appointment, CatalogItem, Customer, Staff } from '../lib/types';
   import { timeHm, apptClass, money } from '../lib/format';
@@ -86,7 +90,7 @@
               <div class="muted">{timeHm(a.scheduled_start)} · {a.staff_name}</div>
             </div>
             <div class="acts">
-              <span class="status-pill {apptClass(a.status)}">{a.status}</span>
+              <span class="status-pill {apptClass(a.status)}">{statusLabel[a.status] ?? a.status}</span>
               {#if a.status === 'scheduled'}
                 <button class="btn-outline" onclick={() => onStatus(a.id, 'confirmed')}>Confirmar</button>
               {/if}
