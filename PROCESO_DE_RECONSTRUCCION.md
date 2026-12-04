@@ -1069,6 +1069,29 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 
 **Commit:** `feat: demostración en vivo con la laptop como servidor`
 
+### 2026-12-04: Sesión · QR de cobro por transferencia, manual de usuario y apps de plantillas en el móvil
+
+**Plan de la sesión**
+- Pedido del usuario: navegación más fácil de entender, manual de usuario al entrar, QR con CLABE y titular (texto plano) en las apps móviles y web, y llevar al móvil las apps de las plantillas de negocio, separadas por carpetas.
+
+**Hecho**
+- API: `payment_clabe` y `payment_name` en `GET/PATCH /tenant` (se guardan en `tenant_settings.receipt`). La CLABE se valida con 18 dígitos y su dígito verificador (`tenant.ValidCLABE`, con prueba). Nuevo `GET /device/payment` para el teléfono activado.
+- Corrección: `PATCH /tenant` sobrescribía `branding` y `fiscal` completos y borraba lo que guarda el pago (plan, servicios). Ahora mezcla las llaves con `||`.
+- POS web: `lib/QrTransferencia.svelte` (QR generado en el navegador). En Ajustes → "Cobro por transferencia" se editan los datos con vista previa. En la caja, "Transferencia" muestra el QR y el total y pide confirmar "Ya recibí la transferencia".
+- Móvil:
+  - `modules/payments/transfer_qr.dart`: QR, copiar CLABE y copia local para usarlo sin conexión. Al cobrar con transferencia se muestra la hoja con el QR. En Más (dueño, editable) y en el inicio del teléfono activado (solo lectura).
+  - `modules/help/manual_screen.dart`: manual de 7 pasos que se abre la primera vez (con prueba de widget) y que se puede volver a abrir desde Más y con el "?" del teléfono activado.
+  - Navegación: "Inicio" primero; luego Cobrar, Agenda y Más, con descripciones. Más queda dividido en "Apps del negocio" y "Administración".
+  - Apps de plantillas: `pos/corte_turno_screen.dart` (conteo por denominación y cierre real del turno), `agenda/mi_dia_screen.dart` (siguiente cita, filtro por persona, huecos, "llegó" → `in_progress` y "atendida"), `kitchen/comanda_screen.dart` (mesa, platillo y estados) y `delivery/ruta_screen.dart` (paradas ordenables y entregado).
+- Verificado: `go build`, `go vet` y la prueba de CLABE; `pnpm check` del POS sin errores; `flutter analyze` sin problemas y 83 pruebas OK. APK de demostración instalado en el Xiaomi: el manual y el QR con los datos del servidor se ven en el teléfono.
+
+**Pendiente / notas**
+- Comanda y ruta guardan sus datos en el teléfono: para compartirlas entre varios teléfonos y el panel hacen falta tablas y endpoints (tareas nuevas).
+- "Fiado" y "propina" de la plantilla "Caja en el piso" no están: el API no tiene ese método de pago.
+- El inventario móvil completo (recepciones, mermas y auditoría de anaquel de `GestorInventarioMovil`) y las plantillas de escritorio (tablero, compras, personal, listas de precio, conteos) quedan para la siguiente sesión.
+
+**Commit:** `feat: QR de cobro por transferencia, manual de usuario y apps de plantillas en el móvil`
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |

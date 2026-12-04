@@ -11,6 +11,10 @@ import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
 import 'package:omniserv_mobile/modules/inventory/device_catalog_screen.dart';
+import 'package:omniserv_mobile/modules/payments/transfer_qr.dart';
+import 'package:omniserv_mobile/modules/help/manual_screen.dart';
+import 'package:omniserv_mobile/modules/kitchen/comanda_screen.dart';
+import 'package:omniserv_mobile/modules/delivery/ruta_screen.dart';
 
 /// Inicio del teléfono activado.
 ///
@@ -165,6 +169,11 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          IconButton(
+            tooltip: 'Manual de usuario',
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => ManualScreen.open(context),
+          ),
           if (widget.session != null)
             IconButton(
               key: const Key('lock_button'),
@@ -242,6 +251,35 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
                     ),
                   ),
                 ),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.qr_code_2),
+                title: const Text('Cobro por transferencia (QR)'),
+                subtitle: const Text('Muestra la CLABE del negocio al cliente'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransferQrScreen())),
+              ),
+            ),
+            if (lic.visibleModules.contains('pos'))
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.restaurant_menu),
+                  title: const Text('Comanda de cocina'),
+                  subtitle: const Text('Platillos por mesa'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComandaScreen())),
+                ),
+              ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.local_shipping_outlined),
+                title: const Text('Ruta de reparto'),
+                subtitle: const Text('Paradas del día y entregas'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RutaScreen())),
+              ),
+            ),
           ],
         ],
       ),

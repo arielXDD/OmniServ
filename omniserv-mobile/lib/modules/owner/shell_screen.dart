@@ -17,9 +17,11 @@ class ShellScreen extends StatefulWidget {
 }
 
 class _ShellScreenState extends State<ShellScreen> {
-  int _index = 2; // Hoy es la pantalla principal
+  // Orden de izquierda a derecha según el uso: Inicio es la pantalla principal.
+  int _index = 0;
+  static const _cobrar = 1, _agenda = 2;
 
-  static const _titles = ['Cobrar', 'Agenda', 'Operación de hoy', 'Más'];
+  static const _titles = ['Tu negocio hoy', 'Cobrar', 'Agenda', 'Más opciones'];
 
   @override
   void initState() {
@@ -35,12 +37,12 @@ class _ShellScreenState extends State<ShellScreen> {
     final state = context.watch<AppState>();
 
     final pages = [
+      HoyScreen(
+        onCobrar: () => setState(() => _index = _cobrar),
+        onAgenda: () => setState(() => _index = _agenda),
+      ),
       const CobrarScreen(),
       const AgendaScreen(),
-      HoyScreen(
-        onCobrar: () => setState(() => _index = 0),
-        onAgenda: () => setState(() => _index = 1),
-      ),
       MasScreen(
         onLogout: () {
           Navigator.of(context).pushReplacement(
@@ -51,8 +53,8 @@ class _ShellScreenState extends State<ShellScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: _index == 0 ? OmniColors.paper : OmniColors.canvas,
-      appBar: _index == 0
+      backgroundColor: _index == _cobrar ? OmniColors.paper : OmniColors.canvas,
+      appBar: _index == _cobrar
           ? null
           : AppBar(
               title: Column(
@@ -95,24 +97,28 @@ class _ShellScreenState extends State<ShellScreen> {
             onDestinationSelected: (i) => setState(() => _index = i),
             destinations: const [
               NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Inicio',
+                tooltip: 'Resumen del día',
+              ),
+              NavigationDestination(
                 icon: Icon(Icons.point_of_sale_outlined),
                 selectedIcon: Icon(Icons.point_of_sale),
                 label: 'Cobrar',
+                tooltip: 'Registrar una venta',
               ),
               NavigationDestination(
                 icon: Icon(Icons.calendar_today_outlined),
                 selectedIcon: Icon(Icons.calendar_today),
                 label: 'Agenda',
+                tooltip: 'Citas y reservas',
               ),
               NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Hoy',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.more_horiz),
-                selectedIcon: Icon(Icons.more_horiz),
+                icon: Icon(Icons.apps),
+                selectedIcon: Icon(Icons.apps),
                 label: 'Más',
+                tooltip: 'Clientes, inventario, reportes, QR y ajustes',
               ),
             ],
           ),

@@ -11,6 +11,12 @@ import 'package:omniserv_mobile/modules/inventory/inventario_screen.dart';
 import 'package:omniserv_mobile/modules/inventory/proveedores_screen.dart';
 import 'package:omniserv_mobile/modules/owner/reportes_screen.dart';
 import 'package:omniserv_mobile/modules/owner/ajustes_screen.dart';
+import 'package:omniserv_mobile/modules/payments/transfer_qr.dart';
+import 'package:omniserv_mobile/modules/help/manual_screen.dart';
+import 'package:omniserv_mobile/modules/pos/corte_turno_screen.dart';
+import 'package:omniserv_mobile/modules/agenda/mi_dia_screen.dart';
+import 'package:omniserv_mobile/modules/kitchen/comanda_screen.dart';
+import 'package:omniserv_mobile/modules/delivery/ruta_screen.dart';
 
 class MasScreen extends StatelessWidget {
   const MasScreen({super.key, required this.onLogout});
@@ -76,7 +82,43 @@ class MasScreen extends StatelessWidget {
           const Hairline(),
         ],
 
-        // Módulos
+        const _Section('Apps del negocio'),
+        _NavRow(
+          icon: Icons.lock_clock,
+          title: 'Corte de turno',
+          subtitle: 'Cuenta el cajón y cierra el turno',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CorteTurnoScreen())),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.badge_outlined,
+          title: 'Agenda del personal',
+          subtitle: 'Siguiente cita, llegadas y huecos de hoy',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MiDiaScreen())),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.restaurant_menu,
+          title: 'Comanda de cocina',
+          subtitle: 'Platillos por mesa: preparando, listo, entregado',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComandaScreen())),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.local_shipping_outlined,
+          title: 'Ruta de reparto',
+          subtitle: 'Paradas del día y entregas',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RutaScreen())),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.qr_code_2,
+          title: 'Cobro por transferencia (QR)',
+          subtitle: 'Tu CLABE y titular en un código QR',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransferQrScreen(editable: true))),
+        ),
+        const Hairline(),
+        const _Section('Administración'),
         _NavRow(
           icon: Icons.people_outline,
           title: 'Clientes',
@@ -112,6 +154,13 @@ class MasScreen extends StatelessWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => AjustesScreen(onLogout: onLogout),
           )),
+        ),
+        const Hairline(),
+        _NavRow(
+          icon: Icons.menu_book_outlined,
+          title: 'Manual de usuario',
+          subtitle: 'Cómo usar la app paso a paso',
+          onTap: () => ManualScreen.open(context),
         ),
         const Hairline(),
 
@@ -194,5 +243,17 @@ class _InfoRow extends StatelessWidget {
             ),
           ],
         ),
+      );
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 4),
+        child: Text(title.toUpperCase(),
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: OmniColors.secondary)),
       );
 }

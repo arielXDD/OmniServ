@@ -2,6 +2,7 @@
   import type { ActivationCode, Device, Staff, TenantSettings } from '../lib/types';
   import { api } from '../lib/api';
   import QRCode from 'qrcode';
+  import QrTransferencia from '../lib/QrTransferencia.svelte';
 
   let {
     devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin,
@@ -135,6 +136,8 @@
   let brand = $state('');
   let rfc = $state('');
   let legal = $state('');
+  let clabe = $state('');
+  let holder = $state('');
   let tz = $state('America/Mexico_City');
   let currency = $state('MXN');
   let discount = $state('10');
@@ -154,6 +157,8 @@
     brand = tenant.brand_name;
     rfc = tenant.fiscal_rfc;
     legal = tenant.fiscal_name;
+    clabe = tenant.payment_clabe ?? '';
+    holder = tenant.payment_name ?? '';
     tz = tenant.timezone;
     currency = tenant.currency_code;
     discount = String(tenant.max_discount_pct);
@@ -171,6 +176,8 @@
       brand_name: brand,
       fiscal_rfc: rfc,
       fiscal_name: legal,
+      payment_clabe: clabe,
+      payment_name: holder,
       timezone: tz,
       currency_code: currency,
       max_discount_pct: Number(discount),
@@ -227,6 +234,21 @@
       <label><input type="checkbox" checked={modCrm} disabled /> CRM</label>
       <label><input type="checkbox" checked={modInv} disabled /> Inventario</label>
     </div>
+    <h3>Cobro por transferencia</h3>
+    <p class="muted">Se muestra como código QR al cobrar con transferencia, aquí y en la app del teléfono.</p>
+    <div class="row2">
+      <div>
+        <label for="t-clabe">CLABE interbancaria (18 dígitos)</label>
+        <input id="t-clabe" bind:value={clabe} inputmode="numeric" maxlength="18" pattern="\d{18}" placeholder="002010077777777771" />
+      </div>
+      <div>
+        <label for="t-holder">Nombre del titular</label>
+        <input id="t-holder" bind:value={holder} maxlength="80" />
+      </div>
+    </div>
+    {#if /^\d{18}$/.test(clabe)}
+      <QrTransferencia {clabe} name={holder} size={160} />
+    {/if}
     <button class="btn-solid" type="submit">Guardar ajustes</button>
   </form>
 

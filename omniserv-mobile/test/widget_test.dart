@@ -1,11 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:omniserv_mobile/shared/appearance.dart';
 import 'package:omniserv_mobile/main.dart';
 import 'package:omniserv_mobile/modules/owner/app_state.dart';
 
 void main() {
+  // El manual de usuario ya visto: estas pruebas van directo a la activación.
+  setUp(() => SharedPreferences.setMockInitialValues({'manual_seen_v1': true}));
+
+  testWidgets('la primera vez se abre el manual y al terminarlo sigue la activación', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [ChangeNotifierProvider(create: (_) => AppState()), ChangeNotifierProvider(create: (_) => Appearance())],
+        child: const OmniServApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bienvenido a OmniServ'), findsOneWidget);
+    await tester.tap(find.text('Saltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Activa este teléfono'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getBool('manual_seen_v1'), isTrue);
+  });
+
   testWidgets('la app vacía abre en la pantalla de activación', (tester) async {
     await tester.pumpWidget(
       MultiProvider(

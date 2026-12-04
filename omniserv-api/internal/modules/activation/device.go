@@ -35,6 +35,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
 
+	"github.com/ariel/omniserv-api/internal/modules/tenant"
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 )
 
@@ -498,4 +499,20 @@ func (s *Service) handleDeviceMe(c *echo.Context) error {
 		"tenant_id": tenantID, "tenant_name": ts.name, "plan": ts.plan,
 		"modules": mods, "manifest": manifest(mods),
 	})
+}
+
+// handleDevicePayment: CLABE y titular para el QR de cobro por transferencia.
+func (s *Service) handleDevicePayment(c *echo.Context) error {
+	tenantID := middleware.GetTenantID(c)
+	var clabe, name string
+	err := s.db.WithTenant(c.Request().Context(), tenantID, func(tx pgx.Tx) error {
+		var e error
+		clabe, name, e = tenant.PaymentData(c.Request().Context(), tx, tenantID)
+		return e
+	})
+	if err != nil {
+		s.log.Error("device payment", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "error interno")
+	}
+	return c.JSON(http.StatusOK, map[string]string{"payment_clabe": clabe, "payment_name": name})
 }

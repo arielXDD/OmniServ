@@ -24,6 +24,8 @@ export interface TenantSettings {
   fiscal_rfc: string;
   fiscal_name: string;
   brand_name: string;
+  payment_clabe: string;
+  payment_name: string;
 }
 
 export interface Device {

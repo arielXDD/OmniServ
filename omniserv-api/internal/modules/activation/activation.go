@@ -61,6 +61,7 @@ func (s *Service) RegisterRoutes(g *echo.Group, tenantAuth, tenantMW, platformAu
 	dev.GET("/me", s.handleDeviceMe)
 	dev.GET("/license", s.handleDeviceLicense)
 	dev.GET("/catalog", s.handleDeviceCatalog)
+	dev.GET("/payment", s.handleDevicePayment)
 	// El teléfono se desvincula a sí mismo (dueño/admin identificado con su PIN en la app).
 	dev.POST("/unlink", s.handleDeviceUnlink)
 

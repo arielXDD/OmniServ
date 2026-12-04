@@ -7,6 +7,7 @@ import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/shared/utils/format.dart';
 import 'package:omniserv_mobile/shared/widgets/widgets.dart';
 import 'package:omniserv_mobile/modules/pos/ticket_modal.dart';
+import 'package:omniserv_mobile/modules/payments/transfer_qr.dart';
 
 class CobrarScreen extends StatefulWidget {
   const CobrarScreen({super.key});
@@ -22,6 +23,10 @@ class _CobrarScreenState extends State<CobrarScreen> {
 
   Future<void> _pay(String method) async {
     if (_paying) return;
+    if (method == 'transfer') {
+      final total = money(context.read<AppState>().cartTotal);
+      if (!await showTransferQrSheet(context, total: total) || !mounted) return;
+    }
     setState(() => _paying = true);
     final state = context.read<AppState>();
     final res = await state.pay(method, customerId: _selectedCustomerId);
@@ -498,7 +503,7 @@ class _TicketPanel extends StatelessWidget {
                       minimumSize: const Size(0, 52),
                     ),
                     onPressed: (hasShift && cart.isNotEmpty && !paying) ? () => onPay('transfer') : null,
-                    child: const Text('Transfer'),
+                    child: const Text('Transferencia', maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ),
               ],

@@ -12,6 +12,7 @@ import 'package:omniserv_mobile/core/config/env.dart';
 import 'package:omniserv_mobile/core/net/api_client.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/shared/appearance.dart';
+import 'package:omniserv_mobile/modules/help/manual_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -114,6 +115,9 @@ class _SplashState extends State<_Splash> {
   Future<void> _check() async {
     // Esperar un frame para que el árbol esté construido
     await Future.delayed(Duration.zero);
+    if (!mounted) return;
+    // Primera vez: el manual de usuario antes de cualquier otra pantalla.
+    if (!await ManualScreen.seen() && mounted) await ManualScreen.open(context);
     if (!mounted) return;
 
     // 1) Teléfono activado con código: su propia sesión (M1.5).

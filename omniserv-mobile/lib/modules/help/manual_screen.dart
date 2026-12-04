@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
+
+/// Manual de usuario: se muestra la primera vez que se abre la app y se puede volver a abrir
+/// desde Más → Manual de usuario (dueño) o desde el inicio del teléfono activado.
+class ManualScreen extends StatefulWidget {
+  const ManualScreen({super.key});
+
+  static const _kSeen = 'manual_seen_v1';
+
+  static Future<bool> seen() async => (await SharedPreferences.getInstance()).getBool(_kSeen) ?? false;
+
+  static Future<void> open(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManualScreen()));
+
+  @override
+  State<ManualScreen> createState() => _ManualScreenState();
+}
+
+class _Page {
+  const _Page(this.icon, this.title, this.points);
+  final IconData icon;
+  final String title;
+  final List<String> points;
+}
+
+const _pages = [
+  _Page(Icons.waving_hand_outlined, 'Bienvenido a OmniServ', [
+    'Con esta app cobras, ves tus citas y revisas tu negocio desde el celular.',
+    'Esta guía dura un minuto. Desliza hacia la izquierda o toca "Siguiente".',
+  ]),
+  _Page(Icons.login, '1. Entra a tu negocio', [
+    'Si eres el dueño: toca "Soy dueño: entrar con correo" y escribe tu correo y contraseña.',
+    'Si eres empleado: escribe o escanea el código que te dio el dueño. Después solo pones tu PIN personal.',
+  ]),
+  _Page(Icons.point_of_sale, '2. Cobra en 3 toques', [
+    'Abre la pestaña "Cobrar". La primera vez del día te pide abrir la caja con el efectivo inicial.',
+    'Toca los productos para agregarlos. Usa + y − para cambiar la cantidad.',
+    'Elige cómo pagó el cliente: Efectivo, Tarjeta o Transferencia.',
+  ]),
+  _Page(Icons.qr_code_2, '3. Cobra por transferencia con QR', [
+    'Al tocar "Transferencia" aparece un código QR con tu CLABE y el nombre del titular.',
+    'El cliente lo escanea con su cámara y copia los datos en su app del banco.',
+    'Cuando veas el depósito, toca "Ya la recibí". El dueño registra la CLABE en Más → Cobro por transferencia.',
+  ]),
+  _Page(Icons.calendar_today, '4. Tu día y tus citas', [
+    '"Hoy" te muestra lo vendido, la caja y lo que falta por hacer.',
+    '"Agenda" muestra las citas. Desde cada cita puedes confirmarla, marcarla como completada o cancelarla.',
+    'En "Más" están los clientes, el inventario, los reportes y los ajustes.',
+  ]),
+  _Page(Icons.cloud_off_outlined, '5. Sin internet también funciona', [
+    'Si se va la señal, las ventas se guardan en el teléfono y se envían solas cuando vuelve.',
+    'En el teléfono de un empleado, el botón de sincronizar (flechas en círculo) las envía en ese momento.',
+  ]),
+  _Page(Icons.help_outline, '¿Dudas?', [
+    'Puedes volver a ver esta guía cuando quieras en Más → Manual de usuario.',
+    'En el teléfono de un empleado, toca el ícono "?" de arriba.',
+  ]),
+];
+
+class _ManualScreenState extends State<ManualScreen> {
+  final _ctrl = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finish() async {
+    await (await SharedPreferences.getInstance()).setBool(ManualScreen._kSeen, true);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _page == _pages.length - 1;
+    return Scaffold(
+      backgroundColor: OmniColors.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: _finish, child: const Text('Saltar')),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _ctrl,
+                itemCount: _pages.length,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (_, i) {
+                  final p = _pages[i];
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+                    children: [
+                      // Align: en un ListView el Container se estiraría a todo el ancho.
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: OmniColors.ink, borderRadius: BorderRadius.circular(16)),
+                          child: Icon(p.icon, color: Colors.white, size: 36),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(p.title, style: GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15)),
+                      const SizedBox(height: 16),
+                      for (final t in p.points)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 3, right: 10),
+                                child: Icon(Icons.check_circle, size: 18, color: OmniColors.cash),
+                              ),
+                              Expanded(
+                                child: Text(t, style: GoogleFonts.plusJakartaSans(fontSize: 16, height: 1.4, color: OmniColors.ink)),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < _pages.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: i == _page ? 22 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i == _page ? OmniColors.ink : OmniColors.divider,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  if (_page > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
+                        onPressed: () => _ctrl.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
+                        child: const Text('Atrás'),
+                      ),
+                    ),
+                  if (_page > 0) const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
+                      onPressed: last
+                          ? _finish
+                          : () => _ctrl.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
+                      child: Text(last ? 'Empezar' : 'Siguiente'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
