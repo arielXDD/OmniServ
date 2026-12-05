@@ -16,12 +16,27 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
-  // Orden de izquierda a derecha según el uso: Inicio es la pantalla principal.
-  int _index = 0;
-  static const _cobrar = 1, _agenda = 2;
+/// Una pestaña de la barra inferior. Las de un módulo solo aparecen si está activo (D.15).
+class _Tab {
+  const _Tab(this.id, this.title, this.label, this.icon, this.selectedIcon, this.tooltip);
+  final String id;
+  final String title;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String tooltip;
+}
 
-  static const _titles = ['Tu negocio hoy', 'Cobrar', 'Agenda', 'Más opciones'];
+class _ShellScreenState extends State<ShellScreen> {
+  String _current = 'hoy'; // Hoy es la pantalla principal
+
+  // Orden de izquierda a derecha según el uso: Inicio es la pantalla principal.
+  static const _all = [
+    _Tab('hoy', 'Tu negocio hoy', 'Inicio', Icons.home_outlined, Icons.home, 'Resumen del día'),
+    _Tab('pos', 'Cobrar', 'Cobrar', Icons.point_of_sale_outlined, Icons.point_of_sale, 'Registrar una venta'),
+    _Tab('agenda', 'Agenda', 'Agenda', Icons.calendar_today_outlined, Icons.calendar_today, 'Citas y reservas'),
+    _Tab('mas', 'Más opciones', 'Más', Icons.apps, Icons.apps, 'Clientes, inventario, reportes, QR y ajustes'),
+  ];
 
   @override
   void initState() {
@@ -32,35 +47,44 @@ class _ShellScreenState extends State<ShellScreen> {
     });
   }
 
+  Widget _page(String id) => switch (id) {
+    'pos' => const CobrarScreen(),
+    'agenda' => const AgendaScreen(),
+    'hoy' => HoyScreen(
+      onCobrar: () => setState(() => _current = 'pos'),
+      onAgenda: () => setState(() => _current = 'agenda'),
+    ),
+    _ => MasScreen(
+      onLogout: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ActivationScreen()),
+        );
+      },
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-
-    final pages = [
-      HoyScreen(
-        onCobrar: () => setState(() => _index = _cobrar),
-        onAgenda: () => setState(() => _index = _agenda),
-      ),
-      const CobrarScreen(),
-      const AgendaScreen(),
-      MasScreen(
-        onLogout: () {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const ActivationScreen()),
-          );
-        },
-      ),
+    final tabs = [
+      for (final t in _all)
+        if (t.id == 'hoy' || t.id == 'mas' || state.hasModule(t.id)) t,
     ];
+    // Si se quitó la función de la pestaña abierta, vuelve a Hoy.
+    var index = tabs.indexWhere((t) => t.id == _current);
+    if (index < 0) index = tabs.indexWhere((t) => t.id == 'hoy');
+    final tab = tabs[index];
+    final isCobrar = tab.id == 'pos';
 
     return Scaffold(
-      backgroundColor: _index == _cobrar ? OmniColors.paper : OmniColors.canvas,
-      appBar: _index == _cobrar
+      backgroundColor: isCobrar ? OmniColors.paper : OmniColors.canvas,
+      appBar: isCobrar
           ? null
           : AppBar(
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_titles[_index]),
+                  Text(tab.title),
                   Text(
                     _subtitle(state),
                     style: GoogleFonts.plusJakartaSans(
@@ -73,53 +97,57 @@ class _ShellScreenState extends State<ShellScreen> {
               ),
               bottom: const PreferredSize(
                 preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: OmniColors.dividerStrong,
+                ),
               ),
               actions: [
                 // Indicador de carga
                 if (state.loadState == LoadState.loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: OmniColors.secondary))),
+                    child: Center(
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: OmniColors.secondary,
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
       body: IndexedStack(
-        index: _index,
-        children: pages,
+        index: index,
+        children: [
+          for (final t in tabs)
+            KeyedSubtree(key: ValueKey(t.id), child: _page(t.id)),
+        ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Divider(height: 1, thickness: 1, color: OmniColors.dividerStrong),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: OmniColors.dividerStrong,
+          ),
           NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Inicio',
-                tooltip: 'Resumen del día',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.point_of_sale_outlined),
-                selectedIcon: Icon(Icons.point_of_sale),
-                label: 'Cobrar',
-                tooltip: 'Registrar una venta',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.calendar_today_outlined),
-                selectedIcon: Icon(Icons.calendar_today),
-                label: 'Agenda',
-                tooltip: 'Citas y reservas',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.apps),
-                selectedIcon: Icon(Icons.apps),
-                label: 'Más',
-                tooltip: 'Clientes, inventario, reportes, QR y ajustes',
-              ),
+            selectedIndex: index,
+            onDestinationSelected: (i) => setState(() => _current = tabs[i].id),
+            destinations: [
+              for (final t in tabs)
+                NavigationDestination(
+                  key: Key('tab_${t.id}'),
+                  icon: Icon(t.icon),
+                  selectedIcon: Icon(t.selectedIcon),
+                  label: t.label,
+                  tooltip: t.tooltip,
+                ),
             ],
           ),
         ],
@@ -131,6 +159,7 @@ class _ShellScreenState extends State<ShellScreen> {
     final user = state.user;
     final shift = state.shift;
     final name = user?.name ?? 'Usuario';
+    if (!state.hasModule('pos')) return name;
     final shiftStr = shift != null ? 'turno abierto' : 'sin turno';
     return '$name · $shiftStr';
   }

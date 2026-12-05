@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# APK de pruebas por plantilla (D.14), para instalar en el celular mientras no hay VPS.
+#
+#   API_BASE_URL=http://192.168.1.50:8080 bash omniserv-mobile/scripts/build-plantillas.sh [salon mostrador ...]
+#
+# - Sin argumentos compila todas: general, salon, mostrador, restaurante, inventario.
+# - API_BASE_URL (opcional): IP de la PC con la API en la red Wi-Fi. Queda como dirección
+#   inicial y se puede cambiar dentro de la app (en estos builds la URL es editable).
+# - Modo "profile": rápido como release, pero acepta HTTP en la red local y la dirección
+#   editable. NO es para clientes: a ellos se les entrega el release con HTTPS fijo
+#   (scripts/build-release.sh) cuando haya dominio y VPS.
+# - Solo arm64 (casi todos los teléfonos actuales) para que cada APK pese menos.
+#
+# Las APK quedan en descargas/plantillas/ (fuera de git) con su SHA-256.
+set -euo pipefail
+
+todas=(general salon mostrador restaurante inventario)
+if [ "$#" -gt 0 ]; then plantillas=("$@"); else plantillas=("${todas[@]}"); fi
+
+for p in "${plantillas[@]}"; do
+  case " ${todas[*]} " in *" $p "*) ;; *) echo "❌ Plantilla desconocida: $p (usa: ${todas[*]})"; exit 1;; esac
+done
+
+cd "$(dirname "$0")/.."
+out="../descargas/plantillas"
+mkdir -p "$out"
+
+defines=()
+if [ -n "${API_BASE_URL:-}" ]; then
+  defines+=(--dart-define=API_BASE_URL="$API_BASE_URL")
+fi
+
+for p in "${plantillas[@]}"; do
+  echo "▶ Compilando plantilla: $p"
+  flutter build apk --profile --target-platform android-arm64 \
+    --dart-define=PLANTILLA="$p" "${defines[@]}" -Pplantilla="$p"
+  cp build/app/outputs/flutter-apk/app-profile.apk "$out/omniserv-$p.apk"
+  (cd "$out" && sha256sum "omniserv-$p.apk" > "omniserv-$p.apk.sha256")
+  echo "✅ $out/omniserv-$p.apk ($(du -h "$out/omniserv-$p.apk" | cut -f1))"
+done
+
+echo
+echo "Listo. Pasa las APK al teléfono (cable, WhatsApp o Drive), ábrelas y permite"
+echo "\"instalar apps desconocidas\". Cada plantilla se instala como una app aparte."

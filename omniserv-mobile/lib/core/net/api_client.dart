@@ -205,6 +205,10 @@ class ApiClient {
     }
   }
 
+  /// Renueva el token del usuario para que traiga los módulos actuales del negocio
+  /// (después de agregar o quitar funciones de la membresía, D.15).
+  Future<bool> refreshSession() => _refreshUser();
+
   Future<bool> _refreshUser() async {
     final refresh = _refresh;
     if (refresh == null) return false;

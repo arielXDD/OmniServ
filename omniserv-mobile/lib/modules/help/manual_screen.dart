@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 
 /// Manual de usuario: se muestra la primera vez que se abre la app y se puede volver a abrir
@@ -27,7 +28,7 @@ class _Page {
   final List<String> points;
 }
 
-const _pages = [
+const _comunes = [
   _Page(Icons.waving_hand_outlined, 'Bienvenido a OmniServ', [
     'Con esta app cobras, ves tus citas y revisas tu negocio desde el celular.',
     'Esta guía dura un minuto. Desliza hacia la izquierda o toca "Siguiente".',
@@ -55,11 +56,50 @@ const _pages = [
     'Si se va la señal, las ventas se guardan en el teléfono y se envían solas cuando vuelve.',
     'En el teléfono de un empleado, el botón de sincronizar (flechas en círculo) las envía en ese momento.',
   ]),
+  _Page(Icons.add_circle_outline, 'Agrega o quita funciones', [
+    'La app solo muestra las funciones de tu membresía. En Más → Más funciones ves las que faltan y cuánto suman al mes.',
+    'El dueño marca las que quiere y toca "Agregar a mi membresía". Al confirmarse el pago aparecen en la app.',
+    'Lo que no uses lo puedes quitar ahí mismo: tus datos no se borran si la vuelves a agregar.',
+  ]),
   _Page(Icons.help_outline, '¿Dudas?', [
     'Puedes volver a ver esta guía cuando quieras en Más → Manual de usuario.',
     'En el teléfono de un empleado, toca el ícono "?" de arriba.',
   ]),
 ];
+
+/// Consejos propios de cada plantilla (D.14).
+const _porPlantilla = <String, _Page>{
+  'salon': _Page(Icons.content_cut, 'En tu salón', [
+    'En "Agenda" ves las citas de cada estilista; en Más → Agenda del personal, la siguiente cita y los huecos libres.',
+    'Al terminar el servicio, cóbralo en "Cobrar" y registra la venta en la ficha del cliente.',
+  ]),
+  'mostrador': _Page(Icons.storefront_outlined, 'En tu mostrador', [
+    'Cobra rápido en "Cobrar" y cierra el día en Más → Corte de turno.',
+    'En Más → Inventario ves lo que se está acabando antes de que te quedes sin mercancía.',
+  ]),
+  'restaurante': _Page(Icons.restaurant_menu, 'En tu restaurante', [
+    'En Más → Comanda de cocina ves los platillos por mesa: preparando, listo y entregado.',
+    'Cobra cada cuenta en "Cobrar"; con transferencia, el cliente escanea tu QR.',
+  ]),
+  'inventario': _Page(Icons.inventory_2_outlined, 'En tu almacén', [
+    'En Más → Inventario revisas existencias y el stock crítico; en Proveedores, a quién pedirle.',
+    'Si necesitas cobrar desde el celular, agrega "Cobrar y caja" en Más → Más funciones.',
+  ]),
+};
+
+/// Páginas del manual de esta app: bienvenida con el nombre de la plantilla y sus consejos.
+List<_Page> get _pages {
+  final p = plantillaActual;
+  final extra = _porPlantilla[p.id];
+  return [
+    _Page(_comunes.first.icon, 'Bienvenido a ${p.appName}', [
+      if (p.id != 'general') 'Esta app está hecha para: ${p.giro}.',
+      ..._comunes.first.points,
+    ]),
+    ?extra,
+    ..._comunes.skip(1),
+  ];
+}
 
 class _ManualScreenState extends State<ManualScreen> {
   final _ctrl = PageController();

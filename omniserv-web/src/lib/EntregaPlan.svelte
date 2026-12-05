@@ -2,7 +2,7 @@
   // Lo que se entrega con un plan pagado: instalables y plantillas que cubren sus servicios.
   // Se usa al terminar el pago (Contratar) y en "Mi cuenta" por cada negocio.
   import { Monitor, Smartphone, Download, ExternalLink } from 'lucide-svelte';
-  import { posUrl, androidUrl, windowsUrl } from './descargas';
+  import { posUrl, androidUrlFor, appDePlantilla, windowsUrl } from './descargas';
   import { CUSTOM_PLAN_ID, templatesForPayment, verticals, type CustomPlan, type Template } from './offerings';
 
   let { serviceIds, custom = null }: { serviceIds: readonly string[]; custom?: CustomPlan | null } = $props();
@@ -14,6 +14,8 @@
   const negocio = $derived(unlocked.filter((t) => t.side === 'negocio'));
   const consumidor = $derived(unlocked.filter((t) => t.side === 'consumidor'));
   const isVertical = (id: string) => verticals.some((v) => v.id === id);
+  // La app de Android de la primera plantilla del plan que tenga app propia (D.14); si no, la general.
+  const androidUrl = $derived(androidUrlFor(negocio.find((t) => appDePlantilla(t.id) !== 'general')?.id));
 
   // Los giros no tienen demo propia: se abren en el punto de venta del negocio.
   function hrefOf(t: Template): string {
@@ -54,7 +56,7 @@
       <strong>App para Android</strong>
       <span>Para {hasInventario ? 'conteos, recepciones y escaneo de códigos' : 'cobrar y consultar desde el celular'}. Al abrirla, escribe el código de activación y descarga la configuración de tu plan.</span>
       {#if androidUrl}
-        <a class="btn-solid go" href={androidUrl} target="_blank" rel="noopener">Descargar para Android <Download size={14} /></a>
+        <a class="btn-solid go" href={androidUrl} download>Descargar para Android <Download size={14} /></a>
       {:else}
         <span class="soon">En preparación: te avisaremos por correo cuando esté en Google Play.</span>
       {/if}

@@ -5,7 +5,7 @@
   import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
   import { templates as planTemplates, offerings, offeringById, verticalById, templatesForPayment } from '../lib/offerings';
   import { sesion, cargarSesion, iniciales, plantillasPropias, type Order } from '../lib/sesion.svelte';
-  import { posUrl, androidUrl, windowsUrl } from '../lib/descargas';
+  import { posUrl, androidUrlFor, windowsUrl } from '../lib/descargas';
   import { money } from '../lib/format';
   import { THEME_KEY, initialTheme } from '../lib/theme';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
@@ -888,8 +888,8 @@
                       <a class="act" href="/?cuenta#dominio-{o?.id ?? ''}"><ExternalLink size={15} /> Dominio propio</a>
                       <p class="act-note">¿Tu propio dominio? Te lo conseguimos (cobro extra) o conectas el tuyo.</p>
                     {:else if t.surface === 'phone'}
-                      {#if androidUrl}
-                        <a class="act" href={androidUrl} target="_blank" rel="noopener"><Download size={15} /> App Android</a>
+                      {#if androidUrlFor(t.id)}
+                        <a class="act" href={androidUrlFor(t.id)} download><Download size={15} /> App Android</a>
                       {:else}
                         <span class="act off" title="La app aún no está publicada"><Smartphone size={15} /> Android · en preparación</span>
                       {/if}
@@ -903,8 +903,8 @@
                           <span class="act off" title="El instalador aún no está publicado"><Download size={15} /> Windows · en preparación</span>
                         {/if}
                       {/if}
-                      {#if androidUrl}
-                        <a class="act" href={androidUrl} target="_blank" rel="noopener"><Smartphone size={15} /> Android</a>
+                      {#if androidUrlFor(t.id)}
+                        <a class="act" href={androidUrlFor(t.id)} download><Smartphone size={15} /> Android</a>
                       {/if}
                     {/if}
                   </div>

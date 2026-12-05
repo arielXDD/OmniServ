@@ -1,3 +1,4 @@
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -166,14 +167,14 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'OmniServ',
+                  plantillaActual.appName,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
-                  'Tu negocio, en todas partes',
+                  plantillaActual.id == 'general' ? 'Tu negocio, en todas partes' : plantillaActual.giro,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     color: OmniColors.muted,

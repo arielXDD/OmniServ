@@ -7,6 +7,7 @@ import 'package:omniserv_mobile/core/device_runtime.dart';
 import 'package:omniserv_mobile/core/net/api_client.dart';
 import 'package:omniserv_mobile/core/license/license.dart';
 import 'package:omniserv_mobile/core/license/license_service.dart';
+import 'package:omniserv_mobile/core/membership.dart';
 import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/modules/activation/activation_screen.dart';
@@ -280,6 +281,27 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RutaScreen())),
               ),
             ),
+            // Funciones que no tiene este teléfono, con su precio (D.15).
+            if (lic.status != LicenseStatus.invalid &&
+                featureCatalog.any((f) => !lic.visibleModules.contains(f.id))) ...[
+              const SizedBox(height: 24),
+              Text('Más funciones',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              const Text('El dueño del negocio puede agregarlas a la membresía desde la app (Más › Más funciones).'),
+              const SizedBox(height: 8),
+              for (final f in featureCatalog)
+                if (!lic.visibleModules.contains(f.id))
+                  ListTile(
+                    key: Key('extra_${f.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(f.icon, color: OmniColors.muted),
+                    title: Text(f.name),
+                    subtitle: Text(f.description),
+                    trailing: Text('+${centsLabel(f.monthlyCents)}/mes',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+            ],
           ],
         ],
       ),

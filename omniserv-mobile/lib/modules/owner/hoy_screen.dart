@@ -79,9 +79,11 @@ class _HoyScreenState extends State<HoyScreen> {
         danger: false,
       ));
     }
-    if (s == null) alerts.add(const _Alert('No hay turno de caja. No se puede cobrar.', danger: true, navCobrar: true));
+    final pos = state.hasModule('pos');
+    final agenda = state.hasModule('agenda');
+    if (pos && s == null) alerts.add(const _Alert('No hay turno de caja. No se puede cobrar.', danger: true, navCobrar: true));
     final lowCount = r?.lowStockCount ?? 0;
-    if (lowCount > 0) alerts.add(_Alert('$lowCount ítem${lowCount == 1 ? '' : 's'} en stock mínimo.', danger: false));
+    if (state.hasModule('inventory') && lowCount > 0) alerts.add(_Alert('$lowCount ítem${lowCount == 1 ? '' : 's'} en stock mínimo.', danger: false));
     final voids = (r?.recentSales ?? []).where((s) => s.status == 'voided').length;
     if (voids > 0) alerts.add(_Alert('$voids anulación${voids == 1 ? '' : 'es'} en tickets recientes.', danger: false));
 
@@ -91,7 +93,8 @@ class _HoyScreenState extends State<HoyScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: [
-          // ─── Estado del turno ─────────────────────────
+          // ─── Estado del turno (solo con Cobrar y caja) ─
+          if (pos) ...[
           _GateCard(
             hasShift: s != null,
             shift: s,
@@ -103,6 +106,7 @@ class _HoyScreenState extends State<HoyScreen> {
           const SizedBox(height: 16),
           const Hairline(),
           const SizedBox(height: 16),
+          ],
 
           // ─── Alertas ─────────────────────────────────
           if (alerts.isNotEmpty) ...[
@@ -124,12 +128,15 @@ class _HoyScreenState extends State<HoyScreen> {
                   mono: mono,
                 )),
                 const VerticalDivider(width: 1, color: OmniColors.divider),
+                if (agenda) ...[
                 Expanded(child: _Stat(
                   label: 'Siguiente cita',
                   value: nextAppt != null ? timeHm(nextAppt.scheduledStart) : '—',
                   hint: nextAppt != null ? (nextAppt.notes.isNotEmpty ? nextAppt.notes : 'Cita') : 'Nada pendiente',
                   mono: mono,
                 )),
+                ],
+                if (pos) ...[
                 const VerticalDivider(width: 1, color: OmniColors.divider),
                 Expanded(child: _Stat(
                   label: 'Caja (efectivo)',
@@ -137,6 +144,7 @@ class _HoyScreenState extends State<HoyScreen> {
                   hint: s != null ? 'fondo + ventas' : 'sin turno',
                   mono: mono,
                 )),
+                ],
               ],
             ),
           ),
@@ -145,7 +153,8 @@ class _HoyScreenState extends State<HoyScreen> {
           const Hairline(),
           const SizedBox(height: 16),
 
-          // ─── Agenda de hoy ────────────────────────────
+          // ─── Agenda de hoy (solo con Agenda y citas) ──
+          if (agenda) ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -162,6 +171,7 @@ class _HoyScreenState extends State<HoyScreen> {
           const SizedBox(height: 16),
           const Hairline(),
           const SizedBox(height: 16),
+          ],
 
           // ─── Últimos tickets ──────────────────────────
           Row(
@@ -177,7 +187,7 @@ class _HoyScreenState extends State<HoyScreen> {
             ...(r!.recentSales.take(8)).map((s) => _SaleRow(s, mono: mono)),
 
           // ─── Stock bajo ───────────────────────────────
-          if ((r?.lowStockItems ?? []).isNotEmpty) ...[
+          if (state.hasModule('inventory') && (r?.lowStockItems ?? []).isNotEmpty) ...[
             const SizedBox(height: 16),
             const Hairline(),
             const SizedBox(height: 16),

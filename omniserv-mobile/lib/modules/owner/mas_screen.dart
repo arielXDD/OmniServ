@@ -11,6 +11,7 @@ import 'package:omniserv_mobile/modules/inventory/inventario_screen.dart';
 import 'package:omniserv_mobile/modules/inventory/proveedores_screen.dart';
 import 'package:omniserv_mobile/modules/owner/reportes_screen.dart';
 import 'package:omniserv_mobile/modules/owner/ajustes_screen.dart';
+import 'package:omniserv_mobile/modules/membership/mas_funciones_screen.dart';
 import 'package:omniserv_mobile/modules/payments/transfer_qr.dart';
 import 'package:omniserv_mobile/modules/help/manual_screen.dart';
 import 'package:omniserv_mobile/modules/pos/corte_turno_screen.dart';
@@ -82,64 +83,81 @@ class MasScreen extends StatelessWidget {
           const Hairline(),
         ],
 
+        // Cada app aparece solo si su función está en la membresía (D.15).
         const _Section('Apps del negocio'),
-        _NavRow(
-          icon: Icons.lock_clock,
-          title: 'Corte de turno',
-          subtitle: 'Cuenta el cajón y cierra el turno',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CorteTurnoScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.badge_outlined,
-          title: 'Agenda del personal',
-          subtitle: 'Siguiente cita, llegadas y huecos de hoy',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MiDiaScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.restaurant_menu,
-          title: 'Comanda de cocina',
-          subtitle: 'Platillos por mesa: preparando, listo, entregado',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComandaScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.local_shipping_outlined,
-          title: 'Ruta de reparto',
-          subtitle: 'Paradas del día y entregas',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RutaScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.qr_code_2,
-          title: 'Cobro por transferencia (QR)',
-          subtitle: 'Tu CLABE y titular en un código QR',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransferQrScreen(editable: true))),
-        ),
-        const Hairline(),
+        if (state.hasModule('pos')) ...[
+          _NavRow(
+            icon: Icons.lock_clock,
+            title: 'Corte de turno',
+            subtitle: 'Cuenta el cajón y cierra el turno',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CorteTurnoScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('agenda')) ...[
+          _NavRow(
+            icon: Icons.badge_outlined,
+            title: 'Agenda del personal',
+            subtitle: 'Siguiente cita, llegadas y huecos de hoy',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MiDiaScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('pos')) ...[
+          _NavRow(
+            icon: Icons.restaurant_menu,
+            title: 'Comanda de cocina',
+            subtitle: 'Platillos por mesa: preparando, listo, entregado',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComandaScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('pos') || state.hasModule('inventory')) ...[
+          _NavRow(
+            icon: Icons.local_shipping_outlined,
+            title: 'Ruta de reparto',
+            subtitle: 'Paradas del día y entregas',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RutaScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('pos')) ...[
+          _NavRow(
+            icon: Icons.qr_code_2,
+            title: 'Cobro por transferencia (QR)',
+            subtitle: 'Tu CLABE y titular en un código QR',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransferQrScreen(editable: true))),
+          ),
+          const Hairline(),
+        ],
         const _Section('Administración'),
-        _NavRow(
-          icon: Icons.people_outline,
-          title: 'Clientes',
-          subtitle: '${state.customers.length} registrados',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ClientesScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.inventory_2_outlined,
-          title: 'Inventario',
-          subtitle: '${state.inventory.length} ítems · ${state.lowStock.length} en stock crítico',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventarioScreen())),
-        ),
-        const Hairline(),
-        _NavRow(
-          icon: Icons.store_outlined,
-          title: 'Proveedores',
-          subtitle: '${state.suppliers.length} registrados',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProveedoresScreen())),
-        ),
-        const Hairline(),
+        if (state.hasModule('crm')) ...[
+          _NavRow(
+            icon: Icons.people_outline,
+            title: 'Clientes',
+            subtitle: '${state.customers.length} registrados',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ClientesScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('inventory')) ...[
+          _NavRow(
+            icon: Icons.inventory_2_outlined,
+            title: 'Inventario',
+            subtitle: '${state.inventory.length} ítems · ${state.lowStock.length} en stock crítico',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventarioScreen())),
+          ),
+          const Hairline(),
+        ],
+        if (state.hasModule('inventory')) ...[
+          _NavRow(
+            icon: Icons.store_outlined,
+            title: 'Proveedores',
+            subtitle: '${state.suppliers.length} registrados',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProveedoresScreen())),
+          ),
+          const Hairline(),
+        ],
         _NavRow(
           icon: Icons.bar_chart,
           title: 'Reportes',
@@ -163,6 +181,8 @@ class MasScreen extends StatelessWidget {
           onTap: () => ManualScreen.open(context),
         ),
         const Hairline(),
+        const SizedBox(height: 16),
+        _MasFuncionesCard(available: state.membership.available.length),
 
         const SizedBox(height: 24),
         OutlinedButton.icon(
@@ -255,5 +275,47 @@ class _Section extends StatelessWidget {
         padding: const EdgeInsets.only(top: 18, bottom: 4),
         child: Text(title.toUpperCase(),
             style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: OmniColors.secondary)),
+      );
+}
+
+/// Entrada a "Más funciones": lo que falta en la membresía y su precio (D.15).
+class _MasFuncionesCard extends StatelessWidget {
+  const _MasFuncionesCard({required this.available});
+  final int available;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: OmniColors.ink,
+        borderRadius: BorderRadius.circular(4),
+        child: InkWell(
+          key: const Key('mas_funciones'),
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MasFuncionesScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Icon(Icons.add_circle_outline, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Más funciones',
+                          style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(
+                        available == 0
+                            ? 'Tu membresía tiene todo. Aquí puedes quitar lo que no uses.'
+                            : '$available disponible(s) para agregar a tu membresía, con su precio.',
+                        style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
       );
 }

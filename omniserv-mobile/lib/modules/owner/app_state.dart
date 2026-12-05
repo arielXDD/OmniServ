@@ -3,6 +3,8 @@ import 'package:omniserv_mobile/shared/models/models.dart';
 import 'package:omniserv_mobile/core/models/device_session.dart';
 import 'package:omniserv_mobile/core/net/api_client.dart';
 import 'package:omniserv_mobile/core/device_runtime.dart';
+import 'package:omniserv_mobile/core/membership.dart';
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:omniserv_mobile/modules/owner/offline_service.dart';
 import 'package:omniserv_mobile/modules/pos/ticket_service.dart';
 import 'package:omniserv_mobile/shared/utils/format.dart';
@@ -124,16 +126,98 @@ class AppState extends ChangeNotifier {
     _set(() => pendingOfflineCount = queue.length);
   }
 
+  // ─── Membresía: funciones activas y "Más funciones" (D.15) ────────────
+  /// Lo que el negocio tiene contratado. Sin conexión, las funciones de la plantilla.
+  Membership membership = Membership.fallback(plantillaActual.baseModules);
+
+  bool hasModule(String module) => membership.has(module);
+
+  Future<void> loadMembership() async {
+    try {
+      final data = await api.get('/tenant/membership');
+      final m = Membership.fromJson(Map<String, dynamic>.from(data as Map));
+      _set(() => membership = m);
+      await offline.cacheModules(m.modules);
+    } catch (_) {
+      final cached = await offline.getCachedModules();
+      if (cached != null) _set(() => membership = Membership.fallback(cached));
+    }
+  }
+
+  /// Aplica la respuesta del servidor y renueva el token para que traiga los módulos nuevos.
+  Future<void> _applyMembership(dynamic data) async {
+    final m = Membership.fromJson(Map<String, dynamic>.from(data as Map));
+    _set(() => membership = m);
+    await offline.cacheModules(m.modules);
+    await api.refreshSession();
+  }
+
+  /// Pide agregar funciones. Devuelve null si salió bien o el mensaje de error.
+  Future<String?> requestFeatures(List<String> modules) async {
+    try {
+      for (final m in modules) {
+        final data = await api.post('/tenant/membership/requests', {'module': m});
+        _set(() => membership = Membership.fromJson(Map<String, dynamic>.from(data as Map)));
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'No se pudo enviar la solicitud. Revisa la conexión.';
+    }
+  }
+
+  /// Pago simulado (solo servidor de desarrollo sin Mercado Pago).
+  Future<String?> approveSimulated(List<String> requestIds) async {
+    try {
+      for (final id in requestIds) {
+        await _applyMembership(await api.post('/tenant/membership/requests/$id/dev-approve', {}));
+      }
+      await loadAll();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'No se pudo confirmar el pago. Revisa la conexión.';
+    }
+  }
+
+  Future<String?> cancelRequest(String requestId) async {
+    try {
+      final data = await api.post('/tenant/membership/requests/$requestId/cancel', {});
+      _set(() => membership = Membership.fromJson(Map<String, dynamic>.from(data as Map)));
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'No se pudo cancelar. Revisa la conexión.';
+    }
+  }
+
+  Future<String?> removeFeature(String module) async {
+    try {
+      await _applyMembership(await api.post('/tenant/membership/modules/$module/remove', {}));
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'No se pudo quitar la función. Revisa la conexión.';
+    }
+  }
+
   Future<void> loadAll() async {
     _set(() => loadState = LoadState.loading);
     try {
+      await loadMembership();
+      final m = membership;
+      // Solo se cargan los datos de las funciones activas.
       await Future.wait([
-        _loadShift(),
-        _loadCatalog(),
-        _loadAppointments(),
-        _loadCustomers(),
-        _loadInventory(),
-        _loadSuppliers(),
+        if (m.has('pos')) _loadShift(),
+        if (m.has('pos') || m.has('inventory')) _loadCatalog(),
+        if (m.has('agenda')) _loadAppointments(),
+        if (m.has('crm') || m.has('pos')) _loadCustomers(),
+        if (m.has('inventory')) _loadInventory(),
+        if (m.has('inventory')) _loadSuppliers(),
         _loadOverview(),
         refreshOfflineCount(),
       ]);

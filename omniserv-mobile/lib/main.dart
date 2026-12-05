@@ -1,3 +1,4 @@
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -84,7 +85,7 @@ class OmniServApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = context.watch<Appearance>();
     return MaterialApp(
-      title: 'OmniServ',
+      title: plantillaActual.appName,
       navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: OmniTheme.light(haptics: look.haptics),

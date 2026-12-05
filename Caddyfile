@@ -53,6 +53,7 @@
 		root * /srv
 		header Content-Disposition attachment
 		header /descargas/*.apk Content-Type application/vnd.android.package-archive
+		header /descargas/plantillas/*.apk Content-Type application/vnd.android.package-archive
 		file_server
 	}
 	handle {

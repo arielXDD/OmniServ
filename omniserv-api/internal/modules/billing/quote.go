@@ -40,6 +40,13 @@ var offeringCents = map[string]int{
 	"resenas": 99_00, "cotizar": 149_00, "factura": 99_00,
 }
 
+// ServiceMonthlyCents devuelve el precio mensual de un servicio del cotizador
+// (sin IVA). ok es false si el servicio no existe.
+func ServiceMonthlyCents(serviceID string) (cents int, ok bool) {
+	cents, ok = offeringCents[serviceID]
+	return cents, ok
+}
+
 var mostrador = []string{"caja", "inventario", "reportes"}
 
 var verticalServices = map[string][]string{

@@ -1,3 +1,4 @@
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -145,7 +146,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            'OmniServ',
+                            plantillaActual.appName,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,

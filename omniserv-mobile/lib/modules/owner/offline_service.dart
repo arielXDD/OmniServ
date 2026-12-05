@@ -160,10 +160,18 @@ class OfflineService {
     return j is Map<String, dynamic> ? Shift.fromJson(j) : null;
   }
 
+  /// Funciones activas de la membresía (D.15), para abrir la app sin conexión.
+  Future<void> cacheModules(List<String> modules) => _put('modules', modules);
+
+  Future<List<String>?> getCachedModules() async {
+    final j = await _get('modules');
+    return j is List ? j.map((e) => e.toString()).toList() : null;
+  }
+
   /// Al cerrar sesión: fuera la caché con datos del negocio (las ventas pendientes se conservan).
   Future<void> clearCaches() async {
     final db = await _db();
-    for (final k in ['catalog', 'customers', 'shift']) {
+    for (final k in ['catalog', 'customers', 'shift', 'modules']) {
       await db.deleteBlob(k);
     }
   }

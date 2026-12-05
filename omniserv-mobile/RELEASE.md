@@ -15,6 +15,40 @@ El build de release está endurecido (tarea F2.3 de `PROCESO_DE_RECONSTRUCCION.m
 Si un release se compila sin `API_BASE_URL` https o sin `LICENSE_PUBKEY_B64`, la app arranca en
 una pantalla de error y no funciona (falla cerrado).
 
+## APK de pruebas por plantilla, sin VPS (D.14)
+
+Mientras no hay dominio ni VPS, cada plantilla se instala en el celular como una app aparte.
+Es el mismo código; cambian el nombre, el `applicationId` y las funciones con las que arranca:
+
+| App | Plantillas de la galería | Funciones base | `applicationId` |
+|-----|--------------------------|----------------|-----------------|
+| OmniServ | las demás | todas | `com.omniserv.app` |
+| OmniServ Salón | Agenda y cobro de salón, reservas | agenda, cobrar, clientes | `com.omniserv.app.salon` |
+| OmniServ Mostrador | Punto de venta de mostrador y giros de tienda | cobrar, inventario, clientes | `com.omniserv.app.mostrador` |
+| OmniServ Restaurante | Punto de venta de restaurante, menú QR | cobrar | `com.omniserv.app.restaurante` |
+| OmniServ Inventario | Inventario móvil, inventario y compras | inventario | `com.omniserv.app.inventario` |
+
+Las funciones que de verdad se ven las decide la membresía del negocio en el servidor
+(`GET /api/v1/tenant/membership`). En la app, **Más › Más funciones** muestra lo que falta con su
+precio mensual; el dueño lo agrega (en desarrollo, con pago simulado) o quita lo que no usa (D.15).
+
+```bash
+# PC y teléfono en el mismo Wi-Fi; la API escuchando en 0.0.0.0:8080 (no solo 127.0.0.1)
+API_BASE_URL=http://192.168.1.50:8080 bash omniserv-mobile/scripts/build-plantillas.sh            # todas
+API_BASE_URL=http://192.168.1.50:8080 bash omniserv-mobile/scripts/build-plantillas.sh salon      # solo una
+```
+
+- Quedan en `descargas/plantillas/omniserv-<app>.apk` (fuera de git) con su `.sha256`.
+- Se compilan en modo **profile**: rápidas como release, pero aceptan HTTP en la red local y la
+  dirección del servidor se puede cambiar dentro de la app. **No son para clientes.**
+- Gradle necesita JDK 17 o más nuevo (`JAVA_HOME`). Si falta memoria:
+  `GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx1536m"`.
+- Para instalarlas: pasar el archivo al teléfono (cable, WhatsApp o Drive), abrirlo y permitir
+  "instalar apps desconocidas".
+- Con VPS: se sube `descargas/` al servidor y se compila la web con
+  `VITE_ANDROID_PLANTILLAS_URL=/descargas/plantillas`; cada plantilla de la galería descarga su app.
+  Para clientes se compila el release (abajo) con `--dart-define=PLANTILLA=<app>` y `-Pplantilla=<app>`.
+
 ## 1. Crear la keystore (una sola vez)
 
 ```bash

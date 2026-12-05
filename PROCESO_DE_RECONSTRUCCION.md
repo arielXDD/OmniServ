@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-04 (local integrado con GitHub: reporte final de Desarrollo Móvil Integral del 2026-11-27 con hallazgos QA.10–QA.12 y evaluación comparativa del 2026-12-01 con hallazgos QA.13–QA.15; antes, pendientes de todo el proyecto juntos en `PENDIENTES_GENERALES.md`; antes, preparación para entregar a clientes: QA.1–3, 5, 7, 8, D.13, Android `com.omniserv.app`, APK descargable y `doc/salida-a-produccion.md`; antes, dominio propio de los sitios y filtro "Tuyas"; antes, "Mi cuenta" con acceso por código e instalables por plan; pasarela de pago simulada en desarrollo; antes: punto de venta de restaurante, agenda de salón e inventario con diseño de alta gama; antes, las cuatro plantillas de negocio rehechas con casos de uso reales y personalización; antes, su primera versión; antes: cinco plantillas de sitio nuevas; distribución e instalables: sección D; respaldos F2.13 y monitoreo F2.14 agregados; PA.5 resuelto).
+Última actualización: 2026-12-04 (APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 15 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 13 (D.1, D.3, D.6, D.8, D.12 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 15 (D.1, D.3, D.6, D.8, D.12, D.14, D.15 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -208,6 +208,8 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.11 | Ícono del usuario (iniciales) en la barra con sesión y filtro "Tuyas" en el catálogo, con abrir o descargar cada plantilla (web, Android, Windows) | ✅ |
 | D.12 | Dominio propio del sitio: búsqueda en tiempo real (RDAP + WHOIS de NIC México), solicitud de dominio administrado (cobro extra) o conexión de uno propio con verificación TXT, y on-demand TLS en Caddy — faltan el cobro del dominio administrado, que la plataforma registre y active los administrados desde `/plataforma`, y probar el certificado con un dominio real | 🟡 |
 | D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) — agregadas; `ACTIVATION_PEPPER`, `WEB_DOMAIN`, `SMTP_HOST` y `SMTP_FROM` son obligatorias (compose falla con mensaje) | ✅ |
+| D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
+| D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
 
 ---
 
@@ -1159,6 +1161,65 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - La descripción y los *topics* del repositorio en GitHub no se cambiaron (no está instalado `gh`): se ponen a mano en la página del repositorio.
 
 **Commit:** `docs: README profesional con capturas y entregables académicos en doc/academico`
+
+### 2026-12-04: Sesión · APK por plantilla y "Más funciones" dentro de la app
+
+**Plan de la sesión**
+- Pedido del usuario (fuera del orden de fases): hacer las apps de las plantillas para descargarlas en el celular sin VPS (D.14), separar las funciones de la app por módulo para poder agregarlas o quitarlas y agregar una sección con las funciones que faltan y su precio en la membresía (D.15).
+- Antes: el repo local se puso al día con GitHub (rebase de los 2 commits locales sobre los 7 del remoto).
+- A media sesión, por pedido del usuario: manual de usuario en todas las apps, QR de cobro con varias cuentas editables y CI en verde. El compañero subió en paralelo el QR con varias cuentas, el manual y las apps de plantillas (commits `2744ed7` y `c59252e`); se integró su trabajo en vez de duplicarlo.
+
+**Hecho**
+- API, D.15 (`internal/modules/membership`, migración **025** `module_requests` con RLS):
+  - `GET /tenant/membership`: funciones activas, las que faltan con su precio mensual (mismo precio que el cotizador, vía `billing.ServiceMonthlyCents`), total de la membresía y si el usuario puede administrarla.
+  - Solo el dueño puede `POST /requests`: crea una solicitud pendiente con el precio del servidor y reutiliza la que ya exista.
+  - `POST /requests/:id/dev-approve`: pago simulado, solo con `APP_ENV=development` y sin `MP_ACCESS_TOKEN`. Activa el módulo y lo audita.
+  - `POST /requests/:id/cancel` cancela una solicitud.
+  - `POST /modules/:id/remove` quita la función al momento, nunca la última, con auditoría.
+  - Los módulos del token se renuevan en `/auth/refresh`.
+- App:
+  - `core/membership.dart` y `core/plantilla.dart`.
+  - La barra inferior, "Hoy", "Más" (incluidas las apps del compañero: corte, agenda del personal, comanda, ruta y QR) y la carga de datos dependen de las funciones activas.
+  - Nueva pantalla **Más › Más funciones**: membresía actual, agregar con precio y total nuevo, pago simulado, pendientes y quitar.
+  - El teléfono del empleado lista las funciones que no tiene, con su precio.
+  - El nombre de la plantilla aparece en la activación, el login y el título.
+  - El manual de usuario cambia por plantilla (bienvenida con su giro y consejos propios) y tiene una página nueva sobre agregar o quitar funciones.
+- D.14:
+  - `-Pplantilla=<id>` en Gradle (sufijo de `applicationId` y nombre).
+  - `scripts/build-plantillas.sh` compila en modo profile, solo arm64, con `API_BASE_URL` opcional.
+  - `build-release.sh` acepta `PLANTILLA`.
+  - La web (`descargas.ts`, galería y `EntregaPlan`) descarga la app de cada plantilla.
+  - Caddy sirve `/descargas/plantillas/*.apk` como descarga de Android.
+  - Instrucciones en `omniserv-mobile/RELEASE.md`.
+- `.gitignore`: `imagenes_no_subir/`.
+- Verificado:
+  - API: `go build`, `go vet ./...`, `go test ./internal/...` y `govulncheck` (Go 1.27.4 en Docker), en verde.
+  - Migración 025: se aplica, se revierte (`down`) y se vuelve a aplicar.
+  - Con curl contra Postgres real:
+    - quitar Agenda hace que `/appointments` responda 403 tras el refresh;
+    - pedir, pagar en simulado y refrescar devuelve 200;
+    - pedir dos veces reutiliza la solicitud;
+    - aprobar dos veces o una cancelada responde 404;
+    - una función ya activa responde 409 y una desconocida 400;
+    - sin token responde 401;
+    - quitar la última función responde 409;
+    - un cajero ve la membresía, pero pedir o quitar le responde 403;
+    - los cambios quedan en `audit_logs`.
+  - App: `flutter analyze` sin problemas y `flutter test` con 91 aprobadas y 8 omitidas.
+  - Web y POS: `pnpm install --frozen-lockfile` y `pnpm check` con 0 errores.
+  - Caddy: `caddy validate` y prueba real de `/descargas/plantillas/*.apk` (200 con tipo de Android y descarga; 404 si no existe).
+
+**Pendiente / notas**
+- Instalar las APK en un teléfono físico y probar "Más funciones" en pantalla. En esta PC el emulador no arrancó.
+- Cobro real de funciones nuevas: hoy, en producción, la solicitud queda pendiente. Falta cobrarla con Mercado Pago (cobro recurrente) o activarla desde `/plataforma`.
+- Un teléfono activado con código conserva los módulos de su código. Si el dueño agrega una función, hay que generar un código nuevo para ese teléfono.
+- En esta PC:
+  - Flutter 3.44.4 es más viejo que el que pide el `pubspec`; se compiló con un `pubspec_overrides.yaml` local (`meta ^1.18.3`), no versionado. Lo correcto es `flutter upgrade`.
+  - `keys/private.pem` no corresponde al `public.pem` del repo; la prueba usó un par temporal fuera del repo.
+  - El contenedor manual `omniserv_api` fallaba (Go 1.27.3 en la imagen); quedó detenido y la prueba usó `omniserv_api_lan` (puerto 8080 abierto a la red local).
+  - Las APK se compilaron con el JDK 21 de Neo4j (`JAVA_HOME`).
+
+**Commit:** `feat: APK por plantilla y funciones de la membresía con precios en la app`
 
 ## 7. Cómo verificar cada fase
 

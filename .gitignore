@@ -34,3 +34,6 @@ coverage.html
 # ─── Instalables publicados (APK, .exe): se sirven, no se versionan ───────────
 descargas/*
 !descargas/.gitkeep
+
+# Capturas de ejemplo locales: no se suben
+imagenes_no_subir/

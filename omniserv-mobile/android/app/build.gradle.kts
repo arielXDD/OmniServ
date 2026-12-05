@@ -27,6 +27,26 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // APK por plantilla (D.14): `-Pplantilla=salon` cambia el nombre de la app y agrega
+        // un sufijo al applicationId para que varias plantillas convivan en el mismo teléfono.
+        // Sin la propiedad se compila la app general (com.omniserv.app, "OmniServ").
+        // Va junto con --dart-define=PLANTILLA=<id> (ver scripts/build-plantillas.sh).
+        val plantilla = (project.findProperty("plantilla") as String?)?.trim().orEmpty()
+        val nombres = mapOf(
+            "salon" to "OmniServ Salón",
+            "mostrador" to "OmniServ Mostrador",
+            "restaurante" to "OmniServ Restaurante",
+            "inventario" to "OmniServ Inventario",
+        )
+        if (plantilla.isNotEmpty() && plantilla != "general") {
+            val nombre = nombres[plantilla]
+                ?: throw GradleException("Plantilla desconocida: $plantilla (usa: ${nombres.keys.joinToString()})")
+            applicationIdSuffix = ".$plantilla"
+            manifestPlaceholders["appLabel"] = nombre
+        } else {
+            manifestPlaceholders["appLabel"] = "OmniServ"
+        }
     }
 
     // Firma de release con la keystore PROPIA del negocio (hallazgo H7, tarea F2.3).

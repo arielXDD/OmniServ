@@ -19,6 +19,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/catalog"
 	"github.com/ariel/omniserv-api/internal/modules/crm"
 	"github.com/ariel/omniserv-api/internal/modules/inventory"
+	"github.com/ariel/omniserv-api/internal/modules/membership"
 	"github.com/ariel/omniserv-api/internal/modules/pos"
 	"github.com/ariel/omniserv-api/internal/modules/reports"
 	"github.com/ariel/omniserv-api/internal/modules/sites"
@@ -209,6 +210,8 @@ func main() {
 		Development: cfg.App.IsDevelopment(), Log: log,
 		DNSIP: os.Getenv("SITES_DNS_IP"), DNSTarget: os.Getenv("SITES_DNS_TARGET"),
 	}).RegisterRoutes(api, limiter)
+	// Funciones de la app en la membresía del negocio y "Más funciones" (D.15).
+	membership.NewService(pool, log, cfg.App.IsDevelopment() && gateway == nil).RegisterRoutes(api, authMW, tenantMW)
 	// Panel de la plataforma (PA.1): planes de cada negocio, solo superadmin.
 	billing.NewPlatform(pool, log).RegisterRoutes(api, platformMW)
 	if gateway == nil && !cfg.App.IsDevelopment() {
@@ -217,7 +220,7 @@ func main() {
 	// Sync de los teléfonos activados (M2.2, M2.3): misma sesión y verificación que /device/*.
 	syncSvc.RegisterDeviceRoutes(api, deviceMW, tenantMW, activationSvc.RequireActiveDevice)
 
-	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, activation, billing")
+	log.Info("módulos registrados: auth, pos, sync, appointments, inventory, reports, crm, catalog, tenant, membership, activation, billing")
 
 	// ─── 8. Arranque graceful ─────────────────────────────────────────────────────
 	// El servidor arranca en goroutine para que el signal handler funcione.
