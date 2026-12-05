@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-05 (manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-05 (QA.16: sincronización del POS en navegador; antes, manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -32,7 +32,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
-| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 15 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.16) |
 | **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 16 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
@@ -188,6 +188,7 @@ Detalle y evidencia en `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx`
 | QA.13 | `coreModules()` en `quote.go` activa siempre `pos`: con cualquier compra se obtiene el punto de venta sin pagar el servicio "caja" | Media | ❌ |
 | QA.14 | El cotizador no tiene paquete para el nicho piloto (estética/barbería) y Emprendedor ($249) da lo mismo que A la Carta ($0); decidir precios antes de probar H2 | Media | ❌ |
 | QA.15 | Las citas no funcionan sin internet: `applyEvent` en `sync.go` no tiene evento de cita y H1 lo promete. Construirlo o ajustar la promesa | Media | ❌ |
+| QA.16 | POS en navegador: las ventas hechas sin internet no llegan al servidor. `WebOutbox.sync()` (`omniserv-pos/src/lib/outbox.ts`) no envía `payload_hash` ni `client_time`, y `processEvent` (`sync.go`) rechaza el evento porque el hash no coincide; además espera `processed` y la API responde `applied`, así que la cola nunca se vacía y reenvía las mismas ventas. Resolver junto con F2.11 (mandar el `device_id` enrolado). La app de escritorio Tauri usa otro camino (no revisado) | Media | ❌ |
 
 ### D: Distribución e instalables
 
@@ -1331,6 +1332,19 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - A pedido del usuario, el material de la presentación (`doc/presentacion/`: manual PDF, video y su fuente) ya no se sube al repositorio. Se sacó del seguimiento de git y se agregó al `.gitignore`; se conserva solo en la computadora. Sigue en el historial de los commits `eea8723` y `3ccb066`.
 
 **Commit:** `fix(mobile): correcciones de la prueba en teléfono, íconos por plantilla y datos de ejemplo`
+
+### 2026-12-05 — Registro de QA.16 (sincronización del POS en navegador)
+
+**Plan de la sesión**
+- Registrar la falla encontrada el 2026-12-03 al preparar la presentación de evidencias (pedido del usuario: sin prioridad especial).
+
+**Hecho**
+- Se revisó el código actual tras el `git pull`: `outbox.ts` y `sync.go` no cambiaron, la falla sigue. Registrada como QA.16 (Media). Se verificó leyendo el código; no se probó una venta sin internet.
+
+**Pendiente / notas**
+- Resolver QA.16 junto con F2.11.
+
+**Commit:** `docs: registra QA.16 (sincronización del POS en navegador)`
 
 ## 7. Cómo verificar cada fase
 

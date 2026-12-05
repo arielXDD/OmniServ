@@ -1,6 +1,6 @@
 # OmniServ: pendientes generales
 
-Última revisión: 2 de diciembre de 2026.
+Última revisión: 5 de diciembre de 2026.
 
 Lista única de lo que falta en todo el proyecto. Junta lo que estaba repartido en `ESTADO_Y_PENDIENTES.md`, `PENDIENTES_MERCADO_PAGO.md`, `ESTADO_ACTIVIDADES_FALTANTES_CALENDARIO.md`, `doc/pendientes-web-publica.md` (estos cuatro se eliminaron y siguen en el historial de git), los pendientes de `doc/academico/resumen-ejecutivo-revision.md` y `doc/academico/CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`, y las tareas abiertas de `PROCESO_DE_RECONSTRUCCION.md`.
 
@@ -42,6 +42,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] QA.4: las 28 reglas `validate:"..."` de la API no se ejecutan. Activarlas una por una revisando que no rechacen peticiones que hoy funcionan.
 - [ ] QA.6: el número de ticket es global: salta entre negocios y deja ver cuánto vende cada uno. Hacerlo por negocio (requiere migración).
 - [ ] QA.9: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía.
+- [ ] QA.16: el POS en navegador no sincroniza las ventas hechas sin internet (no envía `payload_hash` ni `client_time` y espera `processed` en vez de `applied`). Resolver junto con F2.11.
 
 ## 4. Seguridad (Fase 1 y 2)
 
