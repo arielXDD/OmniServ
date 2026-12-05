@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-04 (APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-05 (manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -1253,6 +1253,25 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - El diseño muestra los datos de ejemplo de la web; los datos reales del negocio están en "Mi negocio".
 
 **Commit:** `feat(mobile): diseño de la web dentro de cada app y negocios de prueba por plantilla`
+
+### 2026-12-05 — Material de presentación: manual y videos de "Arma tu plan"
+
+**Plan de la sesión**
+- Pedido del usuario: por ahora no hay negocios reales; lo que se quiere dar a conocer son los paquetes y cómo serían las apps. Hacer el manual de las apps y uno o dos videos donde un cliente arma su paquete y se ve la app que recibe. La APK en el teléfono la muestra el equipo.
+
+**Hecho**
+- `doc/presentacion/Manual_apps_OmniServ.pdf` (8 páginas, con capturas reales): armar el paquete en 4 pasos, las 3 pestañas de la app, agregar o quitar funciones con precios, QR de transferencia, una página por app (Salón, Mostrador, Restaurante, Inventario) e instalación de la APK.
+- Dos videos verticales de ~1 min con subtítulos y marca de cada toque, grabados con Playwright sobre la web compilada:
+  - `video_abarrotes_arma_tu_plan.mp4`: Emprendedor + Abarrotes + WhatsApp, total $2,315.01, y el cobro en la caja con cambio;
+  - `video_salon_arma_tu_plan.mp4`: paquete a la carta para salón y una cita nueva en la agenda.
+- `doc/presentacion/fuente/`: HTML del manual, capturas y scripts para regenerarlos (README con los pasos).
+- Verificado: se revisaron cuadros de ambos videos y todas las páginas del PDF.
+
+**Pendiente / notas**
+- Los videos y capturas son de la web (lo mismo que muestra la primera pestaña de cada APK); las pantallas de "Mi negocio" no salen porque no hubo teléfono ni emulador.
+- No cambia el estado de D.16 (falta probar en el teléfono).
+
+**Commit:** `docs: manual de las apps y videos de "Arma tu plan" para la presentación`
 
 ## 7. Cómo verificar cada fase
 
