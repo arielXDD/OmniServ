@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:omniserv_mobile/core/auth/employee_session.dart';
 import 'package:omniserv_mobile/core/device_runtime.dart';
 import 'package:omniserv_mobile/core/net/api_client.dart';
@@ -262,7 +263,7 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransferQrScreen())),
               ),
             ),
-            if (lic.visibleModules.contains('pos'))
+            if (lic.visibleModules.contains('pos') && plantillaActual.muestraComanda)
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.restaurant_menu),
@@ -272,6 +273,7 @@ class _DeviceHomeScreenState extends State<DeviceHomeScreen> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComandaScreen())),
                 ),
               ),
+            if (plantillaActual.muestraRuta)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),

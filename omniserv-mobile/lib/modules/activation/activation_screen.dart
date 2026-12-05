@@ -313,7 +313,9 @@ class _ActivationCodeFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final formatted = formatWhileTyping(newValue.text);
+    var formatted = formatWhileTyping(newValue.text);
+    // Al borrar desde "OMNI-" el formato lo volvería a poner: se vacía el campo.
+    if (newValue.text.length < oldValue.text.length && formatted == oldValue.text) formatted = '';
     return TextEditingValue(
       text: formatted,
       selection: TextSelection.collapsed(offset: formatted.length),

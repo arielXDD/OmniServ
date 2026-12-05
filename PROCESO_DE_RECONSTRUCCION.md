@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-05 (manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-05 (activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 15 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 16 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 5 / 16 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -210,7 +210,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) — agregadas; `ACTIVATION_PEPPER`, `WEB_DOMAIN`, `SMTP_HOST` y `SMTP_FROM` son obligatorias (compose falla con mensaje) | ✅ |
 | D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
-| D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05; falta la activación por código en esta laptop (llaves) | 🟡 |
+| D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05, incluida la activación por código y la entrada del empleado con PIN | ✅ |
 
 ---
 
@@ -1331,6 +1331,27 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - A pedido del usuario, el material de la presentación (`doc/presentacion/`: manual PDF, video y su fuente) ya no se sube al repositorio. Se sacó del seguimiento de git y se agregó al `.gitignore`; se conserva solo en la computadora. Sigue en el historial de los commits `eea8723` y `3ccb066`.
 
 **Commit:** `fix(mobile): correcciones de la prueba en teléfono, íconos por plantilla y datos de ejemplo`
+
+### 2026-12-05 — Activación por código en el teléfono (cierra D.16)
+
+**Plan de la sesión**
+- Arreglar la activación por código, que fallaba en esta laptop porque las llaves no coincidían (pendiente de D.16).
+
+**Hecho**
+- Causa: `keys/public.pem` del repositorio no corresponde a la `private.pem` de esta computadora, y la API de prueba corría con llaves temporales. Ahora:
+  - `keys/public.local.pem` se deriva de la `private.pem` local (`openssl rsa -in private.pem -pubout`); no se sube (`.gitignore`);
+  - `build-plantillas.sh` la inyecta en las APK como `LICENSE_PUBKEY_B64` si existe;
+  - la API de la red local se levanta con ese par (`omniserv-api/api-lan.local.sh` y `api-lan.env.local`, solo locales).
+- Probado en el teléfono: el dueño de Estética Bella genera el código, el teléfono se activa, descarga sus módulos y Valeria entra con su PIN.
+- Error encontrado en la prueba: si se escribe o pega el código completo con "OMNI-", el prefijo se duplicaba (`OMNI-MN27-…`) y el código no servía. Corregido en `formatWhileTyping`, con prueba.
+- Salón ya no muestra "Comanda de cocina" ni "Ruta de reparto" (no son de su giro): la comanda queda en Restaurante y la ruta en Mostrador e Inventario (la app general muestra todo).
+- Verificado: `flutter analyze` sin problemas, `flutter test` aprobado y prueba en el teléfono.
+
+**Pendiente / notas**
+- En otra computadora hay que generar su `public.local.pem` antes de compilar las APK.
+- PIN de prueba de Estética Bella (solo desarrollo local): dueño 4826, Valeria 2580, Renata 1397.
+
+**Commit:** `fix(mobile): activación por código con la llave local y prefijo OMNI sin duplicar`
 
 ## 7. Cómo verificar cada fase
 

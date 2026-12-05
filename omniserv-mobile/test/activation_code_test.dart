@@ -27,6 +27,15 @@ void main() {
     expect(formatWhileTyping('7KQ4-XM2P-9RTA-EXTRA'), 'OMNI-7KQ4-XM2P-9RTA');
     expect(formatWhileTyping('0O1I'), '');
     expect(formatWhileTyping(''), '');
+    // Escribir el código completo, letra por letra, no duplica el prefijo.
+    var campo = '';
+    for (final ch in 'OMNI-27WC-PYWJ-GZQG'.split('')) {
+      campo = formatWhileTyping(campo + ch);
+    }
+    expect(campo, 'OMNI-27WC-PYWJ-GZQG');
+    expect(formatWhileTyping('OMNI-OMNI-27WC-PYWJ-GZQG'), 'OMNI-27WC-PYWJ-GZQG');
+    expect(formatWhileTyping('OM'), 'OM');
+    expect(formatWhileTyping('MN27'), 'OMNI-MN27');
   });
 
   test('codeFromScan entiende el código solo o un enlace', () {

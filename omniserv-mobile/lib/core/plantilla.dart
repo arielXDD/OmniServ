@@ -33,6 +33,12 @@ class Plantilla {
 
   /// Nombre de esa pestaña en la barra inferior.
   final String webLabel;
+
+  /// La comanda de cocina solo tiene sentido en restaurantes (y en la app general).
+  bool get muestraComanda => id == 'general' || id == 'restaurante';
+
+  /// La ruta de reparto, en negocios que entregan mercancía (no en salón ni restaurante).
+  bool get muestraRuta => id == 'general' || id == 'mostrador' || id == 'inventario';
 }
 
 const plantillas = <String, Plantilla>{

@@ -30,6 +30,18 @@ out="../descargas/plantillas"
 mkdir -p "$out"
 
 defines=()
+# Llave pública de las licencias de activación. Si existe omniserv-api/keys/public.local.pem
+# (derivada de la private.pem de esta computadora: openssl rsa -in private.pem -pubout),
+# las apps verifican con ella; si no, usan la del repositorio.
+llave="../omniserv-api/keys/public.local.pem"
+if [ -z "${LICENSE_PUBKEY_B64:-}" ] && [ -f "$llave" ]; then
+  LICENSE_PUBKEY_B64=$(base64 -w0 "$llave")
+  echo "▶ Licencias: llave pública local ($llave)"
+fi
+if [ -n "${LICENSE_PUBKEY_B64:-}" ]; then
+  defines+=(--dart-define=LICENSE_PUBKEY_B64="$LICENSE_PUBKEY_B64")
+fi
+
 if [ -z "${SIN_WEB:-}" ]; then
   echo "▶ Compilando la web para empaquetarla en las apps"
   (cd ../omniserv-web && pnpm build >/dev/null)
