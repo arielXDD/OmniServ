@@ -37,11 +37,14 @@ String payLabel(String method) {
 
 String apptStatusLabel(String status) {
   switch (status) {
+    // La API guarda las citas nuevas como 'scheduled'; 'pending' queda por compatibilidad.
+    case 'scheduled':
     case 'pending': return 'Pendiente';
     case 'confirmed': return 'Confirmada';
+    case 'in_progress': return 'En atención';
     case 'completed': return 'Completada';
     case 'cancelled': return 'Cancelada';
-    case 'no_show': return 'No show';
+    case 'no_show': return 'No vino';
     default: return status;
   }
 }

@@ -56,7 +56,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Literata:opsz,wght@7..72,560;7..72,680&family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Outfit:wght@500;700&family=Space+Grotesk:wght@500;700&family=DM+Serif+Display&display=swap" />
 </svelte:head>
 
-<button type="button" class="studio-launcher" class:hidden={open} onclick={() => (open = true)} title="Personalizar">
+<button type="button" class="studio-launcher" data-studio-launcher class:hidden={open} onclick={() => (open = true)} title="Personalizar">
   <Sliders size={18} />
   <span>Personalizar</span>
 </button>

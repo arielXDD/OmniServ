@@ -44,8 +44,11 @@ android {
                 ?: throw GradleException("Plantilla desconocida: $plantilla (usa: ${nombres.keys.joinToString()})")
             applicationIdSuffix = ".$plantilla"
             manifestPlaceholders["appLabel"] = nombre
+            // Ícono propio de cada plantilla (scripts/iconos/generar_iconos.py).
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_$plantilla"
         } else {
             manifestPlaceholders["appLabel"] = "OmniServ"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
         }
     }
 

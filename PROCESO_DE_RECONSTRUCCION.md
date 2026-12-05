@@ -210,7 +210,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) — agregadas; `ACTIVATION_PEPPER`, `WEB_DOMAIN`, `SMTP_HOST` y `SMTP_FROM` son obligatorias (compose falla con mensaje) | ✅ |
 | D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
-| D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Falta verla en un teléfono físico | 🟡 |
+| D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05; falta la activación por código en esta laptop (llaves) | 🟡 |
 
 ---
 
@@ -1290,6 +1290,47 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - La grabación crea un negocio de prueba en la base local cada vez (correo `ana.abarrotes<hora>@demo.com`).
 
 **Commit:** `docs: video de presentación horizontal de "Arma tu plan"`
+
+### 2026-12-05 — Prueba de las APK en un teléfono real y correcciones
+
+**Plan de la sesión**
+- El usuario conectó su teléfono (Redmi Note 10S, Android 13). Instalar y probar las 5 APK (D.16), revisar tamaños de cuadros y datos, y agregar un ícono por plantilla (pedido del usuario).
+
+**Hecho**
+- Instaladas las 5 APK por USB. En el teléfono funcionan:
+  - la plantilla web dentro de la app;
+  - "Arma tu plan";
+  - "Mi negocio" con login contra la API de la laptop por Wi‑Fi;
+  - "Más funciones" ($647/mes en Salón).
+- Correcciones por lo que se vio en el teléfono:
+  - Dentro de la app se ocultan el aviso de cookies y los botones flotantes del editor ("Personalizar", "App"), que tapaban la barra de Inventario. El tema empieza claro. Lo inyecta `web_bundle_server.dart`; los botones llevan `data-studio-launcher`.
+  - Inventario abre directo la app a pantalla completa (`?app` en `GestorInventarioMovil`), sin portada ni marco de teléfono.
+  - "Arma tu plan" en celular: el nombre del nivel y su precio ya no se cortan ("Emprendedo/r", "+$249.0").
+  - Manual de bienvenida: página "Las 3 pestañas de abajo" en las APK de plantilla.
+  - Agenda: el estado `scheduled` se mostraba en inglés y el filtro "Pendientes" nunca mostraba nada. Ahora sale "Pendiente" y el filtro incluye las citas agendadas (le pasaba también a un negocio real).
+- Seed:
+  - Estética Bella con 2 estilistas, 6 clientas y 5 citas diarias durante 31 días ("Servicio · Clienta"); Abarrotes con 4 clientes.
+  - Es idempotente: solo llena los días sin citas.
+- Ícono propio por app, en lugar del logo de Flutter:
+  - OmniServ: logo en azul marino;
+  - Salón: tijeras;
+  - Mostrador: tienda;
+  - Restaurante: cubiertos;
+  - Inventario: caja.
+  - Los genera `scripts/iconos/generar_iconos.py` y cada APK elige el suyo con `manifestPlaceholders["appIcon"]`.
+- Verificado:
+  - revisión automática de desbordes a 392 px;
+  - capturas reales del teléfono;
+  - `flutter analyze` sin problemas y `flutter test` con 91 aprobadas;
+  - `go vet ./...` y `pnpm check` sin errores.
+
+**Pendiente / notas**
+- La activación por código sigue fallando en esta laptop: las llaves no coinciden (pendiente de antes).
+- La API no devuelve el nombre del cliente en las citas; por eso el seed lo pone en la nota.
+- Las citas de ejemplo duran 31 días desde que se corre el seed: correrlo otra vez antes de presentar.
+- A pedido del usuario, el material de la presentación (`doc/presentacion/`: manual PDF, video y su fuente) ya no se sube al repositorio. Se sacó del seguimiento de git y se agregó al `.gitignore`; se conserva solo en la computadora. Sigue en el historial de los commits `eea8723` y `3ccb066`.
+
+**Commit:** `fix(mobile): correcciones de la prueba en teléfono, íconos por plantilla y datos de ejemplo`
 
 ## 7. Cómo verificar cada fase
 

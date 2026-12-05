@@ -2574,6 +2574,11 @@
       min-width: 190px;
       padding: 12px;
     }
+    /* En celular el nombre del nivel y su precio no caben en una línea: van uno sobre otro. */
+    .scale-head {
+      flex-direction: column;
+      gap: 2px;
+    }
     .filter-pills {
       grid-template-columns: 1fr;
     }

@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -80,7 +81,9 @@ class WebBundleServer {
       final ext = file.contains('.') ? file.split('.').last.toLowerCase() : 'html';
       res.headers.set(HttpHeaders.contentTypeHeader, _mime[ext] ?? 'application/octet-stream');
       res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
-      res.add(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      var bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      if (ext == 'html') bytes = _ajustesApp(bytes);
+      res.add(bytes);
       await res.close();
     } catch (_) {
       try {
@@ -88,6 +91,20 @@ class WebBundleServer {
         await res.close();
       } catch (_) {}
     }
+  }
+
+  /// Dentro de la app no se muestra el aviso de cookies de la web (es una app, no un sitio)
+  /// el tema empieza claro (igual que en los videos y el manual) y se ocultan los botones del editor.
+  static const _script = '<script>try{localStorage.setItem("omniserv-aviso-cookies","1");'
+      'if(!localStorage.getItem("omniserv-galeria-tema"))localStorage.setItem("omniserv-galeria-tema","light")}catch(e){}</script>'
+      // Los botones flotantes "Personalizar" y "App" son del editor de la web: en la app tapan la barra de abajo.
+      '<style>[data-studio-launcher]{display:none!important}</style>';
+
+  static Uint8List _ajustesApp(Uint8List html) {
+    final s = utf8.decode(html, allowMalformed: true);
+    final i = s.indexOf('<head>');
+    if (i < 0) return html;
+    return Uint8List.fromList(utf8.encode(s.replaceRange(i + 6, i + 6, _script)));
   }
 
   /// Reenvía /api/* a la API configurada en la app (la misma de "Mi negocio").

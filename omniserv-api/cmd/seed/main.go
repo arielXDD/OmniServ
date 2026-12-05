@@ -193,13 +193,19 @@ type demoPlantilla struct {
 	app, slug, name, email, category string
 	modules                          []string
 	items                            []demoItem
+	staff                            []string // empleados que atienden citas (rol tecnico)
+	customers                        []string
+	citas                            bool // citas de ejemplo para hoy y los próximos 30 días
 }
 
 // Negocios de prueba por plantilla (D.16). Las funciones son las de cada app en
 // omniserv-mobile/lib/core/plantilla.dart.
 var demoPlantillas = []demoPlantilla{
 	{app: "salon", slug: "demo-estetica", name: "Estética Bella", email: "salon@demo.com", category: "Servicios de salón",
-		modules: []string{"agenda", "pos", "crm"},
+		modules:   []string{"agenda", "pos", "crm"},
+		staff:     []string{"Valeria Ortiz", "Renata Soto"},
+		customers: []string{"Fernanda Olvera", "Carmen Ríos", "Sofía Bermúdez", "Paola Huerta", "Mónica Treviño", "Ximena Galván"},
+		citas:     true,
 		items: []demoItem{
 			{"SAL-001", "Corte de dama", "service", "srv", 280, 40, 0, 0},
 			{"SAL-002", "Tinte completo", "service", "srv", 650, 180, 0, 0},
@@ -209,7 +215,8 @@ var demoPlantillas = []demoPlantilla{
 			{"SAL-006", "Shampoo profesional 1L", "product", "pza", 320, 160, 6, 3},
 		}},
 	{app: "mostrador", slug: "demo-abarrotes", name: "Abarrotes Don Pepe", email: "mostrador@demo.com", category: "Abarrotes",
-		modules: []string{"pos", "inventory", "crm"},
+		modules:   []string{"pos", "inventory", "crm"},
+		customers: []string{"Doña Lupita", "Don Ramiro", "Taquería El Güero", "Martha Sánchez"},
 		items: []demoItem{
 			{"ABA-001", "Refresco de cola 600 ml", "product", "pza", 22, 14, 48, 12},
 			{"ABA-002", "Pan de caja grande", "product", "pza", 48, 36, 10, 4},
@@ -286,6 +293,76 @@ func seedPlantilla(ctx context.Context, tx pgx.Tx, d demoPlantilla, ownerPass st
 				ON CONFLICT (tenant_id, item_id) DO NOTHING
 			`, tenantID, it.sku, it.stock, it.min); err != nil {
 				return fmt.Errorf("existencias %s: %w", it.sku, err)
+			}
+		}
+	}
+	return seedAgenda(ctx, tx, tenantID, d)
+}
+
+// seedAgenda agrega empleados, clientes y citas de ejemplo. Es idempotente: no duplica
+// empleados ni clientes, y solo llena los días que todavía no tienen citas.
+func seedAgenda(ctx context.Context, tx pgx.Tx, tenantID string, d demoPlantilla) error {
+	for i, name := range d.staff {
+		email := fmt.Sprintf("empleado%d.%s@demo.com", i+1, d.app)
+		var id string
+		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, tenantID, email).Scan(&id); err != nil {
+			// Sin acceso: la contraseña es aleatoria y nadie la conoce.
+			hash, _ := bcrypt.GenerateFromPassword([]byte(bootstrap.RandomPassword()), 12)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO users (tenant_id, email, password_hash, full_name, role, status)
+				VALUES ($1, $2, $3, $4, 'tecnico', 'active')
+			`, tenantID, email, string(hash), name); err != nil {
+				return fmt.Errorf("empleado %s: %w", name, err)
+			}
+		}
+	}
+	for _, name := range d.customers {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO customers (tenant_id, full_name, notes)
+			SELECT $1, $2, 'Cliente de ejemplo'
+			WHERE NOT EXISTS (SELECT 1 FROM customers WHERE tenant_id = $1 AND full_name = $2 AND deleted_at IS NULL)
+		`, tenantID, name); err != nil {
+			return fmt.Errorf("cliente %s: %w", name, err)
+		}
+	}
+	if !d.citas || len(d.staff) == 0 {
+		return nil
+	}
+	horas := []string{"10:00", "11:30", "13:00", "16:00", "17:30"}
+	for day := 0; day <= 30; day++ {
+		var n int
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM appointments
+			WHERE tenant_id = $1 AND (scheduled_start AT TIME ZONE 'America/Mexico_City')::date
+			      = (now() AT TIME ZONE 'America/Mexico_City')::date + $2::int
+		`, tenantID, day).Scan(&n); err != nil {
+			return fmt.Errorf("citas: %w", err)
+		}
+		if n > 0 {
+			continue
+		}
+		// La nota es lo que la app muestra como título: "Servicio · Clienta".
+		for i, h := range horas {
+			status := "scheduled"
+			if i%2 == 0 {
+				status = "confirmed"
+			}
+			// Empleado, clienta y servicio rotan por día y por hora.
+			if _, err := tx.Exec(ctx, `
+				WITH st AS (SELECT id FROM users WHERE tenant_id = $1 AND role = 'tecnico' ORDER BY email OFFSET $4 LIMIT 1),
+				     cu AS (SELECT id FROM customers WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY full_name OFFSET $5 LIMIT 1),
+				     it AS (SELECT id, name, base_price FROM items WHERE tenant_id = $1 AND type = 'service' ORDER BY sku OFFSET $6 LIMIT 1),
+				     ap AS (
+				       INSERT INTO appointments (tenant_id, customer_id, staff_id, scheduled_start, scheduled_end, status, notes)
+				       SELECT $1, (SELECT id FROM cu), (SELECT id FROM st),
+				              (((now() AT TIME ZONE 'America/Mexico_City')::date + $2::int) + $3::time) AT TIME ZONE 'America/Mexico_City',
+				              (((now() AT TIME ZONE 'America/Mexico_City')::date + $2::int) + $3::time + interval '1 hour') AT TIME ZONE 'America/Mexico_City',
+				              $7, (SELECT name FROM it) || ' · ' || (SELECT full_name FROM customers WHERE id = (SELECT id FROM cu))
+				       RETURNING id)
+				INSERT INTO appointment_items (appointment_id, tenant_id, item_id, duration_minutes, price)
+				SELECT (SELECT id FROM ap), $1, it.id, 60, it.base_price FROM it
+			`, tenantID, day, h, i%len(d.staff), (day+i)%len(d.customers), (day+i)%5, status); err != nil {
+				return fmt.Errorf("cita: %w", err)
 			}
 		}
 	}

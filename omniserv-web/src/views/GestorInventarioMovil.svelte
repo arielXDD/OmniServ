@@ -52,7 +52,9 @@
   const cats = ['Todo', 'Carnes', 'Abarrotes', 'Lácteos'];
 
   // Activación (demostración)
-  let active = $state(false);
+  // ?app: dentro de la app de Android (D.16) se abre directo la app, sin portada ni marco.
+  const enApp = typeof location !== 'undefined' && new URLSearchParams(location.search).has('app');
+  let active = $state(enApp);
   let key = $state('');
   let keyMsg = $state('');
   let installing = $state(0);
@@ -104,7 +106,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" />
 </svelte:head>
 
-<div class="inv-page">
+<div class="inv-page" class:en-app={enApp}>
   <StudioPanel bind:look {featureCatalog} onReset={resetLook} title="Personalizar inventario móvil" />
   <AppStudio id="inventario-movil" bind:app name={look.businessName} tagline={look.tagline} logo={look.logo} ink={skin.ink} paper={skin.paper} accent={skin.accent} hasTabs />
   {#if onBack || onClosePortal}
@@ -401,5 +403,9 @@
     .intro { padding: 0 20px; }
     .device-frame { width: 100%; height: 760px; border: 0; border-radius: 0; box-shadow: none; }
   }
+  /* Dentro de la app de Android: solo la app, a pantalla completa. */
+  .en-app .intro, .en-app .demo-bar, .en-app .status-bar { display: none; }
+  .en-app .stage { display: block; width: 100%; padding: 0; margin: 0; }
+  .en-app .device-frame { width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { .laser, .sheet { animation: none; } .bar span, .btn { transition: none; } }
 </style>

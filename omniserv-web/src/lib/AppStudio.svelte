@@ -78,7 +78,7 @@
   </span>
 {/snippet}
 
-<button type="button" class="launcher" onclick={() => (open = !open)} aria-expanded={open}><Smartphone size={17} /> App</button>
+<button type="button" class="launcher" data-studio-launcher onclick={() => (open = !open)} aria-expanded={open}><Smartphone size={17} /> App</button>
 
 {#if open}
   <aside class="panel" aria-label="Personalizar la app">

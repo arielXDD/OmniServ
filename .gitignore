@@ -41,3 +41,6 @@ imagenes_no_subir/
 omniserv-mobile/assets/web/**
 !omniserv-mobile/assets/web/**/
 !omniserv-mobile/assets/web/**/.gitkeep
+
+# Material de la presentación (manual y videos): se queda solo en la computadora
+doc/presentacion/

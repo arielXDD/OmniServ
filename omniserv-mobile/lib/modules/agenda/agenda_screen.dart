@@ -95,7 +95,10 @@ class _AgendaScreenState extends State<AgendaScreen> {
       ..sort((a, b) => a.scheduledStart.compareTo(b.scheduledStart));
     final filteredAppts = _statusFilter == null
         ? appts
-        : appts.where((a) => a.status == _statusFilter).toList();
+        // "Pendientes" incluye las citas recién agendadas ('scheduled', como las manda la API).
+        : appts
+            .where((a) => a.status == _statusFilter || (_statusFilter == 'pending' && a.status == 'scheduled'))
+            .toList();
 
     return RefreshIndicator(
       color: OmniColors.ink,
@@ -363,7 +366,7 @@ class _StatusMenu extends StatelessWidget {
         if (appt.status != 'confirmed')
           const PopupMenuItem(value: 'confirmed', child: Text('Confirmar')),
         const PopupMenuItem(value: 'completed', child: Text('Completada')),
-        const PopupMenuItem(value: 'no_show', child: Text('No show')),
+        const PopupMenuItem(value: 'no_show', child: Text('No vino')),
         const PopupMenuItem(value: 'cancelled', child: Text('Cancelar')),
       ],
     );

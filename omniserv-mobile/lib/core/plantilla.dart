@@ -73,7 +73,7 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ Inventario',
     giro: 'Almacén, inventario y compras',
     baseModules: ['inventory'],
-    webPath: '/?t=inventario-movil',
+    webPath: '/?t=inventario-movil&app',
     webLabel: 'Mi almacén',
   ),
 };
