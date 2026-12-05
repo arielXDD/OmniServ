@@ -140,6 +140,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Un negocio de prueba por plantilla de la app (D.16): cada APK entra al suyo y se ve
+	// con sus propias funciones y productos.
+	for _, d := range demoPlantillas {
+		if err := pool.WithNoTenant(ctx, func(tx pgx.Tx) error { return seedPlantilla(ctx, tx, d, ownerPass) }); err != nil {
+			fmt.Println("❌ Error al crear el negocio de prueba", d.slug+":", err)
+			os.Exit(1)
+		}
+	}
+
 	// Superadmin: se crea solo si no existe; nunca con una contraseña fija.
 	created, err := bootstrap.EnsureSuperAdmin(ctx, pool, superEmail, superPass, "OmniServ SuperAdmin", false)
 	if err != nil {
@@ -152,6 +161,9 @@ func main() {
 	fmt.Println("   Tenant: 'Demo Salon & Spa' (slug: demo-salon)")
 	fmt.Println("   Owner:  admin@demo.com  (SEED_OWNER_PASSWORD o la contraseña demo de CLAUDE.md)")
 	fmt.Println("   Cajero: cajero@demo.com (SEED_CAJERO_PASSWORD o la contraseña demo)")
+	for _, d := range demoPlantillas {
+		fmt.Printf("   App %-11s %s → '%s' (misma contraseña que el owner)\n", d.app+":", d.email, d.name)
+	}
 	switch {
 	case created && generated:
 		// Única vez que se muestra: no queda guardada en ningún lado.
@@ -169,4 +181,113 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+type demoItem struct {
+	sku, name, kind, unit string
+	price, cost           float64
+	stock, min            int
+}
+
+type demoPlantilla struct {
+	app, slug, name, email, category string
+	modules                          []string
+	items                            []demoItem
+}
+
+// Negocios de prueba por plantilla (D.16). Las funciones son las de cada app en
+// omniserv-mobile/lib/core/plantilla.dart.
+var demoPlantillas = []demoPlantilla{
+	{app: "salon", slug: "demo-estetica", name: "Estética Bella", email: "salon@demo.com", category: "Servicios de salón",
+		modules: []string{"agenda", "pos", "crm"},
+		items: []demoItem{
+			{"SAL-001", "Corte de dama", "service", "srv", 280, 40, 0, 0},
+			{"SAL-002", "Tinte completo", "service", "srv", 650, 180, 0, 0},
+			{"SAL-003", "Manicure gelish", "service", "srv", 220, 60, 0, 0},
+			{"SAL-004", "Peinado de evento", "service", "srv", 350, 50, 0, 0},
+			{"SAL-005", "Tratamiento de keratina", "service", "srv", 900, 250, 0, 0},
+			{"SAL-006", "Shampoo profesional 1L", "product", "pza", 320, 160, 6, 3},
+		}},
+	{app: "mostrador", slug: "demo-abarrotes", name: "Abarrotes Don Pepe", email: "mostrador@demo.com", category: "Abarrotes",
+		modules: []string{"pos", "inventory", "crm"},
+		items: []demoItem{
+			{"ABA-001", "Refresco de cola 600 ml", "product", "pza", 22, 14, 48, 12},
+			{"ABA-002", "Pan de caja grande", "product", "pza", 48, 36, 10, 4},
+			{"ABA-003", "Leche entera 1 L", "product", "pza", 29, 22, 24, 10},
+			{"ABA-004", "Huevo blanco 12 pzas", "product", "pza", 52, 40, 3, 6},
+			{"ABA-005", "Papas fritas 45 g", "product", "pza", 20, 13, 30, 10},
+			{"ABA-006", "Café soluble 120 g", "product", "pza", 89, 65, 2, 4},
+		}},
+	{app: "restaurante", slug: "demo-cocina", name: "La Cocina de Mamá", email: "restaurante@demo.com", category: "Menú",
+		modules: []string{"pos"},
+		items: []demoItem{
+			{"RES-001", "Tacos al pastor (orden de 4)", "service", "srv", 85, 30, 0, 0},
+			{"RES-002", "Enchiladas verdes", "service", "srv", 120, 40, 0, 0},
+			{"RES-003", "Pozole rojo", "service", "srv", 115, 38, 0, 0},
+			{"RES-004", "Chilaquiles con pollo", "service", "srv", 105, 35, 0, 0},
+			{"RES-005", "Agua de horchata 1 L", "service", "srv", 40, 10, 0, 0},
+			{"RES-006", "Café de olla", "service", "srv", 30, 8, 0, 0},
+		}},
+	{app: "inventario", slug: "demo-ferreteria", name: "Ferretería El Tornillo", email: "inventario@demo.com", category: "Ferretería",
+		modules: []string{"inventory"},
+		items: []demoItem{
+			{"FER-001", "Martillo de uña 16 oz", "product", "pza", 180, 110, 12, 4},
+			{"FER-002", "Desarmador de cruz", "product", "pza", 65, 35, 25, 8},
+			{"FER-003", "Cinta métrica 5 m", "product", "pza", 95, 55, 3, 5},
+			{"FER-004", "Caja de tornillos 100 pzas", "product", "pza", 45, 25, 40, 10},
+			{"FER-005", "Pintura vinílica 1 L", "product", "pza", 160, 100, 2, 6},
+			{"FER-006", "Taladro inalámbrico", "product", "pza", 1450, 980, 4, 2},
+		}},
+}
+
+// seedPlantilla crea (o deja como está) el negocio, su dueño y sus productos.
+func seedPlantilla(ctx context.Context, tx pgx.Tx, d demoPlantilla, ownerPass string) error {
+	var tenantID string
+	if err := tx.QueryRow(ctx, `SELECT id FROM tenants WHERE slug = $1 AND deleted_at IS NULL`, d.slug).Scan(&tenantID); err != nil {
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO tenants (name, slug, status, plan, modules, timezone, country_code, currency_code)
+			VALUES ($1, $2, 'active', 'pro', $3, 'America/Mexico_City', 'MX', 'MXN')
+			RETURNING id
+		`, d.name, d.slug, d.modules).Scan(&tenantID); err != nil {
+			return fmt.Errorf("negocio: %w", err)
+		}
+	}
+	var ownerID string
+	if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2 AND deleted_at IS NULL`, tenantID, d.email).Scan(&ownerID); err != nil {
+		hash, _ := bcrypt.GenerateFromPassword([]byte(ownerPass), 12)
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO users (tenant_id, email, password_hash, full_name, role, status)
+			VALUES ($1, $2, $3, $4, 'owner', 'active')
+		`, tenantID, d.email, string(hash), "Dueño de "+d.name); err != nil {
+			return fmt.Errorf("dueño: %w", err)
+		}
+	}
+	var catID string
+	if err := tx.QueryRow(ctx, `SELECT id FROM categories WHERE tenant_id = $1 AND name = $2`, tenantID, d.category).Scan(&catID); err != nil {
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO categories (tenant_id, name, description) VALUES ($1, $2, $3) RETURNING id
+		`, tenantID, d.category, "Datos de prueba de "+d.name).Scan(&catID); err != nil {
+			return fmt.Errorf("categoría: %w", err)
+		}
+	}
+	for _, it := range d.items {
+		track := it.kind == "product"
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO items (tenant_id, category_id, sku, name, description, type, unit, base_price, tax_rate_pct, cost_price, track_inventory, is_active)
+			VALUES ($1, $2, $3, $4, '', $5, $6, $7, 16.00, $8, $9, true)
+			ON CONFLICT DO NOTHING
+		`, tenantID, catID, it.sku, it.name, it.kind, it.unit, it.price, it.cost, track); err != nil {
+			return fmt.Errorf("producto %s: %w", it.sku, err)
+		}
+		if track {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO inventory (tenant_id, item_id, quantity, min_stock)
+				SELECT $1, id, $3, $4 FROM items WHERE tenant_id = $1 AND sku = $2
+				ON CONFLICT (tenant_id, item_id) DO NOTHING
+			`, tenantID, it.sku, it.stock, it.min); err != nil {
+				return fmt.Errorf("existencias %s: %w", it.sku, err)
+			}
+		}
+	}
+	return nil
 }

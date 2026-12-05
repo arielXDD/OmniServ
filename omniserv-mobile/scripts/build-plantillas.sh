@@ -11,6 +11,10 @@
 #   (scripts/build-release.sh) cuando haya dominio y VPS.
 # - Solo arm64 (casi todos los teléfonos actuales) para que cada APK pese menos.
 #
+# - Cada app abre en su plantilla de la web, tal cual (D.16): se compila omniserv-web y su
+#   dist/ se empaqueta en assets/web; "Mi negocio" lleva a la app con las funciones reales.
+#   SIN_WEB=1 compila sin la web (la app abre directo en "Mi negocio").
+#
 # Las APK quedan en descargas/plantillas/ (fuera de git) con su SHA-256.
 set -euo pipefail
 
@@ -26,6 +30,13 @@ out="../descargas/plantillas"
 mkdir -p "$out"
 
 defines=()
+if [ -z "${SIN_WEB:-}" ]; then
+  echo "▶ Compilando la web para empaquetarla en las apps"
+  (cd ../omniserv-web && pnpm build >/dev/null)
+  find assets/web -type f ! -name .gitkeep -delete
+  cp -r ../omniserv-web/dist/. assets/web/
+  defines+=(--dart-define=WEB_PLANTILLA=true)
+fi
 if [ -n "${API_BASE_URL:-}" ]; then
   defines+=(--dart-define=API_BASE_URL="$API_BASE_URL")
 fi

@@ -1,3 +1,4 @@
+import 'package:omniserv_mobile/web/plantilla_web_screen.dart';
 import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -55,6 +56,10 @@ void main() async {
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
+/// `--dart-define=WEB_PLANTILLA=true` (scripts/build-plantillas.sh): la app abre en la plantilla
+/// de la web empaquetada en assets/web. Sin ella (tests, release de siempre) abre como antes.
+const _webPlantilla = bool.fromEnvironment('WEB_PLANTILLA');
+
 /// Se muestra solo si el build de release se compiló sin la configuración obligatoria.
 class _MisconfiguredApp extends StatelessWidget {
   const _MisconfiguredApp(this.problems);
@@ -94,7 +99,8 @@ class OmniServApp extends StatelessWidget {
         final mq = MediaQuery.of(context);
         return MediaQuery(data: mq.copyWith(textScaler: look.scaler(mq.textScaler)), child: child!);
       },
-      home: const _Splash(),
+      // APK de plantilla (D.16): abre en la plantilla de la web y "Mi negocio" lleva a la app de siempre.
+      home: _webPlantilla ? const PlantillaWebScreen(miNegocio: _Splash()) : const _Splash(),
     );
   }
 }

@@ -13,6 +13,8 @@ class Plantilla {
     required this.appName,
     required this.giro,
     required this.baseModules,
+    required this.webPath,
+    required this.webLabel,
   });
 
   final String id;
@@ -25,6 +27,12 @@ class Plantilla {
 
   /// Funciones que trae la plantilla (módulos de la app: pos, agenda, crm, inventory).
   final List<String> baseModules;
+
+  /// Pantalla de la web empaquetada con la que abre la app (D.16), p. ej. `/?t=agenda-salon`.
+  final String webPath;
+
+  /// Nombre de esa pestaña en la barra inferior.
+  final String webLabel;
 }
 
 const plantillas = <String, Plantilla>{
@@ -33,30 +41,40 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ',
     giro: 'Cualquier negocio',
     baseModules: ['pos', 'agenda', 'crm', 'inventory'],
+    webPath: '/',
+    webLabel: 'Plantillas',
   ),
   'salon': Plantilla(
     id: 'salon',
     appName: 'OmniServ Salón',
     giro: 'Salón, barbería y estética',
     baseModules: ['agenda', 'pos', 'crm'],
+    webPath: '/?t=agenda-salon',
+    webLabel: 'Mi salón',
   ),
   'mostrador': Plantilla(
     id: 'mostrador',
     appName: 'OmniServ Mostrador',
     giro: 'Tienda, abarrotes y mostrador',
     baseModules: ['pos', 'inventory', 'crm'],
+    webPath: '/?t=pos-mostrador',
+    webLabel: 'Mi caja',
   ),
   'restaurante': Plantilla(
     id: 'restaurante',
     appName: 'OmniServ Restaurante',
     giro: 'Restaurante, cafetería y comida',
     baseModules: ['pos'],
+    webPath: '/?t=pos-restaurante',
+    webLabel: 'Mis mesas',
   ),
   'inventario': Plantilla(
     id: 'inventario',
     appName: 'OmniServ Inventario',
     giro: 'Almacén, inventario y compras',
     baseModules: ['inventory'],
+    webPath: '/?t=inventario-movil',
+    webLabel: 'Mi almacén',
   ),
 };
 

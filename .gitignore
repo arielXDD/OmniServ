@@ -37,3 +37,7 @@ descargas/*
 
 # Capturas de ejemplo locales: no se suben
 imagenes_no_subir/
+# Web empaquetada en las APK de plantilla (la genera build-plantillas.sh)
+omniserv-mobile/assets/web/**
+!omniserv-mobile/assets/web/**/
+!omniserv-mobile/assets/web/**/.gitkeep

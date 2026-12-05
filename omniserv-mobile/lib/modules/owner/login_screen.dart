@@ -18,9 +18,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Credenciales demo precargadas solo en builds de depuración (hallazgo H6).
+  // Credenciales demo precargadas solo en builds de depuración (hallazgo H6). En las APK de
+  // prueba por plantilla (profile, D.16) solo se precarga el correo del negocio de prueba.
   final _email = TextEditingController(
-    text: kDebugMode ? 'admin@demo.com' : '',
+    text: kDebugMode
+        ? 'admin@demo.com'
+        : !kReleaseMode
+            ? (plantillaActual.id == 'general' ? 'admin@demo.com' : '${plantillaActual.id}@demo.com')
+            : '',
   );
   final _password = TextEditingController(
     text: kDebugMode ? 'OmniServ2026!' : '',

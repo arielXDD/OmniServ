@@ -28,6 +28,17 @@ Es el mismo código; cambian el nombre, el `applicationId` y las funciones con l
 | OmniServ Restaurante | Punto de venta de restaurante, menú QR | cobrar | `com.omniserv.app.restaurante` |
 | OmniServ Inventario | Inventario móvil, inventario y compras | inventario | `com.omniserv.app.inventario` |
 
+**Diseño (D.16):** cada app abre en su plantilla de la web tal cual (Salón → Agenda de salón,
+Mostrador → caja de mostrador, Restaurante → plano de mesas, Inventario → inventario móvil, General →
+galería), con datos de ejemplo y sin internet: el script compila `omniserv-web` y empaqueta su `dist/`
+en `assets/web` (lo sirve un servidor local dentro del teléfono). Abajo hay tres pestañas: la
+plantilla, **Arma tu plan** (paquetes y precios; el pago simulado va a la API) y **Mi negocio**
+(la app con las funciones reales). Con `SIN_WEB=1` se compila sin la web.
+
+**Negocios de prueba** (`go run ./cmd/seed`, contraseña demo de desarrollo): `salon@demo.com`,
+`mostrador@demo.com`, `restaurante@demo.com` e `inventario@demo.com`, cada uno con las funciones y
+productos de su app. En las APK de prueba el login ya trae el correo de su negocio.
+
 Las funciones que de verdad se ven las decide la membresía del negocio en el servidor
 (`GET /api/v1/tenant/membership`). En la app, **Más › Más funciones** muestra lo que falta con su
 precio mensual; el dueño lo agrega (en desarrollo, con pago simulado) o quita lo que no usa (D.15).

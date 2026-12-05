@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 15 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 15 (D.1, D.3, D.6, D.8, D.12, D.14, D.15 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 4 / 16 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -210,6 +210,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.13 | `docker-compose.prod.yml` no pasa a la API `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `APP_PUBLIC_URL`, `ACTIVATION_PEPPER` ni `SMTP_*`: en producción el cobro, el correo y "Mi cuenta" no funcionarían (y sin pepper la API no arranca) — agregadas; `ACTIVATION_PEPPER`, `WEB_DOMAIN`, `SMTP_HOST` y `SMTP_FROM` son obligatorias (compose falla con mensaje) | ✅ |
 | D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
+| D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Falta verla en un teléfono físico | 🟡 |
 
 ---
 
@@ -1220,6 +1221,38 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
   - Las APK se compilaron con el JDK 21 de Neo4j (`JAVA_HOME`).
 
 **Commit:** `feat: APK por plantilla y funciones de la membresía con precios en la app`
+
+### 2026-12-04: Sesión · Diseño de la web dentro de cada app
+
+**Plan de la sesión**
+- Pedido del usuario (presentación de proyectos): que cada app se vea tal cual su plantilla de la web, con imágenes y "Arma tu plan", y que se distingan entre sí (D.16, opción 1 elegida por el usuario: web empaquetada en la app). Después, probar en su teléfono por USB.
+
+**Hecho**
+- App:
+  - `webview_flutter` agregado. En el `pubspec.lock` solo se suman esos paquetes.
+  - `lib/web/web_bundle_server.dart`: servidor en `127.0.0.1` dentro del teléfono que sirve `assets/web`, sin `..`, y reenvía `/api/` a la API configurada.
+  - `lib/web/plantilla_web_screen.dart`: tres pestañas, la plantilla (Mi salón, Mi caja, Mis mesas, Mi almacén o Plantillas), **Arma tu plan** y **Mi negocio**, que abre la app nativa de siempre.
+  - Solo se activa con `--dart-define=WEB_PLANTILLA=true`; los tests y el release abren como antes.
+  - En las APK de prueba el login trae el correo del negocio de su plantilla. La contraseña no se precarga (H6).
+- `build-plantillas.sh` compila `omniserv-web` y copia `dist/` a `assets/web`. En git solo van los `.gitkeep`.
+- Seed: 4 negocios de prueba, cada uno con sus funciones y productos de su giro:
+  - `salon@demo.com`: Estética Bella (agenda, cobrar, clientes);
+  - `mostrador@demo.com`: Abarrotes Don Pepe (cobrar, inventario, clientes);
+  - `restaurante@demo.com`: La Cocina de Mamá (cobrar);
+  - `inventario@demo.com`: Ferretería El Tornillo (inventario).
+- Verificado:
+  - `flutter analyze` sin problemas y `flutter test` con 91 aprobadas.
+  - `go build` y `go vet ./...` en verde.
+  - El seed corre dos veces sin duplicar.
+  - Con curl, cada cuenta ve solo sus funciones, su membresía y lo que le falta.
+  - Cada APK lleva 156 archivos de la web (index.html, JS e imágenes).
+
+**Pendiente / notas**
+- Probar en el teléfono que cada plantilla se ve bien en el WebView y que "Mi negocio" y "Arma tu plan" funcionan con la API de la laptop.
+- Sin internet, las fuentes de Google no cargan y se usan las del teléfono.
+- El diseño muestra los datos de ejemplo de la web; los datos reales del negocio están en "Mi negocio".
+
+**Commit:** `feat(mobile): diseño de la web dentro de cada app y negocios de prueba por plantilla`
 
 ## 7. Cómo verificar cada fase
 

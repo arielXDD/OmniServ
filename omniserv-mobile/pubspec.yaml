@@ -48,6 +48,7 @@ dependencies:
   crypto: ^3.0.7
   workmanager: ^0.10.10
   qr_flutter: ^4.1.0
+  webview_flutter: ^4.14.1
 
 
 dev_dependencies:
@@ -73,6 +74,14 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Web empaquetada para las APK de plantilla (D.16). La llena scripts/build-plantillas.sh
+  # (compila omniserv-web y copia dist/); en git solo va el .gitkeep.
+  assets:
+    - assets/web/
+    - assets/web/assets/
+    - assets/web/plantillas/
+    - assets/web/plantillas/fotos/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
