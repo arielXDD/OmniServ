@@ -87,7 +87,7 @@ const _porPlantilla = <String, _Page>{
   ]),
 };
 
-/// En las APK de plantilla (D.16) la app abre en la plantilla de la web con 3 pestañas.
+/// En las APK de plantilla (D.16) la app abre en la app de su plantilla, sin barra inferior.
 const _webPlantilla = bool.fromEnvironment('WEB_PLANTILLA');
 
 /// Páginas del manual de esta app: bienvenida con el nombre de la plantilla y sus consejos.
@@ -100,10 +100,10 @@ List<_Page> get _pages {
       ..._comunes.first.points,
     ]),
     if (_webPlantilla)
-      _Page(Icons.dashboard_outlined, 'Las 3 pestañas de abajo', [
-        '"${p.webLabel}": la pantalla de tu giro, para conocer cómo se ve y se usa tu app.',
-        '"Arma tu plan": eliges tu tamaño, tu giro y las funciones que quieras, y ves el precio al momento.',
-        '"Mi negocio": entras con tu correo (o el código de tu empleado) para cobrar, ver tus citas y tus reportes.',
+      _Page(Icons.shopping_bag_outlined, 'Tu app y "Mi plan"', [
+        'Al abrir ves tu app completa: "${p.webLabel}", con datos de ejemplo, tal como la usarás en tu negocio.',
+        'La bolsa "Mi plan" (arriba a la derecha) muestra tu plan: eliges tu tamaño y funciones y ves el precio al momento.',
+        'En "Mi plan", el botón "Activar" lleva a "Mi negocio": entras con tu código o tu correo para cobrar, ver tus citas y tus reportes.',
       ]),
     ?extra,
     ..._comunes.skip(1),

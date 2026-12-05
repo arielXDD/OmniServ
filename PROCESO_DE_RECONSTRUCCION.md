@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-05 (activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-05 (apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -1352,6 +1352,27 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - PIN de prueba de Estética Bella (solo desarrollo local): dueño 4826, Valeria 2580, Renata 1397.
 
 **Commit:** `fix(mobile): activación por código con la llave local y prefijo OMNI sin duplicar`
+
+### 2026-12-05 — Apps por plantilla como producto terminado
+
+**Plan de la sesión** (pedido del usuario, fuera del orden de fases)
+- Rediseñar la app del salón al estilo de un gestor de tareas (tipo ClickUp) y la del restaurante como punto de venta con solo el cuadro de mesas.
+- En todas: quitar la flecha que regresaba a la galería, quitar la barra inferior (Mi salón / Arma tu plan / Mi negocio) y poner arriba la bolsa "Mi plan"; tamaños responsivos, letra del teléfono, carruseles y sin zoom de pellizco.
+
+**Hecho**
+- Web: nuevo "modo app" `/?app=<salon|restaurante|mostrador|inventario>` (`omniserv-web/src/apps/`): armazón común (`AppShell`) con el negocio y la bolsa "Mi plan" arriba, secciones como pestañas arriba en carrusel y hojas inferiores para detalle y cobro.
+  - Salón: citas agrupadas por estado (Por llegar, En recepción, En silla, Cobrada, No llegó) en lista o tablero, filtro por persona y día, equipo con comisiones, clientes, cobro con propina y alta de citas.
+  - Restaurante: cuadro de mesas por zona (libre, ocupada, pide la cuenta); al tocar una se abre, se toma la orden, se envía a cocina y se cobra.
+  - Mostrador: productos grandes, ticket, cobro con cambio, fiado con límite y corte del día. Inventario: existencias contra mínimo, movimientos y conteo por pasillo.
+  - "Arma tu plan" con `&embed` se abre sin el menú de la galería.
+- Móvil: `PlantillaWebScreen` sin barra inferior; la bolsa manda `OmniApp.postMessage('plan')` y abre `PlanScreen` (Mi plan, con "Activar" → Mi negocio). WebView sin zoom (viewport no escalable y `enableZoom(false)`) y con la letra del teléfono (`setTextZoom`, 85–135 %). Manual actualizado.
+- Verificado: `pnpm check` sin errores, `flutter analyze` sin problemas, sin desbordes horizontales a 380 px.
+
+**Pendiente / notas**
+- Las vistas de escritorio de la galería (`AgendaSalon`, `PosRestaurante`, …) no cambian; la app general sigue abriendo la galería.
+- Probado en el teléfono (Xiaomi): salón y restaurante abren a pantalla completa y la bolsa abre "Mi plan". Las APK se compilan con un JDK 17+ (`JAVA_HOME`); con el Java 8 del sistema Gradle falla.
+
+**Commit:** `feat(mobile): apps por plantilla como producto terminado, sin barra inferior y con Mi plan arriba`
 
 ## 7. Cómo verificar cada fase
 
