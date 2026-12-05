@@ -1273,6 +1273,24 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 
 **Commit:** `docs: manual de las apps y videos de "Arma tu plan" para la presentación`
 
+### 2026-12-05 — Video de presentación horizontal, como el video de funcionamiento
+
+**Plan de la sesión**
+- El usuario pidió rehacer los videos: los verticales se veían como una tira angosta. Lo quiere como el ejemplo de `imagenes_no_subir/` (video de funcionamiento 1440×900): en computadora, pidiendo el paquete en la web tal cual, bien hecho.
+
+**Hecho**
+- `doc/presentacion/video_presentacion_arma_tu_plan.mp4` (3:45, 1440×900): portadas verdes, pastilla de subtítulos y cursor animado, como el ejemplo.
+  - Prueba 1: abarrotes; el pedido completo hasta el pago simulado contra la API local, la pantalla de negocio activo con el código de activación y la descarga de la app, y el cobro en la caja.
+  - Prueba 2: salón con plan personalizado y una cita agendada.
+- La contraseña temporal se oculta en el video.
+- Se quitaron los dos videos verticales y su script; queda `fuente/presentacion.py`.
+- Verificado: revisé cuadros de todo el video (pago aprobado, negocio activo, cambio $26, cita de Sofía Ramírez en la agenda).
+
+**Pendiente / notas**
+- La grabación crea un negocio de prueba en la base local cada vez (correo `ana.abarrotes<hora>@demo.com`).
+
+**Commit:** `docs: video de presentación horizontal de "Arma tu plan"`
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |
