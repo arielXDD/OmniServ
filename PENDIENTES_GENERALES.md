@@ -53,7 +53,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] F2.8: `.dockerignore`, healthcheck que funcione en la imagen distroless y `sslmode` configurable.
 - [ ] F2.9: CI con `gosec`, `gitleaks`, `go test -race`, `flutter analyze` y `flutter test`.
 - [ ] F2.10: auditoría transaccional y append-only, y alertas de seguridad.
-- [ ] F2.11: el POS web y de escritorio deben iniciar sesión con un dispositivo enrolado (hoy la sincronización lo exige y no lo mandan).
+- [x] F2.11: el POS web y de escritorio deben iniciar sesión con un dispositivo enrolado (hoy la sincronización lo exige y no lo mandan).
 - [ ] F2.12: impedir reutilizar el mismo código de verificación en dos pasos dentro de su ventana.
 - [ ] Cifrar la base local de la app de escritorio (SQLCipher en Tauri).
 - [ ] M6.3: repetir la auditoría con pruebas dinámicas (OWASP ZAP, MobSF).
@@ -95,8 +95,9 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 ## 6. Distribución e instalables
 
 - [ ] D.1: confirmar en Chrome y en Android que el POS web muestra "Instalar".
-- [ ] D.3: compilar el primer instalador de Windows (`.exe`). Rust ya está instalado, pero en esta PC el Control de aplicaciones de Windows bloquea la compilación: hacerlo en otra PC, con esa protección desactivada o en GitHub Actions.
-- [ ] D.4: código listo (API real con `VITE_API_URL`, sesión sin cookie, cola de Rust corregida); falta probarlo dentro de la app de escritorio.
+- [ ] D.3: primer instalador `.exe` compilado; falta probarlo en una PC limpia y compilarlo con la URL de producción.
+- [x] D.4: la app de escritorio usa la API real y su sesión no depende de la cookie (probado en el `.exe`).
+- [ ] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.

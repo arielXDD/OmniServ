@@ -48,7 +48,7 @@ pub struct SyncBatchResult {
 }
 
 #[tauri::command]
-pub fn init_db(state: State<DbState>) -> Result<String, String> {
+fn init_db(state: State<DbState>) -> Result<String, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
 
     conn.execute_batch(
@@ -103,7 +103,7 @@ pub fn init_db(state: State<DbState>) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn cache_catalog(items: Vec<LocalCatalogItem>, state: State<DbState>) -> Result<usize, String> {
+fn cache_catalog(items: Vec<LocalCatalogItem>, state: State<DbState>) -> Result<usize, String> {
     let mut conn = state.conn.lock().map_err(|e| e.to_string())?;
     let tx = conn.transaction().map_err(|e| e.to_string())?;
 
@@ -133,7 +133,7 @@ pub fn cache_catalog(items: Vec<LocalCatalogItem>, state: State<DbState>) -> Res
 }
 
 #[tauri::command]
-pub fn get_local_catalog(state: State<DbState>) -> Result<Vec<LocalCatalogItem>, String> {
+fn get_local_catalog(state: State<DbState>) -> Result<Vec<LocalCatalogItem>, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
         .prepare("SELECT id, sku, name, item_type, base_price, tax_rate_pct, is_active FROM catalog_cache WHERE is_active = 1 ORDER BY name ASC")
@@ -163,7 +163,7 @@ pub fn get_local_catalog(state: State<DbState>) -> Result<Vec<LocalCatalogItem>,
 }
 
 #[tauri::command]
-pub fn save_local_shift(shift: LocalShift, state: State<DbState>) -> Result<(), String> {
+fn save_local_shift(shift: LocalShift, state: State<DbState>) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute(
         "INSERT OR REPLACE INTO local_shift (id, shift_id, cashier_id, opening_amount, opened_at, status)
@@ -175,7 +175,7 @@ pub fn save_local_shift(shift: LocalShift, state: State<DbState>) -> Result<(), 
 }
 
 #[tauri::command]
-pub fn get_local_shift(state: State<DbState>) -> Result<Option<LocalShift>, String> {
+fn get_local_shift(state: State<DbState>) -> Result<Option<LocalShift>, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
         .prepare("SELECT shift_id, cashier_id, opening_amount, opened_at, status FROM local_shift WHERE id = 1 AND status = 'open'")
@@ -201,7 +201,7 @@ pub fn get_local_shift(state: State<DbState>) -> Result<Option<LocalShift>, Stri
 }
 
 #[tauri::command]
-pub fn close_local_shift(state: State<DbState>) -> Result<(), String> {
+fn close_local_shift(state: State<DbState>) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute("UPDATE local_shift SET status = 'closed' WHERE id = 1", [])
         .map_err(|e| format!("Error cerrando turno local: {}", e))?;
@@ -209,7 +209,7 @@ pub fn close_local_shift(state: State<DbState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn enqueue_outbox_event(event_type: String, payload: String, state: State<DbState>) -> Result<String, String> {
+fn enqueue_outbox_event(event_type: String, payload: String, state: State<DbState>) -> Result<String, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
 
     let event_id = Uuid::now_v7().to_string();
@@ -229,7 +229,7 @@ pub fn enqueue_outbox_event(event_type: String, payload: String, state: State<Db
 }
 
 #[tauri::command]
-pub fn get_pending_outbox_count(state: State<DbState>) -> Result<i64, String> {
+fn get_pending_outbox_count(state: State<DbState>) -> Result<i64, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
         .prepare("SELECT COUNT(*) FROM outbox_events WHERE status = 'pending'")
@@ -240,7 +240,7 @@ pub fn get_pending_outbox_count(state: State<DbState>) -> Result<i64, String> {
 }
 
 #[tauri::command]
-pub async fn sync_outbox_to_api(api_url: String, access_token: String, device_id: String, state: State<'_, DbState>) -> Result<SyncBatchResult, String> {
+async fn sync_outbox_to_api(api_url: String, access_token: String, device_id: String, state: State<'_, DbState>) -> Result<SyncBatchResult, String> {
     let pending_events: Vec<OutboxEvent> = {
         let conn = state.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
@@ -397,7 +397,7 @@ fn short_id(id: &str) -> &str {
 }
 
 #[tauri::command]
-pub fn open_cash_drawer_raw() -> Result<String, String> {
+fn open_cash_drawer_raw() -> Result<String, String> {
     // Código de pulso estándar ESC p 0 25 250 para cajón RJ11
     // En Windows se envía a la impresora térmica predeterminada
     Ok("Pulso de apertura de cajón enviado".into())

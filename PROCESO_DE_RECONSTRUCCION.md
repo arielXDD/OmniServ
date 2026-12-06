@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-06 (QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,7 +24,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 3 / 14 (F2.2 y F2.11 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 4 / 14 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
 | **M3** | Módulo Inventario local | 🔧 | 0 / 5 (M3.1 🟡) |
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 5 / 16 (D.1, D.4, D.6, D.8, D.12, D.14, D.15, D.16 🟡; D.3 ⏸️) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 6 / 17 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -86,7 +86,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.12 | MFA: impedir reutilizar el mismo código TOTP dentro de su ventana (guardar el último contador usado) | H3 | ❌ |
 | F2.13 | Respaldos automáticos: `pg_dump` diario cifrado, copiado **fuera de la VPS** (Backblaze B2 / Cloudflare R2), retención 7 diarios + 4 semanales + 12 mensuales, y **restauración probada** en una base limpia (separa de F2.10 la parte de backups) | Bajos | ❌ |
 | F2.14 | Monitoreo: aviso si `/health` deja de responder (UptimeRobot o similar), alerta de disco > 80 %, de certificado TLS por vencer y de respaldo que no corrió | Bajos | ❌ |
-| F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado, porque `/sync/batch` exige el claim `did` — hecho: "Esta terminal" en Ajustes vincula con el código de pairing y el login manda el `device_id` (si fue revocado, entra sin él); probado en el navegador. Falta probarlo en la app de escritorio (D.3) | H5 | 🟡 |
+| F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado, porque `/sync/batch` exige el claim `did` — "Esta terminal" en Ajustes vincula con el código de pairing y el login manda el `device_id` (si fue revocado, entra sin él); probado en el navegador y en la app de escritorio compilada (2026-12-06) | H5 | ✅ |
 
 ---
 
@@ -198,8 +198,8 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | -- | ----- | ------ |
 | D.1 | POS web instalable (PWA): manifest, íconos 192/512 y maskable, `theme-color` — falta confirmar en Chrome que aparece "Instalar" (y en Android) | 🟡 |
 | D.2 | Producción sirve la web pública y el POS (con `/plataforma`) por Caddy, con `/api` al mismo dominio y fallback de SPA (cubre PA.5) | ✅ |
-| D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — Rust 1.98 y Visual Studio ya están instalados; ⏸️ en esta PC el Control de aplicaciones de Windows (Smart App Control) bloquea los `build-script-build` que genera Cargo (os error 4551), así que no compila. Compilar en otra PC, con esa protección desactivada por el usuario o en GitHub Actions | ⏸️ |
-| D.4 | Tauri: la app empaquetada llama a la API real y su sesión no depende de la cookie — hecho: `VITE_API_URL` al compilar, audiencia `pos` con refresh en el body (guardado local), CORS para `tauri.localhost`/`tauri://localhost`; la cola de Rust envía el payload tal cual (`RawValue`, antes el hash no coincidía), al `API_BASE` real y con el `device_id` vinculado, y marca cada evento según la respuesta. API y CORS probados con curl/Node; falta compilar y probar la app (D.3) | 🟡 |
+| D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — primer instalador compilado (`OmniServ POS_1.0.0_x64-setup.exe`, 3.6 MB) tras desactivar el usuario el Control inteligente de aplicaciones; se corrigió que los comandos `pub` de `lib.rs` chocaban con la macro de Tauri. Falta: ejecutar el instalador en una PC limpia y compilarlo con la URL de producción (`VITE_API_URL`) cuando haya dominio | 🟡 |
+| D.4 | Tauri: la app empaquetada llama a la API real y su sesión no depende de la cookie — `VITE_API_URL` al compilar, audiencia `pos` con refresh en el body (guardado local), CORS para `tauri.localhost`/`tauri://localhost`; la cola de Rust envía el payload tal cual (`RawValue`), al `API_BASE` real y con el `device_id` vinculado. Probado en el `.exe` compilado: login contra `localhost:8080`, la sesión sobrevive a recargar, venta sin red guardada en SQLite y sincronizada por Rust (`applied`, ligada a la terminal) | ✅ |
 | D.5 | Tauri: firma de código (certificado o Microsoft Store) y auto-actualización (`tauri-plugin-updater` + clave de firma + URL de descargas) | ❌ |
 | D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — hecho: `applicationId` y `namespace` = `com.omniserv.app` (decisión del usuario); primera entrega por APK desde la web, no Google Play. Faltan la keystore (la crea el dueño, ver `doc/salida-a-produccion.md`) y el dominio https | 🟡 |
 | D.7 | Activación por QR / enlace: `omniserv://activar?codigo=…` + App Links; QR en la pantalla final de `Contratar.svelte` y en el correo de bienvenida | ❌ |
@@ -212,6 +212,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
 | D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05, incluida la activación por código y la entrada del empleado con PIN | ✅ |
+| D.17 | Tauri: la base SQLite local (`omniserv_local.db`) se crea en el directorio de trabajo del proceso; moverla a la carpeta de datos de la app (`app_data_dir`) para que no dependa de desde dónde se abra | ❌ |
 
 ---
 
@@ -1409,6 +1410,23 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Siguiente paso del orden acordado: compilar el primer `.exe` (D.3).
 
 **Commit:** `fix(pos): API real y sesión sin cookie en escritorio, terminal vinculada y sincronización de ventas sin conexión`
+
+### 2026-12-06 — Paso 2: primer `.exe` de la app de escritorio
+
+**Plan de la sesión:** D.3 (compilar el primer instalador) y cerrar D.4 y F2.11 probándolas en la app compilada.
+
+**Hecho**
+- El usuario desactivó el Control inteligente de aplicaciones de Windows (bloqueaba los scripts de compilación de Cargo).
+- `lib.rs`: los comandos de Tauri dejan de ser `pub`; en la raíz de la biblioteca chocaban con los nombres que genera `#[tauri::command]` (E0255).
+- `pnpm tauri build` con `VITE_API_URL=http://localhost:8080`: `OmniServ POS_1.0.0_x64-setup.exe` (3.6 MB, NSIS).
+- Prueba del `.exe` (WebView2 con puerto de depuración + Playwright): origen `http://tauri.localhost`, login contra la API local, refresh guardado y sesión restaurada al recargar, vincular terminal, venta sin red guardada en SQLite ("1 pendientes") y "Sincronizadas 1 de 1" enviada por Rust; en la base, `sync_events` `applied` ligado al dispositivo de escritorio y venta `origin = offline`.
+
+**Pendiente / notas**
+- D.3: ejecutar el instalador en una PC limpia y recompilar con la URL de producción cuando haya dominio (paso 4 del orden).
+- D.17 (nueva): la base SQLite se crea en el directorio de trabajo.
+- Siguiente paso del orden acordado: PWA sin internet de las apps por plantilla.
+
+**Commit:** `fix(pos): comandos de Tauri privados para compilar el instalador de Windows`
 
 ## 7. Cómo verificar cada fase
 
