@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/rutas.mjs",
+    "build": "vite build && node scripts/rutas.mjs && node scripts/sw.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test test/offerings.test.ts"

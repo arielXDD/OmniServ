@@ -167,6 +167,11 @@
       }
       await enterSession(data);
     } catch (err) {
+      if (isNetworkError(err)) {
+        // D.19: la PWA abre sin internet, pero la sesión la da el servidor (abrirla sin red es D.20).
+        notify('Sin conexión: para iniciar sesión necesitas internet. Con la sesión ya abierta, las ventas sin conexión se guardan y se envían después.', 'error');
+        return;
+      }
       notify(err instanceof Error ? err.message : 'Credenciales inválidas', 'error');
     }
   }

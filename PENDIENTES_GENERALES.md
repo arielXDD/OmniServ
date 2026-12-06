@@ -98,6 +98,9 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] D.3: primer instalador `.exe` compilado; falta probarlo en una PC limpia y compilarlo con la URL de producción.
 - [x] D.4: la app de escritorio usa la API real y su sesión no depende de la cookie (probado en el `.exe`).
 - [ ] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
+- [x] D.18: PWA sin internet de las apps por plantilla (manifest, íconos y service worker).
+- [x] D.19: el POS web instalado abre sin internet y avisa que para entrar necesita conexión.
+- [ ] D.20: decidir cómo abrir sesión en el POS sin internet (por ejemplo, con PIN en una terminal vinculada) y guardar catálogo y turno en el dispositivo.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.

@@ -29,6 +29,22 @@ async function slugForHost(): Promise<string | null> {
   }
 }
 
+/**
+ * PWA de la plantilla (D.18): su manifest (nombre, color e ícono propios, así cada plantilla se
+ * instala como una app aparte) y el service worker que la guarda para abrir sin internet.
+ * Dentro de la app de Android no hace falta: ahí la web ya viene empaquetada.
+ */
+function instalable(id: AppId) {
+  if (window.OmniApp) return;
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = `/apps/${id}.webmanifest`;
+  document.head.append(link);
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('No se pudo registrar el service worker:', err));
+  }
+}
+
 async function start() {
   const isHome = path === '/' || path === '/index.html';
   const slug = isHome && sitio && /^[a-z0-9][a-z0-9-]{1,62}$/.test(sitio) ? sitio : isHome ? await slugForHost() : null;
@@ -40,6 +56,7 @@ async function start() {
   // /?app=<plantilla>: la vista de la app de Android, como producto terminado (sin galería ni aviso de cookies).
   const appId = new URLSearchParams(location.search).get('app');
   if (isHome && appId && (appIds as string[]).includes(appId)) {
+    instalable(appId as AppId);
     const { default: AppMovil } = await import('./apps/AppMovil.svelte');
     mount(AppMovil, { target, props: { id: appId as AppId } });
     return;

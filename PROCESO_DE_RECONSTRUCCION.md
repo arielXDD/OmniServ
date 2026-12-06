@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-06 (primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 6 / 17 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 8 / 20 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -196,7 +196,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 
 | ID | Tarea | Estado |
 | -- | ----- | ------ |
-| D.1 | POS web instalable (PWA): manifest, íconos 192/512 y maskable, `theme-color` — falta confirmar en Chrome que aparece "Instalar" (y en Android) | 🟡 |
+| D.1 | POS web instalable (PWA): manifest, íconos 192/512 y maskable, `theme-color` — en Chromium el manifest no da errores de instalación (2026-12-06, con el service worker de D.19); falta confirmarlo en Android | 🟡 |
 | D.2 | Producción sirve la web pública y el POS (con `/plataforma`) por Caddy, con `/api` al mismo dominio y fallback de SPA (cubre PA.5) | ✅ |
 | D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — primer instalador compilado (`OmniServ POS_1.0.0_x64-setup.exe`, 3.6 MB) tras desactivar el usuario el Control inteligente de aplicaciones; se corrigió que los comandos `pub` de `lib.rs` chocaban con la macro de Tauri. Falta: ejecutar el instalador en una PC limpia y compilarlo con la URL de producción (`VITE_API_URL`) cuando haya dominio | 🟡 |
 | D.4 | Tauri: la app empaquetada llama a la API real y su sesión no depende de la cookie — `VITE_API_URL` al compilar, audiencia `pos` con refresh en el body (guardado local), CORS para `tauri.localhost`/`tauri://localhost`; la cola de Rust envía el payload tal cual (`RawValue`), al `API_BASE` real y con el `device_id` vinculado. Probado en el `.exe` compilado: login contra `localhost:8080`, la sesión sobrevive a recargar, venta sin red guardada en SQLite y sincronizada por Rust (`applied`, ligada a la terminal) | ✅ |
@@ -213,6 +213,9 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
 | D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05, incluida la activación por código y la entrada del empleado con PIN | ✅ |
 | D.17 | Tauri: la base SQLite local (`omniserv_local.db`) se crea en el directorio de trabajo del proceso; moverla a la carpeta de datos de la app (`app_data_dir`) para que no dependa de desde dónde se abra | ❌ |
+| D.18 | PWA sin internet de las apps por plantilla (`/?app=salon`, `restaurante`, `mostrador`, `inventario`): `public/apps/<plantilla>.webmanifest` con nombre, colores e `id` propios (cada una se instala aparte), íconos normal y maskable generados por `omniserv-mobile/scripts/iconos/generar_iconos.py --solo-web`, y `scripts/sw.mjs` genera `dist/sw.js` al compilar. Solo se registran en modo app (no en la galería ni dentro de la APK). Probado: las 4 sin errores de instalación, el service worker controla la página y sin red abren completas | ✅ |
+| D.19 | POS web sin internet: `scripts/sw.mjs` genera el service worker (guarda la app; la API nunca se guarda), registrado solo en producción y fuera de Tauri; al intentar entrar sin red avisa que se necesita internet. Probado: sin errores de instalación y sin red abre en la pantalla de inicio de sesión con el aviso. Abrir sesión sin red queda en D.20 | ✅ |
+| D.20 | POS sin internet desde cero: hoy, si se recarga o se abre sin red, la sesión no se puede renovar (la da el servidor) y pide login. Falta decidir cómo abrir una sesión local limitada (p. ej. con el PIN del empleado en una terminal vinculada) y guardar catálogo y turno en el dispositivo (en Tauri el catálogo ya se guarda en SQLite, pero nunca se lee) | ❌ |
 
 ---
 
@@ -1427,6 +1430,23 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Siguiente paso del orden acordado: PWA sin internet de las apps por plantilla.
 
 **Commit:** `fix(pos): comandos de Tauri privados para compilar el instalador de Windows`
+
+### 2026-12-06 — Paso 3: PWA sin internet
+
+**Plan de la sesión:** D.18 (manifest por plantilla, íconos y service worker de las apps por plantilla en `omniserv-web`) y D.19 (service worker del POS y catálogo guardado para vender sin red).
+
+**Hecho**
+- `omniserv-web`: manifest por plantilla en `public/apps/` (nombre como la APK, colores de la plantilla, `id` y `start_url` `/?app=<plantilla>`); íconos 192, 512 y maskable con el mismo dibujo y color que la APK (`generar_iconos.py --solo-web`); `main.ts` agrega el manifest y registra el service worker solo en modo app y fuera de la APK.
+- `scripts/sw.mjs` (web y POS, se ejecuta en `pnpm build`): guarda al instalar `index.html`, `/assets`, manifests e íconos; versión = hash de esos archivos (un build nuevo borra la caché anterior). Páginas: primero la red y sin red la guardada; `/assets`: primero la caché; fuentes de Google e imágenes: lo guardado y se actualiza en segundo plano; `/api` nunca se guarda.
+- POS: service worker registrado en producción fuera de Tauri; al iniciar sesión sin red, aviso claro en vez de "Failed to fetch".
+- Cambio de alcance de D.19: guardar el catálogo no sirve todavía porque sin red tampoco hay sesión al recargar; se registró D.20.
+- Verificado: `pnpm check` (0 errores en web y POS) y `pnpm build`. Prueba con Playwright sobre `vite preview`: las 4 plantillas y el POS sin errores de instalación (`Page.getInstallabilityErrors`), el service worker controla la página y, sin red, al recargar abren completas (el POS en el login, con el aviso al intentar entrar). La galería no carga manifest ni service worker.
+
+**Pendiente / notas**
+- D.20 necesita una decisión: cómo abrir sesión sin internet de forma segura.
+- Probar la instalación en un teléfono Android cuando la web esté publicada con https (paso 4: dominio y servidor).
+
+**Commit:** `feat(web,pos): PWA sin internet de las apps por plantilla y del POS`
 
 ## 7. Cómo verificar cada fase
 

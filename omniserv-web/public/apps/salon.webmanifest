@@ -1,0 +1,32 @@
+{
+  "name": "OmniServ Salón",
+  "short_name": "Salón",
+  "description": "Agenda, clientes y cobro del salón.",
+  "lang": "es",
+  "id": "/?app=salon",
+  "start_url": "/?app=salon",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f6fa",
+  "theme_color": "#8a6a3f",
+  "icons": [
+    {
+      "src": "/apps/salon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/salon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/salon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
