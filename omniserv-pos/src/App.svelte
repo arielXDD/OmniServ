@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import {
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
-    LogOut, Sparkles, Store, Sliders, Globe,
+    LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy,
   } from 'lucide-svelte';
   import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, enrollThisDevice, sessionHasDevice } from './lib/api';
   import type { LoginResponse, MFASetup } from './lib/types';
@@ -19,6 +19,7 @@
   import Inventario from './views/Inventario.svelte';
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
+  import Ayuda from './views/Ayuda.svelte';
   // Vistas pesadas fuera del paquete inicial: se descargan al abrirlas.
   const loadTienda = () => import('./views/TiendaCliente.svelte');
   const loadSitio = () => import('./views/SitioWeb.svelte');
@@ -702,6 +703,7 @@
             <div class="store-sub">{user.role}</div>
           </div>
         </div>
+        <button class="nav-item" class:active={tab === 'ayuda'} onclick={() => (tab = 'ayuda')}><LifeBuoy size={15} /> Ayuda y manual</button>
         <button class="nav-item" onclick={onLogout}><LogOut size={15} /> Cerrar sesión</button>
       </div>
 
@@ -710,7 +712,7 @@
       {#if tab !== 'pos'}
         <header>
           <div>
-            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : tab === 'sitio' ? 'Sitio web' : 'Reportes'}</h2>
+            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : tab === 'sitio' ? 'Sitio web' : tab === 'ayuda' ? 'Ayuda' : 'Reportes'}</h2>
             <p>{user.full_name} · {shift ? 'turno abierto' : 'sin turno'}</p>
           </div>
           <div class="hdr-actions">
@@ -775,6 +777,8 @@
               onClosePortal={() => (tab = 'inicio')}
             />
           {/await}
+        {:else if tab === 'ayuda'}
+          <Ayuda role={user.role} terminal={NativePOS.isNative()} />
         {/if}
 
       </div>

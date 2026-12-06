@@ -9,6 +9,8 @@ export default defineConfig({
     // omniserv-web (plantillas y planes) usa el 5173.
     port: 5174,
     strictPort: true,
+    // La compilación de Rust (src-tauri/target) cambia miles de archivos: vigilarla tumba el servidor.
+    watch: { ignored: ['**/src-tauri/**'] },
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
