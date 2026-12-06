@@ -1,6 +1,6 @@
 # OmniServ: pendientes generales
 
-Última revisión: 5 de diciembre de 2026.
+Última revisión: 6 de diciembre de 2026.
 
 Lista única de lo que falta en todo el proyecto. Junta lo que estaba repartido en `ESTADO_Y_PENDIENTES.md`, `PENDIENTES_MERCADO_PAGO.md`, `ESTADO_ACTIVIDADES_FALTANTES_CALENDARIO.md`, `doc/pendientes-web-publica.md` (estos cuatro se eliminaron y siguen en el historial de git), los pendientes de `doc/academico/resumen-ejecutivo-revision.md` y `doc/academico/CALENDARIO_ACTUALIZADO_ACTIVIDADES_OMNISERV.md`, y las tareas abiertas de `PROCESO_DE_RECONSTRUCCION.md`.
 
@@ -42,7 +42,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] QA.4: las 28 reglas `validate:"..."` de la API no se ejecutan. Activarlas una por una revisando que no rechacen peticiones que hoy funcionan.
 - [ ] QA.6: el número de ticket es global: salta entre negocios y deja ver cuánto vende cada uno. Hacerlo por negocio (requiere migración).
 - [ ] QA.9: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía.
-- [ ] QA.16: el POS en navegador no sincroniza las ventas hechas sin internet (no envía `payload_hash` ni `client_time` y espera `processed` en vez de `applied`). Resolver junto con F2.11.
+- [x] QA.16: el POS en navegador no sincroniza las ventas hechas sin internet (no envía `payload_hash` ni `client_time` y espera `processed` en vez de `applied`). Resolver junto con F2.11.
 
 ## 4. Seguridad (Fase 1 y 2)
 
@@ -95,8 +95,8 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 ## 6. Distribución e instalables
 
 - [ ] D.1: confirmar en Chrome y en Android que el POS web muestra "Instalar".
-- [ ] D.3: instalar Rust y compilar el primer instalador de Windows (`.exe`).
-- [ ] D.4: la app de escritorio debe llamar a la API real (hoy usa `/api/v1` relativo) y no depender de la cookie de sesión.
+- [ ] D.3: compilar el primer instalador de Windows (`.exe`). Rust ya está instalado, pero en esta PC el Control de aplicaciones de Windows bloquea la compilación: hacerlo en otra PC, con esa protección desactivada o en GitHub Actions.
+- [ ] D.4: código listo (API real con `VITE_API_URL`, sesión sin cookie, cola de Rust corregida); falta probarlo dentro de la app de escritorio.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.

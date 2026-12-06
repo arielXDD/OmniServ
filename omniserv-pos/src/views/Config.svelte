@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { ActivationCode, Device, PaymentAccount, Staff, TenantSettings } from '../lib/types';
-  import { api } from '../lib/api';
+  import { api, getDeviceId, sessionHasDevice } from '../lib/api';
   import QRCode from 'qrcode';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
 
   let {
-    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin,
+    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin, onEnrollThis,
   }: {
     devices: Device[];
     lastCode: string | null;
@@ -18,7 +18,17 @@
     onPatchUser: (id: string, p: { role?: string; status?: string }) => void;
     /** Devuelve el mensaje de error o null. pin = null quita el PIN. */
     onSetPin: (id: string, pin: string | null) => Promise<string | null>;
+    /** Vincula esta terminal con un código de pairing (F2.11). */
+    onEnrollThis: (code: string, name: string) => Promise<void>;
   } = $props();
+
+  // ─── Esta terminal (F2.11) ──────────────────────────────────────────────
+  // Las ventas hechas sin conexión solo se pueden enviar desde una terminal vinculada.
+  let thisCode = $state('');
+  let thisName = $state('Caja principal');
+  const thisDeviceId = getDeviceId();
+  const thisLinked = sessionHasDevice();
+  const thisDevice = $derived(devices.find((d) => d.id === thisDeviceId));
 
   // ─── PIN de la app móvil por empleado (M2.4) ────────────────────────────
   let pinFor = $state<string | null>(null);
@@ -381,6 +391,24 @@
       {/each}
     </tbody>
   </table>
+
+  <h3>Esta terminal</h3>
+  {#if thisLinked}
+    <p class="muted">
+      Vinculada como «{thisDevice?.name ?? 'esta terminal'}». Las ventas hechas sin conexión se envían al sincronizar.
+    </p>
+  {:else}
+    <p class="muted">
+      {thisDeviceId
+        ? 'Vinculada, pero la sesión actual no la usa: cierra sesión y vuelve a entrar.'
+        : 'Sin vincular: puede cobrar con conexión, pero las ventas hechas sin internet no se podrán enviar. Genera un código abajo (tipo POS) y escríbelo aquí.'}
+    </p>
+    <form class="inline" onsubmit={(e) => { e.preventDefault(); onEnrollThis(thisCode, thisName); }}>
+      <input bind:value={thisCode} placeholder="Código de 8 caracteres" maxlength="8" required />
+      <input bind:value={thisName} placeholder="Nombre de esta terminal" required />
+      <button class="btn-solid" type="submit">Vincular esta terminal</button>
+    </form>
+  {/if}
 
   <h3>Dispositivos</h3>
   {#if lastCode}

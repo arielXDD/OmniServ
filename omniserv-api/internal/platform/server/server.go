@@ -22,6 +22,10 @@ type Server struct {
 	log     *zap.Logger
 }
 
+// tauriOrigins son los orígenes de la app de escritorio: Windows (WebView2) usa
+// http(s)://tauri.localhost y macOS/Linux usan tauri://localhost.
+var tauriOrigins = []string{"http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"}
+
 // New crea e inicializa el servidor HTTP con los middlewares globales.
 func New(cfg *config.Config, log *zap.Logger) *Server {
 	e := echo.New()
@@ -61,6 +65,9 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 			"https://" + cfg.App.Domain,
 		}
 	}
+	// App de escritorio (Tauri 2): su ventana carga desde estos orígenes propios y llama a
+	// la API por su URL completa (D.4). Usa token Bearer, no cookies.
+	corsOrigins = append(corsOrigins, tauriOrigins...)
 	e.Use(echomw.CORSWithConfig(echomw.CORSConfig{
 		AllowOrigins:     corsOrigins,
 		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},

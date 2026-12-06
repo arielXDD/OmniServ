@@ -4,10 +4,10 @@
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
     LogOut, Sparkles, Store, Sliders, Globe,
   } from 'lucide-svelte';
-  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh } from './lib/api';
+  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, enrollThisDevice, sessionHasDevice } from './lib/api';
   import type { LoginResponse, MFASetup } from './lib/types';
   import { NativePOS } from './lib/native';
-  import { WebOutbox } from './lib/outbox';
+  import { WebOutbox, isNetworkError } from './lib/outbox';
   import type {
     Tab, CatalogItem, CartLine, Shift, Appointment, Customer, CustomerHistory,
     InventoryRow, Supplier, PurchaseOrder, Overview, RecentSale, User, Staff, Device, TenantSettings, TicketResponse,
@@ -279,15 +279,24 @@
         await printTicketById(res.sale_id);
       }
     } catch (err) {
-      // Si falla la red, guardar en outbox offline (Tauri SQLite o Web localStorage)
-      try {
-        await WebOutbox.enqueue('sale.create', salePayload);
-        pendingOutbox = await WebOutbox.getPendingCount();
-        notify('Venta guardada localmente (Modo Offline)', 'success');
-        cart = [];
-        return;
-      } catch (enqueueErr) {
-        console.error('Failed to enqueue sale to outbox:', enqueueErr);
+      // Solo sin red se guarda para enviarla después (Tauri SQLite o localStorage). Si el
+      // servidor respondió con un error (datos inválidos, turno cerrado…), reintentarla
+      // tal cual volvería a fallar: se muestra el error y el carrito se conserva (QA.16).
+      if (isNetworkError(err)) {
+        try {
+          await WebOutbox.enqueue('sale.create', salePayload);
+          pendingOutbox = await WebOutbox.getPendingCount();
+          notify(
+            sessionHasDevice()
+              ? 'Sin conexión: venta guardada en esta terminal; se enviará al sincronizar'
+              : 'Sin conexión: venta guardada. Vincula esta terminal en Ajustes para poder enviarla',
+            'success',
+          );
+          cart = [];
+          return;
+        } catch (enqueueErr) {
+          console.error('Failed to enqueue sale to outbox:', enqueueErr);
+        }
       }
       notify(err instanceof Error ? err.message : 'Error al cobrar', 'error');
     }
@@ -441,8 +450,11 @@
   async function syncOutboxQueue() {
     try {
       const res = await WebOutbox.sync();
-      if (res.synced > 0) {
-        notify(`Sincronizados ${res.synced} de ${res.total} eventos offline con éxito.`);
+      if (res.synced > 0 && res.errors.length === 0) {
+        notify(`Sincronizadas ${res.synced} de ${res.total} ventas hechas sin conexión.`);
+        await loadAll();
+      } else if (res.synced > 0) {
+        notify(`Sincronizadas ${res.synced} de ${res.total}. ${res.errors.join(' · ')}`, 'error');
         await loadAll();
       } else if (res.total === 0) {
         notify('No hay eventos pendientes por sincronizar.');
@@ -517,6 +529,18 @@
       await loadAll();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Error de pairing', 'error');
+    }
+  }
+
+  // F2.11: vincular esta terminal. El token actual no lleva el dispositivo (claim `did`),
+  // así que tras vincularla hay que volver a iniciar sesión.
+  async function enrollThis(code: string, name: string) {
+    try {
+      await enrollThisDevice(code, name);
+      await onLogout();
+      notify('Terminal vinculada. Vuelve a iniciar sesión para usarla.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo vincular la terminal', 'error');
     }
   }
 
@@ -735,7 +759,7 @@
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
-          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} />
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} onEnrollThis={enrollThis} />
         {:else if tab === 'sitio'}
           {#await loadSitio() then { default: SitioWeb }}<SitioWeb webUrl={WEB_URL} />{/await}
         {:else if tab === 'tienda'}

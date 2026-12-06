@@ -1,6 +1,23 @@
 import type { LoginResponse, MFASetup, User } from './types';
+import { isTauriEnvironment } from './native';
 
-const API = '/api/v1';
+/**
+ * Origen de la API. En la web queda vacío (misma ruta `/api/v1` que sirve Caddy o el
+ * proxy de Vite). La app de escritorio (Tauri) no tiene servidor propio: se compila con
+ * `VITE_API_URL=https://app.tudominio.com` (D.4).
+ */
+const API_ORIGIN = String(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+export const API_BASE = `${API_ORIGIN}/api/v1`;
+const API = API_BASE;
+
+/**
+ * Modo terminal (app de escritorio): sesión con audiencia `pos` y refresh en el body,
+ * porque la cookie `SameSite=Lax` del dominio de la API no llega desde la app (D.4).
+ */
+const TERMINAL = isTauriEnvironment();
+const CREDENTIALS: RequestCredentials = TERMINAL ? 'omit' : 'include';
+const REFRESH_KEY = 'omniserv_refresh_token';
+const DEVICE_KEY = 'omniserv_device_id';
 
 let accessToken: string | null = null;
 let currentUser: User | null = null;
@@ -21,6 +38,43 @@ export function setSession(token: string, user: User): void {
 export function clearSession(): void {
   accessToken = null;
   currentUser = null;
+  storeRefresh('');
+}
+
+function readStorage(key: string): string {
+  try {
+    return localStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* almacenamiento no disponible: la sesión dura lo que la ventana */
+  }
+}
+
+/** En la app de escritorio el refresh se guarda localmente; en la web vive en la cookie. */
+function storeRefresh(token: string | undefined): void {
+  if (TERMINAL) writeStorage(REFRESH_KEY, token || '');
+}
+
+/** Dispositivo vinculado a esta terminal con el código de Ajustes (F2.11). */
+export function getDeviceId(): string {
+  return readStorage(DEVICE_KEY);
+}
+
+export function setDeviceId(id: string): void {
+  writeStorage(DEVICE_KEY, id);
+}
+
+function startSession(data: LoginResponse): void {
+  setSession(data.access_token, data.user);
+  storeRefresh(data.refresh_token);
 }
 
 class ApiError extends Error {
@@ -52,7 +106,7 @@ export async function api<T>(
   const res = await fetch(`${API}${path}`, {
     method,
     headers,
-    credentials: 'include',
+    credentials: CREDENTIALS,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -70,17 +124,24 @@ export async function api<T>(
 
 export async function tryRefresh(): Promise<boolean> {
   try {
+    const stored = TERMINAL ? readStorage(REFRESH_KEY) : '';
+    if (TERMINAL && !stored) return false;
     const data = await fetch(`${API}/auth/refresh`, {
       method: 'POST',
-      credentials: 'include',
+      credentials: CREDENTIALS,
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(TERMINAL ? { refresh_token: stored } : {}),
     });
-    if (!data.ok) return false;
-    const json = (await data.json()) as { access_token: string };
+    if (!data.ok) {
+      // Refresh rechazado (revocado, expirado o reusado): no reintentar con el mismo.
+      if (data.status === 401) storeRefresh('');
+      return false;
+    }
+    const json = (await data.json()) as { access_token: string; refresh_token?: string };
     accessToken = json.access_token;
+    storeRefresh(json.refresh_token);
     const me = await fetch(`${API}/auth/me`, {
-      credentials: 'include',
+      credentials: CREDENTIALS,
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (me.ok) currentUser = (await me.json()) as User;
@@ -93,21 +154,59 @@ export async function tryRefresh(): Promise<boolean> {
 /**
  * Paso 1 del login. Si la cuenta tiene MFA (o su rol lo exige y falta darlo de alta),
  * no hay sesión todavía: se devuelve mfa_token para el paso 2.
+ * Si esta terminal está vinculada, se manda su `device_id` para que el token lleve el
+ * claim `did` que exige `/sync/batch` (F2.11). Si el dispositivo fue revocado, se olvida
+ * y se entra sin él: la terminal se puede volver a vincular desde Ajustes.
  */
 export async function login(email: string, password: string): Promise<LoginResponse> {
-  const data = await api<LoginResponse>('/auth/login', 'POST', {
-    email,
-    password,
-    audience: 'web',
-  });
-  if (!data.mfa_required && !data.mfa_setup_required) setSession(data.access_token, data.user);
+  const audience = TERMINAL ? 'pos' : 'web';
+  const deviceId = getDeviceId();
+  let data: LoginResponse;
+  try {
+    data = await api<LoginResponse>('/auth/login', 'POST', {
+      email,
+      password,
+      audience,
+      ...(deviceId ? { device_id: deviceId } : {}),
+    });
+  } catch (err) {
+    if (!(deviceId && err instanceof ApiError && err.status === 403)) throw err;
+    setDeviceId('');
+    data = await api<LoginResponse>('/auth/login', 'POST', { email, password, audience });
+  }
+  if (!data.mfa_required && !data.mfa_setup_required) startSession(data);
   return data;
+}
+
+/** Vincula esta terminal con el código de pairing generado en Ajustes (F2.11). */
+export async function enrollThisDevice(pairingCode: string, deviceName: string): Promise<string> {
+  const res = await api<{ device_id: string }>('/auth/devices/enroll', 'POST', {
+    pairing_code: pairingCode.trim().toUpperCase(),
+    device_name: deviceName,
+    device_type: 'pos',
+    os_info: TERMINAL ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
+    app_version: TERMINAL ? 'desktop' : 'web',
+  });
+  setDeviceId(res.device_id);
+  return res.device_id;
+}
+
+/** ¿El token actual está ligado a un dispositivo? (claim `did`). */
+export function sessionHasDevice(): boolean {
+  if (!accessToken) return false;
+  try {
+    const part = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(part)) as { did?: string };
+    return Boolean(claims.did);
+  } catch {
+    return false;
+  }
 }
 
 /** Paso 2: código TOTP de una cuenta con MFA activo. */
 export async function loginMFA(mfaToken: string, code: string): Promise<LoginResponse> {
   const data = await api<LoginResponse>('/auth/login/mfa', 'POST', { mfa_token: mfaToken, code });
-  setSession(data.access_token, data.user);
+  startSession(data);
   return data;
 }
 
@@ -119,7 +218,7 @@ export async function loginMFASetup(mfaToken: string): Promise<MFASetup> {
 /** Alta obligatoria de MFA: confirma el primer código y abre la sesión. */
 export async function loginMFAActivate(mfaToken: string, code: string): Promise<LoginResponse> {
   const data = await api<LoginResponse>('/auth/login/mfa/activate', 'POST', { mfa_token: mfaToken, code });
-  setSession(data.access_token, data.user);
+  startSession(data);
   return data;
 }
 
@@ -144,7 +243,8 @@ export async function platformLogin(email: string, password: string, code = ''):
 
 export async function logout(): Promise<void> {
   try {
-    await api('/auth/logout', 'POST');
+    // En la app de escritorio el refresh va en el body para que la API lo revoque.
+    await api('/auth/logout', 'POST', TERMINAL ? { refresh_token: readStorage(REFRESH_KEY) } : undefined);
   } finally {
     clearSession();
   }

@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-05 (QA.16: sincronización del POS en navegador; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,7 +24,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 3 / 14 (F2.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 3 / 14 (F2.2 y F2.11 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
 | **M3** | Módulo Inventario local | 🔧 | 0 / 5 (M3.1 🟡) |
@@ -32,8 +32,8 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M5** | Módulo Receptor de reservas (peluquería) | ❌ | 0 / 7 |
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
-| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 6 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.16) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 5 / 16 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16) |
+| **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 5 / 16 (D.1, D.4, D.6, D.8, D.12, D.14, D.15, D.16 🟡; D.3 ⏸️) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -86,7 +86,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.12 | MFA: impedir reutilizar el mismo código TOTP dentro de su ventana (guardar el último contador usado) | H3 | ❌ |
 | F2.13 | Respaldos automáticos: `pg_dump` diario cifrado, copiado **fuera de la VPS** (Backblaze B2 / Cloudflare R2), retención 7 diarios + 4 semanales + 12 mensuales, y **restauración probada** en una base limpia (separa de F2.10 la parte de backups) | Bajos | ❌ |
 | F2.14 | Monitoreo: aviso si `/health` deja de responder (UptimeRobot o similar), alerta de disco > 80 %, de certificado TLS por vencer y de respaldo que no corrió | Bajos | ❌ |
-| F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado (hoy el outbox web no manda dispositivo y Tauri manda `"pos-desktop"`), porque `/sync/batch` ahora exige el claim `did` | H5 | ❌ |
+| F2.11 | POS web/Tauri: iniciar sesión con un `device_id` enrolado, porque `/sync/batch` exige el claim `did` — hecho: "Esta terminal" en Ajustes vincula con el código de pairing y el login manda el `device_id` (si fue revocado, entra sin él); probado en el navegador. Falta probarlo en la app de escritorio (D.3) | H5 | 🟡 |
 
 ---
 
@@ -188,7 +188,7 @@ Detalle y evidencia en `doc/academico/PRUEBA_MAGO_DE_OZ_Y_SISTEMA_OMNISERV.docx`
 | QA.13 | `coreModules()` en `quote.go` activa siempre `pos`: con cualquier compra se obtiene el punto de venta sin pagar el servicio "caja" | Media | ❌ |
 | QA.14 | El cotizador no tiene paquete para el nicho piloto (estética/barbería) y Emprendedor ($249) da lo mismo que A la Carta ($0); decidir precios antes de probar H2 | Media | ❌ |
 | QA.15 | Las citas no funcionan sin internet: `applyEvent` en `sync.go` no tiene evento de cita y H1 lo promete. Construirlo o ajustar la promesa | Media | ❌ |
-| QA.16 | POS en navegador: las ventas hechas sin internet no llegan al servidor. `WebOutbox.sync()` (`omniserv-pos/src/lib/outbox.ts`) no envía `payload_hash` ni `client_time`, y `processEvent` (`sync.go`) rechaza el evento porque el hash no coincide; además espera `processed` y la API responde `applied`, así que la cola nunca se vacía y reenvía las mismas ventas. Resolver junto con F2.11 (mandar el `device_id` enrolado). La app de escritorio Tauri usa otro camino (no revisado) | Media | ❌ |
+| QA.16 | POS en navegador: las ventas hechas sin internet no llegan al servidor. `WebOutbox.sync()` (`omniserv-pos/src/lib/outbox.ts`) no envía `payload_hash` ni `client_time`, y `processEvent` (`sync.go`) rechaza el evento porque el hash no coincide; además espera `processed` y la API responde `applied`, así que la cola nunca se vacía y reenvía las mismas ventas. Resolver junto con F2.11 (mandar el `device_id` enrolado). La app de escritorio Tauri usa otro camino (no revisado) | Media — `outbox.ts` envía `payload_hash` y `client_time`, lee `applied`/`duplicates`/`rejected_items` y solo encola cuando no hay red (un 4xx ya no se guarda); probado en el navegador | ✅ |
 
 ### D: Distribución e instalables
 
@@ -198,8 +198,8 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | -- | ----- | ------ |
 | D.1 | POS web instalable (PWA): manifest, íconos 192/512 y maskable, `theme-color` — falta confirmar en Chrome que aparece "Instalar" (y en Android) | 🟡 |
 | D.2 | Producción sirve la web pública y el POS (con `/plataforma`) por Caddy, con `/api` al mismo dominio y fallback de SPA (cubre PA.5) | ✅ |
-| D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — falta instalar Rust (rustup) y compilar el primer `.exe` | 🟡 |
-| D.4 | Tauri: la app empaquetada llama a la API real (hoy usa `/api/v1` relativo, que en Tauri no existe) y su sesión no depende de la cookie `SameSite=Lax` (refresh en el body, junto con F2.11) | ❌ |
+| D.3 | Instalador de Windows (Tauri): solo NSIS, en español, sin pedir administrador, íconos generados, CLI de Tauri en el proyecto — Rust 1.98 y Visual Studio ya están instalados; ⏸️ en esta PC el Control de aplicaciones de Windows (Smart App Control) bloquea los `build-script-build` que genera Cargo (os error 4551), así que no compila. Compilar en otra PC, con esa protección desactivada por el usuario o en GitHub Actions | ⏸️ |
+| D.4 | Tauri: la app empaquetada llama a la API real y su sesión no depende de la cookie — hecho: `VITE_API_URL` al compilar, audiencia `pos` con refresh en el body (guardado local), CORS para `tauri.localhost`/`tauri://localhost`; la cola de Rust envía el payload tal cual (`RawValue`, antes el hash no coincidía), al `API_BASE` real y con el `device_id` vinculado, y marca cada evento según la respuesta. API y CORS probados con curl/Node; falta compilar y probar la app (D.3) | 🟡 |
 | D.5 | Tauri: firma de código (certificado o Microsoft Store) y auto-actualización (`tauri-plugin-updater` + clave de firma + URL de descargas) | ❌ |
 | D.6 | Android: `applicationId` definitivo, keystore de release, dominio https y AAB para Google Play (prueba cerrada) con `scripts/build-release.sh` — hecho: `applicationId` y `namespace` = `com.omniserv.app` (decisión del usuario); primera entrega por APK desde la web, no Google Play. Faltan la keystore (la crea el dueño, ver `doc/salida-a-produccion.md`) y el dominio https | 🟡 |
 | D.7 | Activación por QR / enlace: `omniserv://activar?codigo=…` + App Links; QR en la pantalla final de `Contratar.svelte` y en el correo de bienvenida | ❌ |
@@ -1387,6 +1387,28 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Resolver QA.16 junto con F2.11.
 
 **Commit:** `docs: registra QA.16 (sincronización del POS en navegador)`
+
+### 2026-12-06 — Paso 1 hacia .exe, .deb y PWA: API real en Tauri, terminal vinculada y sync del POS web
+
+**Plan de la sesión** (pedido del usuario: primer paso del orden sugerido para entregar `.exe`, `.deb` y PWA)
+- D.4: el POS empaquetado llama a la API real (`VITE_API_URL`) y su sesión no depende de la cookie (audiencia `pos`, refresh en el body).
+- F2.11: el POS (web y Tauri) inicia sesión con un `device_id` vinculado con el código de pairing de Ajustes.
+- QA.16: la cola del POS web envía `payload_hash` y `client_time`, lee la respuesta real (`applied`, `duplicates`, `rejected`) y solo guarda en la cola cuando falla la red. Misma revisión para la cola de Tauri (Rust).
+
+**Hecho**
+- API: CORS acepta los orígenes de la app de escritorio (`http(s)://tauri.localhost`, `tauri://localhost`); un origen ajeno sigue sin cabeceras CORS.
+- POS (`api.ts`): `API_BASE` con `VITE_API_URL`; en Tauri, audiencia `pos`, sin cookies y refresh guardado localmente (se envía en el body al renovar y al cerrar sesión). Login con el `device_id` vinculado; si la API responde 403 (revocado) lo olvida y entra sin él.
+- POS (Ajustes → "Esta terminal"): estado de la vinculación y formulario con el código de pairing; tras vincular cierra la sesión para que el nuevo token lleve `did`.
+- POS (`outbox.ts`, `App.svelte`): hash SHA-256 del payload, `client_time`, lotes de hasta 500, lectura de `applied`/`duplicates`/`rejected_items`; los eventos procesados salen de la cola (salvo "error interno"). La venta solo se encola si no hubo respuesta del servidor; un 4xx se muestra y el carrito se conserva.
+- Tauri (`lib.rs`): el lote se arma con `RawValue` (al reserializar con `Value` se reordenaban las llaves y el hash no coincidía), se envía al `API_BASE` real con el `device_id` vinculado y cada evento queda `applied`/`rejected` según la respuesta. `serde_json` con `raw_value`; `src-tauri/target` al `.gitignore`.
+- Verificado: `go build ./...` y `go vet` sin errores; `pnpm check` 0 errores. Prueba en el navegador (Playwright): vincular → volver a entrar → 422 simulado no se encola y conserva el carrito → venta sin red se encola (1) → al reconectar "Sincronizadas 1 de 1" y cola 0; en la base la venta queda `origin = offline` con su dispositivo. Casos con Node contra la API: reenvío del mismo evento → `duplicates: 1` sin venta doble; payload alterado → rechazado por hash; sesión sin terminal → 403; `device_id` ajeno → 403; refresh por body rota y el viejo da 401.
+
+**Pendiente / notas**
+- La parte de Rust no se pudo compilar: el Control de aplicaciones de Windows (Smart App Control) bloquea los scripts de compilación de Cargo (os error 4551). D.3 queda ⏸️; al compilar, revisar también la parte de Rust de D.4.
+- F2.11 y D.4 se cierran al probarlos dentro de la app de escritorio.
+- Siguiente paso del orden acordado: compilar el primer `.exe` (D.3).
+
+**Commit:** `fix(pos): API real y sesión sin cookie en escritorio, terminal vinculada y sincronización de ventas sin conexión`
 
 ## 7. Cómo verificar cada fase
 

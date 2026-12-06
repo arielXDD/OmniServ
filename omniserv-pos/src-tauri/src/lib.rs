@@ -277,52 +277,123 @@ pub async fn sync_outbox_to_api(api_url: String, access_token: String, device_id
     }
 
     let total = pending_events.len();
-    let events_payload: Vec<serde_json::Value> = pending_events
-        .iter()
-        .map(|e| {
-            let parsed_payload: serde_json::Value = serde_json::from_str(&e.payload).unwrap_or(serde_json::Value::Null);
-            serde_json::json!({
-                "event_id": e.event_id,
-                "event_type": e.event_type,
-                "payload": parsed_payload,
-                "payload_hash": e.payload_hash,
-                "client_time": e.client_time,
-            })
-        })
-        .collect();
+    let mut errors: Vec<String> = Vec::new();
 
-    let body = serde_json::json!({
-        "device_id": device_id,
-        "events": events_payload
-    });
+    // El payload viaja tal cual se guardó (RawValue): el servidor calcula el SHA-256 sobre
+    // esos bytes, y reserializarlo como Value reordenaba las llaves y rompía el hash (QA.16).
+    let mut wire_events: Vec<WireEvent> = Vec::new();
+    let mut sent_ids: Vec<i64> = Vec::new();
+    for e in &pending_events {
+        match serde_json::value::RawValue::from_string(e.payload.clone()) {
+            Ok(raw) => {
+                wire_events.push(WireEvent {
+                    event_id: &e.event_id,
+                    event_type: &e.event_type,
+                    payload: raw,
+                    payload_hash: &e.payload_hash,
+                    client_time: &e.client_time,
+                });
+                sent_ids.push(e.id);
+            }
+            Err(_) => errors.push(format!("Venta {} con datos corruptos: no se envía", short_id(&e.event_id))),
+        }
+    }
+    if wire_events.is_empty() {
+        return Ok(SyncBatchResult { total, synced: 0, errors });
+    }
+
+    // device_id es opcional: el servidor toma el dispositivo del token (claim "did", F2.11)
+    // y rechaza uno distinto, así que solo se manda el vinculado.
+    let body = WireBatch {
+        device_id: if device_id.is_empty() { None } else { Some(&device_id) },
+        events: wire_events,
+    };
 
     let client = reqwest::Client::new();
-    let res = client
+    let res = match client
         .post(format!("{}/sync/batch", api_url.trim_end_matches('/')))
         .header("Authorization", format!("Bearer {}", access_token))
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Error conectando con API: {}", e))?;
+    {
+        Ok(r) => r,
+        Err(e) => {
+            errors.push(format!("Sin conexión con la API: {}", e));
+            return Ok(SyncBatchResult { total, synced: 0, errors });
+        }
+    };
 
     if !res.status().is_success() {
+        // Lote no procesado: la cola queda intacta para reintentar.
+        let status = res.status();
         let err_text = res.text().await.unwrap_or_default();
-        return Err(format!("API error {}: {}", res.status(), err_text));
+        errors.push(format!("La API respondió {}: {}", status, err_text));
+        return Ok(SyncBatchResult { total, synced: 0, errors });
     }
 
-    // Marcar como aplicados en SQLite
+    let parsed: SyncBatchResponse = res
+        .json()
+        .await
+        .map_err(|e| format!("Respuesta de sincronización inválida: {}", e))?;
+
+    // Cada evento del lote ya quedó registrado en el servidor (aplicado, duplicado o
+    // rechazado). Solo un error interno al registrarlo se conserva para reintentar.
     {
         let conn = state.conn.lock().map_err(|e| e.to_string())?;
-        for e in &pending_events {
-            let _ = conn.execute("UPDATE outbox_events SET status = 'applied' WHERE id = ?1", params![e.id]);
+        for e in pending_events.iter().filter(|e| sent_ids.contains(&e.id)) {
+            let rejection = parsed.rejected_items.iter().find(|r| r.event_id == e.event_id);
+            let status = match rejection {
+                Some(r) if r.reason.starts_with("error interno") => continue,
+                Some(_) => "rejected",
+                None => "applied",
+            };
+            let _ = conn.execute("UPDATE outbox_events SET status = ?1 WHERE id = ?2", params![status, e.id]);
         }
+    }
+    for r in &parsed.rejected_items {
+        errors.push(format!("Venta {} rechazada: {}", short_id(&r.event_id), r.reason));
     }
 
     Ok(SyncBatchResult {
         total,
-        synced: total,
-        errors: Vec::new(),
+        synced: parsed.applied + parsed.duplicates,
+        errors,
     })
+}
+
+#[derive(Serialize)]
+struct WireEvent<'a> {
+    event_id: &'a str,
+    event_type: &'a str,
+    payload: Box<serde_json::value::RawValue>,
+    payload_hash: &'a str,
+    client_time: &'a str,
+}
+
+#[derive(Serialize)]
+struct WireBatch<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    device_id: Option<&'a String>,
+    events: Vec<WireEvent<'a>>,
+}
+
+#[derive(Deserialize)]
+struct SyncBatchResponse {
+    applied: usize,
+    duplicates: usize,
+    #[serde(default)]
+    rejected_items: Vec<RejectedItem>,
+}
+
+#[derive(Deserialize)]
+struct RejectedItem {
+    event_id: String,
+    reason: String,
+}
+
+fn short_id(id: &str) -> &str {
+    id.get(..8).unwrap_or(id)
 }
 
 #[tauri::command]

@@ -23,3 +23,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Compilación de Tauri (Rust)
+src-tauri/target

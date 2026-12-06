@@ -62,6 +62,8 @@ export interface User {
 
 export interface LoginResponse {
   access_token: string;
+  /** Solo para la audiencia `pos` (app de escritorio): la web usa la cookie HttpOnly. */
+  refresh_token?: string;
   token_type: string;
   expires_in_seconds: number;
   user: User;
