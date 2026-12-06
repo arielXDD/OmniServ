@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:omniserv_mobile/core/plantilla.dart';
 import 'package:omniserv_mobile/modules/owner/app_state.dart';
 import 'package:omniserv_mobile/shared/theme/omni_theme.dart';
 import 'package:omniserv_mobile/shared/utils/format.dart';
@@ -103,7 +104,7 @@ class MasScreen extends StatelessWidget {
           ),
           const Hairline(),
         ],
-        if (state.hasModule('pos')) ...[
+        if (state.hasModule('pos') && plantillaActual.muestraComanda) ...[
           _NavRow(
             icon: Icons.restaurant_menu,
             title: 'Comanda de cocina',
@@ -112,7 +113,7 @@ class MasScreen extends StatelessWidget {
           ),
           const Hairline(),
         ],
-        if (state.hasModule('pos') || state.hasModule('inventory')) ...[
+        if ((state.hasModule('pos') || state.hasModule('inventory')) && plantillaActual.muestraRuta) ...[
           _NavRow(
             icon: Icons.local_shipping_outlined,
             title: 'Ruta de reparto',

@@ -4,6 +4,7 @@ import Legal from './views/Legal.svelte';
 import SitioPublico from './views/SitioPublico.svelte';
 import NotFound from './views/NotFound.svelte';
 import AvisoCookies from './views/AvisoCookies.svelte';
+import { appIds, type AppId } from './apps/app';
 import './lib/app.css';
 import './lib/theme.css';
 
@@ -34,6 +35,13 @@ async function start() {
   if (slug) {
     // Sitio publicado de un negocio: sin galería ni aviso de la plataforma.
     mount(SitioPublico, { target, props: { slug } });
+    return;
+  }
+  // /?app=<plantilla>: la vista de la app de Android, como producto terminado (sin galería ni aviso de cookies).
+  const appId = new URLSearchParams(location.search).get('app');
+  if (isHome && appId && (appIds as string[]).includes(appId)) {
+    const { default: AppMovil } = await import('./apps/AppMovil.svelte');
+    mount(AppMovil, { target, props: { id: appId as AppId } });
     return;
   }
   if (isHome) mount(GaleriaPlantillas, { target });

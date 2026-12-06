@@ -41,9 +41,19 @@ String? codeFromScan(String raw) {
 
 /// Mientras la persona escribe: mayúsculas, solo símbolos válidos y guiones
 /// automáticos (`omni7kq4` → `OMNI-7KQ4`).
+///
+/// Si la persona escribe el código completo con "OMNI-", el prefijo no se duplica:
+/// mientras va en "O", "OM", "OMN" se deja tal cual (la O y la I nunca son parte del
+/// código) y al completar "OMNI" queda `OMNI-`.
 String formatWhileTyping(String input) {
   var s = input.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-  if (s.startsWith(_prefix)) s = s.substring(_prefix.length);
+  var conPrefijo = false;
+  while (s.startsWith(_prefix)) {
+    s = s.substring(_prefix.length);
+    conPrefijo = true;
+  }
+  if (s.isNotEmpty && s.length < _prefix.length && _prefix.startsWith(s)) return s;
+  if (s.isEmpty) return conPrefijo ? '$_prefix-' : '';
   s = s.split('').where(activationAlphabet.contains).take(_codeLen).join();
   final groups = <String>[];
   for (var i = 0; i < s.length; i += 4) {

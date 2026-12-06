@@ -102,9 +102,13 @@ class WebBundleServer {
 
   static Uint8List _ajustesApp(Uint8List html) {
     final s = utf8.decode(html, allowMalformed: true);
-    final i = s.indexOf('<head>');
-    if (i < 0) return html;
-    return Uint8List.fromList(utf8.encode(s.replaceRange(i + 6, i + 6, _script)));
+    // Sin zoom de pellizco: la app se ajusta sola al ancho del teléfono y no se "encoge".
+    var t = s.replaceFirst(RegExp(r'<meta name="viewport"[^>]*>'),
+        '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />');
+    final i = t.indexOf('<head>');
+    if (i < 0) return Uint8List.fromList(utf8.encode(t));
+    t = t.replaceRange(i + 6, i + 6, _script);
+    return Uint8List.fromList(utf8.encode(t));
   }
 
   /// Reenvía /api/* a la API configurada en la app (la misma de "Mi negocio").

@@ -353,6 +353,8 @@
     activeView = q.has('cuenta') ? 'cuenta' : q.has('plan') || q.has('contratacion') ? 'arma-tu-plan' : q.has('editor') ? 'editor-preview' : (t && !negocioId ? t.target : 'catalog');
   }
   fromUrl();
+  // ?plan&embed: "Tu plan" abierto desde la bolsa de una app; la app pone su propia barra (sin menú de la galería).
+  const embed = new URLSearchParams(location.search).has('embed');
   function go(search: string) {
     history.pushState({ app: true }, '', search || '/');
     fromUrl();
@@ -738,7 +740,7 @@
   <PlantillaNegocio templateId={negocioId} onBack={back} />
 {:else if activeView === 'arma-tu-plan'}
   <!-- "Arma tu plan" lleva el mismo menú que la galería, fijo arriba. -->
-  <div class="gal os-theme nav-shell" class:switching data-theme={theme}>{@render navBar(true)}</div>
+  {#if !embed}<div class="gal os-theme nav-shell" class:switching data-theme={theme}>{@render navBar(true)}</div>{/if}
   {#await previews['arma-tu-plan']()}
     <div class="loading" role="status" aria-label="Cargando plan"><span></span></div>
   {:then { default: Contratar }}

@@ -44,3 +44,7 @@ omniserv-mobile/assets/web/**
 
 # Material de la presentación (manual y videos): se queda solo en la computadora
 doc/presentacion/
+# Llave pública derivada de la private.pem local (pruebas en esta computadora)
+omniserv-api/keys/public.local.pem
+# Arranque local de la API para las APK de prueba (rutas y datos de esta computadora)
+omniserv-api/api-lan.local.sh

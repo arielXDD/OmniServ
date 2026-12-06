@@ -28,11 +28,18 @@ class Plantilla {
   /// Funciones que trae la plantilla (módulos de la app: pos, agenda, crm, inventory).
   final List<String> baseModules;
 
-  /// Pantalla de la web empaquetada con la que abre la app (D.16), p. ej. `/?t=agenda-salon`.
+  /// Pantalla de la web empaquetada con la que abre la app (D.16), p. ej. `/?app=salon`
+  /// (la vista de app terminada de omniserv-web/src/apps).
   final String webPath;
 
   /// Nombre de esa pestaña en la barra inferior.
   final String webLabel;
+
+  /// La comanda de cocina solo tiene sentido en restaurantes (y en la app general).
+  bool get muestraComanda => id == 'general' || id == 'restaurante';
+
+  /// La ruta de reparto, en negocios que entregan mercancía (no en salón ni restaurante).
+  bool get muestraRuta => id == 'general' || id == 'mostrador' || id == 'inventario';
 }
 
 const plantillas = <String, Plantilla>{
@@ -49,7 +56,7 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ Salón',
     giro: 'Salón, barbería y estética',
     baseModules: ['agenda', 'pos', 'crm'],
-    webPath: '/?t=agenda-salon',
+    webPath: '/?app=salon',
     webLabel: 'Mi salón',
   ),
   'mostrador': Plantilla(
@@ -57,7 +64,7 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ Mostrador',
     giro: 'Tienda, abarrotes y mostrador',
     baseModules: ['pos', 'inventory', 'crm'],
-    webPath: '/?t=pos-mostrador',
+    webPath: '/?app=mostrador',
     webLabel: 'Mi caja',
   ),
   'restaurante': Plantilla(
@@ -65,7 +72,7 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ Restaurante',
     giro: 'Restaurante, cafetería y comida',
     baseModules: ['pos'],
-    webPath: '/?t=pos-restaurante',
+    webPath: '/?app=restaurante',
     webLabel: 'Mis mesas',
   ),
   'inventario': Plantilla(
@@ -73,7 +80,7 @@ const plantillas = <String, Plantilla>{
     appName: 'OmniServ Inventario',
     giro: 'Almacén, inventario y compras',
     baseModules: ['inventory'],
-    webPath: '/?t=inventario-movil&app',
+    webPath: '/?app=inventario',
     webLabel: 'Mi almacén',
   ),
 };
