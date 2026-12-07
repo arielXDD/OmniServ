@@ -1625,6 +1625,26 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 
 **Commit:** `docs: ensayo como cliente nuevo con el .exe y D.35 terminada`
 
+### 2026-12-07 — Código de activación + PIN en web, PWA y `.exe`; iniciar sesión antes de pagar
+
+**Plan de la sesión:** D.37 (nueva: el código de activación sirve en el POS web, la PWA y el `.exe`, como en las APK, con PIN por persona), D.38 (nueva, pedido del jefe: iniciar sesión en "Mi cuenta" antes de pagar el plan, en todo el sitio), D.36 (el POS muestra el plan contratado y "Hoy" sin agenda si no se contrató), recompilar los `.exe` y probarlos instalados.
+
+**Hecho:**
+- D.37 ✅: migración 028 y `auth/terminal.go` (activar, personas, entrar con PIN; 5 PIN malos bloquean la terminal 5 min). POS: "Tengo un código de activación", "¿Quién eres?" y PIN; el dueño de un código pagado crea su PIN la primera vez.
+- D.38 ✅: `/billing/checkout` exige la sesión (401 sin ella) y el pago va por `/cuenta/pagar` con el correo de la sesión. "Continuar al pago" pide correo + código antes de los datos del negocio.
+- D.36 ✅: "Más funciones" muestra el plan contratado; "Hoy" sin agenda si el plan no la trae.
+- Textos del sitio (pago, Descargas y entrega del plan): el código sirve también en Windows y el navegador, y luego se entra con PIN.
+- Ensayo con cliente nuevo de prueba (`tomas.prueba@ejemplo.test`, "Abarrotes Tomás Prueba", Estándar + Mostrador): "Continuar al pago" pidió sesión, el correo quedó fijo, pago simulado aprobado, código `OMNI-…` mostrado. En el navegador: activar con el código (en minúsculas y con espacios), crear PIN, entrar, "Hoy" sin agenda, "Tu plan Estándar: $1,171.30/mes + IVA", cerrar sesión, PIN malo rechazado, PIN bueno entra.
+- Los 4 `.exe` recompilados; Mostrador instalado con `/S` y probado controlando la PC: activar con el mismo código (segundo lugar del plan), "PIN incorrecto" con un PIN malo, entrar con el PIN del dueño, menú del plan y el mismo precio en "Más funciones". Modo presentación reconstruido.
+- Commits subidos a GitHub por pedido del usuario.
+
+**Pendiente / notas:**
+- El servidor y los compañeros deben aplicar las migraciones 026, 027 y 028.
+- La sesión se pide al ir a pagar, no al abrir "Arma tu plan" (se puede cotizar sin cuenta). Si el jefe la quiere desde el inicio, es un cambio pequeño en `Contratar.svelte`.
+- El login del `.exe` muestra el nombre del último negocio que entró en esa computadora hasta activar otro.
+
+**Commit:** `feat(web): textos del código de activación con PIN y bitácora de D.36–D.38` y `docs: bitácora de D.36–D.38`
+
 ## 7. Cómo verificar cada fase
 
 | Fase | Verificación mínima antes de marcar ✅ |
