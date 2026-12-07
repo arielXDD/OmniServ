@@ -2181,6 +2181,7 @@
     padding: 10px 12px;
     font-size: 13.5px;
     background: var(--surface);
+    color: var(--ink); /* sin esto, en tema oscuro el texto escrito no se veía */
     box-shadow: none;
   }
   .custom textarea { min-height: 64px; resize: vertical; }

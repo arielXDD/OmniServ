@@ -25,6 +25,23 @@ Fecha: 2026-11-22. Tareas relacionadas en `PROCESO_DE_RECONSTRUCCION.md`: secci�
    - Si tiene la app, se abre y se activa sola.
    - Si no, lo lleva a la tienda y, al abrir la app, el código ya viene puesto.
 
+### Cómo se entra (D.35, 2026-12-07)
+
+**El correo con el que se pagó es la llave del negocio.** Con él se entra desde cualquier lado, sin volver a pagar:
+
+| Dónde | Cómo se entra |
+| ----- | ------------- |
+| Sitio, "Mi cuenta" | Correo + código de 6 dígitos al correo. Ahí se ven los planes, las descargas y el botón "Entrar a mi negocio". |
+| Punto de venta en el navegador (`/negocio/` o el dominio de la app) | **Por defecto, correo + código al correo**; "Entrar con mi contraseña" como alternativa. "Entrar a mi negocio" desde el sitio abre el POS con el correo ya escrito (`#correo=`, que no viaja al servidor). |
+| App de Windows (`.exe` por plantilla) | La misma pantalla del POS: correo + código o contraseña. |
+| App de Android (APK por plantilla) | "Mi negocio": correo + contraseña, o un código de activación generado en Ajustes del POS. Quien no tiene contraseña la pone en el POS: Ajustes → "Mi contraseña" o "¿Olvidaste tu contraseña?". |
+
+- La **contraseña temporal** que se muestra al pagar sigue existiendo, pero ya no es indispensable: si se pierde, se entra con el código.
+- **"¿Olvidaste tu contraseña?"** (en el login) y **Ajustes → "Mi contraseña"** ponen una contraseña nueva con el código; al cambiarla se cierran las sesiones abiertas de esa cuenta.
+- La verificación en dos pasos y la terminal vinculada se comprueban igual con código o con contraseña.
+- Reglas del código: vence en 10 minutos, sirve una vez, se borra al quinto intento fallido y solo se guarda su HMAC (migración 027). Límites: 5 códigos por correo por hora y 10 intentos por correo cada 15 minutos.
+- **Sin SMTP:** en desarrollo (y en la laptop de la presentación) el código aparece en pantalla como "Modo de prueba". En producción sin SMTP las rutas responden 503: antes de tener clientes reales hay que configurar el correo (`SMTP_*`).
+
 ### Canales, en orden de prioridad
 
 | Canal | Qué hacer | Por qué |

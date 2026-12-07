@@ -128,7 +128,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] D.12: dominios administrados: cobrarlos con Mercado Pago, registrarlos en un registrador y activarlos desde `/plataforma` (hoy quedan como "Solicitado").
 - [ ] Renovación automática: hoy el cobro es un pago único del mes o del año; no hay suscripción que se renueve sola.
 - [ ] Reembolsos, pantalla de pago rechazado y conciliación si fallan a la vez el webhook y el regreso del navegador.
-- [ ] Reenviar o regenerar la contraseña si el comprador cerró la pantalla y el correo no llegó.
+- [x] Reenviar o regenerar la contraseña si el comprador cerró la pantalla y el correo no llegó. (D.35: se entra con un código al correo y "¿Olvidaste tu contraseña?" pone una nueva.)
 - [x] Tarjeta de prueba `4242…` quitada: `omniserv-servicios` manda a "Arma tu plan" de la web, el único flujo con cobro real.
 
 ## 8. Plantillas y sitios web
