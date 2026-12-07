@@ -30,6 +30,7 @@
   import Splash from './lib/Splash.svelte';
   import BotonInstalar from './lib/BotonInstalar.svelte';
   import { borrarCacheDatos } from './lib/pwa.svelte';
+  import { desactivarPush } from './lib/push';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
@@ -420,6 +421,8 @@
 
   async function onLogout() {
     // Sin internet el servidor no se entera, pero la sesión local se cierra igual.
+    // PWA.7: este navegador deja de recibir avisos del negocio al cerrar sesión.
+    try { await desactivarPush(); } catch { /* sin red o sin suscripción */ }
     try { await logout(); } catch { /* sin red */ }
     borrarFoto();
     borrarCacheDatos(); // PWA.3: los datos del negocio guardados por el service worker

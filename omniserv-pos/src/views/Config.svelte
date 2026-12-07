@@ -3,6 +3,7 @@
   import { api, getDeviceId, sessionHasDevice, pedirCodigo, contrasenaConCodigo } from '../lib/api';
   import QRCode from 'qrcode';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
+  import Notificaciones from '../lib/Notificaciones.svelte';
 
   let {
     devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin, onEnrollThis, onEnrollQuick, miCorreo = '', onPasswordChanged,
@@ -452,6 +453,8 @@
   {/if}
   {#if pwMsg}<p class="small">{pwMsg}</p>{/if}
   {#if pwError}<p class="error-text">{pwError}</p>{/if}
+
+  <Notificaciones />
 
   <h3>Esta terminal</h3>
   {#if thisLinked}

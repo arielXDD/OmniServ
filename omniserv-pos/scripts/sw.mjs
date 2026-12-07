@@ -181,6 +181,34 @@ async function enviarCola() {
   if (cola.length > MAX_BATCH) throw new Error('quedan ventas por enviar');
 }
 
+// ── Notificaciones push (PWA.7, C10) ────────────────────────────────────────
+// La API manda { title, body, url, tag } cifrado; aquí se muestra con el ícono de la app.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  const titulo = d.title || 'OmniServ';
+  e.waitUntil(self.registration.showNotification(titulo, {
+    body: d.body || 'Tienes un aviso nuevo en tu punto de venta.',
+    icon: BASE + 'icons/icon-192.png',
+    badge: BASE + 'icons/icon-192.png',
+    tag: d.tag || 'omniserv',
+    lang: 'es',
+    data: { url: d.url || BASE },
+  }));
+});
+
+// Al tocar la notificación: enfoca la app si ya está abierta; si no, la abre.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const destino = new URL((e.notification.data && e.notification.data.url) || BASE, self.location.origin).href;
+  e.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const abierta = ventanas.find((w) => w.url.startsWith(self.registration.scope));
+    if (abierta) return abierta.focus();
+    return self.clients.openWindow(destino);
+  })());
+});
+
 self.addEventListener('sync', (e) => {
   if (e.tag === SYNC_TAG) e.waitUntil(enviarCola());
 });
