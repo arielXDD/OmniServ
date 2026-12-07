@@ -29,6 +29,7 @@
   } from 'lucide-svelte';
   import { money } from '../lib/format';
   import EntregaPlan from '../lib/EntregaPlan.svelte';
+  import { sesion, cargarSesion } from '../lib/sesion.svelte';
   import {
     CUSTOM_PLAN_ID,
     SCALE_TIERS,
@@ -72,6 +73,22 @@
   let ownerName = $state('');
   let accessPassword = $state('');
   let payError = $state('');
+  // D.38: para pagar hay que iniciar sesión en "Mi cuenta" (correo + código). El correo de
+  // la sesión es el del dueño: con él entra después a su negocio, al POS y al .exe.
+  let acEmail = $state('');
+  let acName = $state('');
+  let acCode = $state('');
+  let acDevCode = $state('');
+  let acStep = $state<'email' | 'code'>('email');
+  let acBusy = $state(false);
+  let acError = $state('');
+  const cuenta = $derived(sesion.profile);
+  $effect(() => {
+    if (cuenta) {
+      ownerEmail = cuenta.email;
+      if (!ownerName.trim()) ownerName = cuenta.name;
+    }
+  });
   let paying = $state(false);
   let confirming = $state(false);
   let reference = $state('');
@@ -367,7 +384,51 @@
     formError = '';
     payError = '';
     step = 'pay';
+    cargarSesion();
     return true;
+  }
+
+  async function acPedirCodigo(e?: Event) {
+    e?.preventDefault();
+    if (acBusy) return;
+    acError = '';
+    acBusy = true;
+    try {
+      const r = await billingRequest<{ dev_code?: string }>('/cuenta/codigo', 'POST', { email: acEmail.trim(), name: acName.trim() });
+      acDevCode = r?.dev_code ?? '';
+      acStep = 'code';
+      acCode = '';
+    } catch (err) {
+      acError = err instanceof Error ? err.message : 'No se pudo enviar el código.';
+    } finally {
+      acBusy = false;
+    }
+  }
+
+  async function acEntrar(e: Event) {
+    e.preventDefault();
+    if (acBusy) return;
+    acError = '';
+    acBusy = true;
+    try {
+      const p = await billingRequest<typeof sesion.profile>('/cuenta/entrar', 'POST', { email: acEmail.trim(), code: acCode.trim() });
+      sesion.profile = p;
+      sesion.checked = true;
+      acStep = 'email';
+      acDevCode = '';
+    } catch (err) {
+      acError = err instanceof Error ? err.message : 'El código no es válido.';
+      acCode = '';
+    } finally {
+      acBusy = false;
+    }
+  }
+
+  async function acSalir() {
+    try { await billingRequest('/cuenta/salir', 'POST', { todas: false }); } catch { /* la cookie vence sola */ }
+    sesion.profile = null;
+    ownerEmail = '';
+    acStep = 'email';
   }
 
   function goToPayFromCart() {
@@ -385,8 +446,12 @@
     payError = '';
     paying = true;
     try {
-      const res = await billingRequest<CheckoutResponse>('/billing/checkout', 'POST', {
-        email: ownerEmail.trim(),
+      if (!cuenta) {
+        payError = 'Inicia sesión con tu correo para pagar.';
+        return;
+      }
+      // D.38: el pago sale de la sesión de "Mi cuenta"; el servidor pone el correo de la sesión.
+      const res = await billingRequest<CheckoutResponse>('/cuenta/pagar', 'POST', {
         owner_name: ownerName.trim(),
         business_name: businessName.trim(),
         billing,
@@ -639,12 +704,51 @@
         </p>
       </section>
 
+      {#if !sesion.checked}
+        <section class="pay-card"><p class="note">Revisando tu sesión…</p></section>
+      {:else if !cuenta}
+        <section class="pay-card">
+          <h2>Primero inicia sesión</h2>
+          <p class="note">Tu correo es la llave de tu negocio: con él entras a "Mi cuenta", al punto de venta y a la app de Windows sin contraseña. Te mandamos un código de 6 dígitos.</p>
+          {#if acStep === 'email'}
+            <form onsubmit={acPedirCodigo}>
+              <div class="field-group">
+                <label for="ac-email">Tu correo</label>
+                <input id="ac-email" type="email" bind:value={acEmail} autocomplete="email" required maxlength="120" />
+              </div>
+              <div class="field-group">
+                <label for="ac-name">Tu nombre (si es tu primera vez)</label>
+                <input id="ac-name" bind:value={acName} autocomplete="name" maxlength="80" />
+              </div>
+              {#if acError}<p class="pay-error">{acError}</p>{/if}
+              <button class="btn-solid continue" type="submit" disabled={acBusy}>{acBusy ? 'Enviando…' : 'Enviarme un código'}</button>
+            </form>
+          {:else}
+            <form onsubmit={acEntrar}>
+              {#if acDevCode}
+                <p class="note">Modo de prueba (sin correo configurado): tu código es <strong class="money">{acDevCode}</strong></p>
+              {:else}
+                <p class="note">Te enviamos un código a {acEmail.trim()}. Vence en 10 minutos.</p>
+              {/if}
+              <div class="field-group">
+                <label for="ac-code">Código de 6 dígitos</label>
+                <input id="ac-code" bind:value={acCode} inputmode="numeric" autocomplete="one-time-code" pattern={'[0-9]{6}'} maxlength="6" required />
+              </div>
+              {#if acError}<p class="pay-error">{acError}</p>{/if}
+              <button class="btn-solid continue" type="submit" disabled={acBusy}>Entrar y continuar con el pago</button>
+              <button type="button" class="btn-outline continue" onclick={() => { acStep = 'email'; acError = ''; }}>Usar otro correo</button>
+            </form>
+          {/if}
+          <button type="button" class="btn-outline continue" onclick={editAgain}>Volver a editar</button>
+        </section>
+      {:else}
       <form class="pay-card" onsubmit={onPay}>
         <h2>Datos para activar el negocio</h2>
         <p class="note">El servidor recalcula el total. Mercado Pago cobra exactamente esa cantidad. Aquí no se escribe la tarjeta. Sin llave de Mercado Pago, el entorno de desarrollo abre una pasarela de prueba para aprobar, rechazar o dejar pendiente el pago.</p>
         <div class="field-group">
-          <label for="pay-email">Correo del dueño</label>
-          <input id="pay-email" type="email" bind:value={ownerEmail} autocomplete="email" required maxlength="120" />
+          <label for="pay-email">Correo del dueño (tu sesión)</label>
+          <input id="pay-email" type="email" value={cuenta.email} readonly />
+          <button type="button" class="link-cambiar" onclick={acSalir}>No soy yo: usar otra cuenta</button>
         </div>
         <div class="field-group">
           <label for="pay-owner">Nombre de quien administra</label>
@@ -661,6 +765,7 @@
         </button>
         <button type="button" class="btn-outline continue" onclick={editAgain} disabled={paying}>Volver a editar</button>
       </form>
+      {/if}
     </div>
   {:else}
     <div class="layout">
@@ -2185,6 +2290,9 @@
     box-shadow: none;
   }
   .custom textarea { min-height: 64px; resize: vertical; }
+  .pay-card form { display: flex; flex-direction: column; gap: 10px; }
+  .pay-card input[readonly] { opacity: 0.75; }
+  .link-cambiar { align-self: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
   
   .quote, .pay-card, .summary, .done {
     background: var(--surface);

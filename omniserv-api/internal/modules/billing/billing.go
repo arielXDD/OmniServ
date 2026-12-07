@@ -37,6 +37,9 @@ type Options struct {
 	DevMode       bool
 	Log           *zap.Logger
 	Mail          Mailer
+	// D.38: el pago solo se inicia desde "Mi cuenta" (POST /cuenta/pagar): el correo del
+	// dueño es el de la sesión. /billing/checkout responde 401.
+	RequireAccount bool
 }
 
 // Service es el checkout público y el alta del negocio al pagarse.
@@ -50,6 +53,8 @@ type Service struct {
 	devMode bool
 	log     *zap.Logger
 	mail    Mailer
+
+	requireAccount bool
 }
 
 func New(opt Options) *Service {
@@ -68,7 +73,7 @@ func New(opt Options) *Service {
 	return &Service{
 		store: opt.Store, gateway: opt.Gateway, secret: opt.WebhookSecret,
 		public: pub, pepper: opt.Pepper, sealKey: key, devMode: opt.DevMode,
-		log: log.Named("billing"), mail: opt.Mail,
+		log: log.Named("billing"), mail: opt.Mail, requireAccount: opt.RequireAccount,
 	}
 }
 
@@ -112,6 +117,9 @@ type checkoutRes struct {
 }
 
 func (s *Service) handleCheckout(c *echo.Context) error {
+	if s.requireAccount {
+		return echo.NewHTTPError(http.StatusUnauthorized, "inicia sesión en Mi cuenta para pagar")
+	}
 	var req checkoutReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")

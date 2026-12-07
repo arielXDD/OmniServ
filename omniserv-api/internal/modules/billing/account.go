@@ -60,6 +60,9 @@ type Account struct {
 	dev    bool
 	log    *zap.Logger
 
+	// D.38: pagar desde la sesión de "Mi cuenta" (EnableCheckout).
+	billing *Service
+
 	checker   *domainChecker
 	lookupTXT func(ctx context.Context, name string) ([]string, error)
 	dnsIP     string
@@ -99,6 +102,15 @@ func (a *Account) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	cg.GET("/perfil", a.handleProfile, readLim)
 	cg.PATCH("/perfil", a.handleRename, readLim)
 	cg.POST("/salir", a.handleLogout, readLim)
+	if a.billing != nil {
+		payLimit := 10
+		if a.dev {
+			payLimit = 200 // pago simulado: se prueba muchas veces seguidas
+		}
+		payLim := ratelimit.Middleware(rl, a.log, "cuenta_pagar",
+			ratelimit.Rule{Name: "ip", Limit: payLimit, Window: 15 * time.Minute, Key: ratelimit.ByIP})
+		cg.POST("/pagar", a.handlePay, payLim)
+	}
 	a.registerDomainRoutes(g, cg, rl)
 }
 
@@ -346,6 +358,45 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 	return c.JSON(http.StatusOK, map[string]any{
 		"email": email, "name": name, "created_at": since, "orders": orders,
 	})
+}
+
+// EnableCheckout permite pagar desde la sesión (D.38). Va antes de RegisterRoutes.
+func (a *Account) EnableCheckout(s *Service) { a.billing = s }
+
+// POST /cuenta/pagar — inicia el pago de un plan con la sesión de "Mi cuenta". El correo
+// del dueño del negocio es siempre el de la sesión: así el mismo correo entra después a
+// "Mi cuenta", al punto de venta y al .exe con un código, sin depender de una contraseña.
+func (a *Account) handlePay(c *echo.Context) error {
+	th, ok := a.tokenHash(c)
+	if !ok {
+		return echo.NewHTTPError(http.StatusUnauthorized, "inicia sesión para pagar")
+	}
+	var req checkoutReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
+	}
+	ctx := c.Request().Context()
+	var email, name string
+	err := a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT email, name FROM buyer_session($1)`, th).Scan(&email, &name)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		a.clearCookie(c)
+		return echo.NewHTTPError(http.StatusUnauthorized, "tu sesión venció: vuelve a entrar")
+	}
+	if err != nil {
+		a.log.Error("leer sesión para pagar", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo iniciar el pago")
+	}
+	req.Email = email
+	if strings.TrimSpace(req.OwnerName) == "" {
+		req.OwnerName = name
+	}
+	res, err := a.billing.Checkout(ctx, req)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusCreated, res)
 }
 
 func (a *Account) tokenHash(c *echo.Context) (string, bool) {
