@@ -2,10 +2,12 @@
   import type { Overview, Appointment, Shift, Tab } from '../lib/types';
   import { money, timeHm, payLabel, payClass, apptClass } from '../lib/format';
 
-  let { overview, appointments, shift, onGoto, onOpenShift }: {
+  // conAgenda: el plan incluye agenda (D.36: sin ella no se muestran citas en "Hoy").
+  let { overview, appointments, shift, conAgenda = true, onGoto, onOpenShift }: {
     overview: Overview | null;
     appointments: Appointment[];
     shift: Shift | null;
+    conAgenda?: boolean;
     onGoto: (t: Tab) => void;
     onOpenShift: () => void;
   } = $props();
@@ -69,6 +71,7 @@
       <strong>{money(todayTotal)}</strong>
       <span class="hint">{todayCount} ticket{todayCount === 1 ? '' : 's'}</span>
     </div>
+    {#if conAgenda}
     <div class="stat">
       <span class="lbl">Siguiente cita</span>
       {#if nextAppt}
@@ -79,6 +82,13 @@
         <span class="hint">Nada pendiente hoy</span>
       {/if}
     </div>
+    {:else}
+    <div class="stat">
+      <span class="lbl">Ventas del turno</span>
+      <strong>{r?.shift.open ? (r?.today_sales_count ?? 0) : '—'}</strong>
+      <span class="hint">{r?.shift.open ? 'tickets de hoy' : 'abre turno para cobrar'}</span>
+    </div>
+    {/if}
     <div class="stat">
       <span class="lbl">Caja (efectivo)</span>
       {#if r?.shift.open}
@@ -91,7 +101,8 @@
     </div>
   </section>
 
-  <section class="split">
+  <section class="split" class:sola={!conAgenda}>
+    {#if conAgenda}
     <div>
       <div class="row-head">
         <h3>Agenda de hoy</h3>
@@ -115,6 +126,7 @@
         {/each}
       {/if}
     </div>
+    {/if}
     <div>
       <div class="row-head">
         <h3>Últimos tickets</h3>
@@ -204,6 +216,7 @@
   .stat strong { display: block; font-size: 22px; font-weight: 800; font-family: var(--font-mono); }
   .hint { display: block; margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
   .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0; }
+  .split.sola { grid-template-columns: 1fr; }
   .split > div { padding-right: 28px; }
   .split > div + div { padding-left: 28px; padding-right: 0; border-left: 1px solid var(--divider-line); }
   h3 { font-size: 14px; font-weight: 800; }

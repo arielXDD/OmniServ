@@ -826,7 +826,9 @@
       <div class="brand">
         <div class="logo"><Sparkles size={18} color="#fff" /></div>
         <div>
-          <h1>{negocio || PLANTILLA || 'Tu negocio'}</h1>
+          <!-- En el navegador (que puede ser compartido) no se muestra el último negocio que entró,
+               salvo que esta caja esté activada con código; en el .exe sí (es la caja del negocio). -->
+          <h1>{terminal?.tenant_name || terminalGuardada()?.tenant_name || (isTauriEnvironment() ? negocio : '') || PLANTILLA || 'Tu negocio'}</h1>
           <p>Punto de venta y gestión · con OmniServ</p>
         </div>
       </div>
@@ -1076,7 +1078,7 @@
         {#if !dataReady}
           <SectionSkeleton kind={tab} />
         {:else if tab === 'inicio'}
-          <Inicio {overview} {appointments} {shift} onGoto={(t) => (tab = t)} onOpenShift={askOpenShift} />
+          <Inicio {overview} {appointments} {shift} conAgenda={hasMod('agenda')} onGoto={(t) => (tab = t)} onOpenShift={askOpenShift} />
         {:else if tab === 'pos'}
           <Pos
             {catalog}

@@ -29,6 +29,10 @@ var scaleTiers = map[string]scaleTier{
 	"empresa":     {id: "empresa", monthlyCents: 1499_00, users: 10, branches: 5, tenantPlan: "enterprise"},
 }
 
+var scaleTierNames = map[string]string{
+	"alacarta": "A la carta", "emprendedor": "Emprendedor", "estandar": "Estándar", "pro": "Negocio Pro", "empresa": "Empresa",
+}
+
 // offeringCents es el precio mensual de cada servicio del cotizador.
 var offeringCents = map[string]int{
 	"caja": 349_00, "inventario": 299_00, "compras": 199_00, "agenda": 149_00,
@@ -73,6 +77,8 @@ type QuoteInput struct {
 type Quote struct {
 	Input       QuoteInput
 	DueCents    int
+	// MonthlyCents: el plan al mes, sin IVA ni descuento anual (lo que ve el negocio en la app, D.36).
+	MonthlyCents int
 	TenantPlan  string
 	CoreModules []string
 	// WebModules son funciones solo del negocio (sitio y tienda en línea): van a
@@ -157,14 +163,22 @@ func buildQuote(in QuoteInput) (Quote, bool) {
 	}
 
 	return Quote{
-		Input:       in,
-		DueCents:    due,
-		TenantPlan:  tier.tenantPlan,
-		CoreModules: coreModules(seen),
-		WebModules:  webModules(seen),
-		Template:    template,
+		Input:        in,
+		DueCents:     due,
+		MonthlyCents: monthly,
+		TenantPlan:   tier.tenantPlan,
+		CoreModules:  coreModules(seen),
+		WebModules:   webModules(seen),
+		Template:     template,
 	}, true
 }
+
+// PlanQuote recalcula el plan contratado (lo usa "Más funciones" para mostrar lo que paga
+// el negocio, D.36). ok es false si el plan guardado ya no cotiza.
+func PlanQuote(in QuoteInput) (Quote, bool) { return buildQuote(in) }
+
+// ScaleTierName es el nombre visible del nivel ("Estándar"); "" si no existe.
+func ScaleTierName(id string) string { return scaleTierNames[id] }
 
 // coreModules traduce los servicios del cotizador a los módulos que entiende
 // la app (pos, agenda, crm, inventory). Siempre incluye pos.

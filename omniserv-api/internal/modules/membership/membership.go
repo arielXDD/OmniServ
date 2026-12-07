@@ -97,6 +97,12 @@ type MembershipView struct {
 	TaxRate            float64       `json:"tax_rate"`
 	CanManage          bool          `json:"can_manage"`
 	DevPayment         bool          `json:"dev_payment"`
+	// D.36: el plan que se contrató en la web (escala, usuarios, sucursales y todos los
+	// servicios, no solo las funciones de la app), al mes y sin IVA. 0 si el negocio no
+	// se dio de alta por la web (p. ej. la demo).
+	PlanMonthlyCents int    `json:"plan_monthly_cents"`
+	PlanName         string `json:"plan_name,omitempty"`
+	PlanBilling      string `json:"plan_billing,omitempty"`
 }
 
 var (
@@ -150,7 +156,50 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, tenantID string) (Members
 	if err := rows.Err(); err != nil {
 		return MembershipView{}, err
 	}
-	return BuildView(normalize(mods), pending), nil
+	v := BuildView(normalize(mods), pending)
+	if err := addContractedPlan(ctx, tx, tenantID, &v); err != nil {
+		return MembershipView{}, err
+	}
+	return v, nil
+}
+
+// addContractedPlan lee lo que se guardó al pagar (tenant_settings.branding, migración 020)
+// y recalcula el plan con el mismo cotizador del cobro.
+func addContractedPlan(ctx context.Context, tx pgx.Tx, tenantID string, v *MembershipView) error {
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT branding FROM tenant_settings WHERE tenant_id = $1`, tenantID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) || raw == nil {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var b struct {
+		Services []string `json:"services"`
+		Scale    string   `json:"scale"`
+		Users    int      `json:"users"`
+		Branches int      `json:"branches"`
+		Vertical *string  `json:"vertical"`
+		Billing  string   `json:"billing"`
+	}
+	if json.Unmarshal(raw, &b) != nil || b.Scale == "" {
+		return nil
+	}
+	vertical := ""
+	if b.Vertical != nil {
+		vertical = *b.Vertical
+	}
+	q, ok := billing.PlanQuote(billing.QuoteInput{
+		Billing: b.Billing, ScaleTier: b.Scale, Users: b.Users, Branches: b.Branches,
+		ServiceIDs: b.Services, VerticalID: vertical,
+	})
+	if !ok {
+		return nil
+	}
+	v.PlanMonthlyCents = q.MonthlyCents
+	v.PlanName = billing.ScaleTierName(b.Scale)
+	v.PlanBilling = b.Billing
+	return nil
 }
 
 // normalize pasa los nombres viejos (caja, citas, clientes…) a los módulos de la app.

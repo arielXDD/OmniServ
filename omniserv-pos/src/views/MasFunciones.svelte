@@ -14,7 +14,7 @@
   } = $props();
 
   type Feature = { id: string; name: string; description: string; monthly_cents: number; active: boolean; request_id?: string };
-  type Membership = { modules: string[]; features: Feature[]; active_monthly_cents: number; tax_rate: number; can_manage: boolean; dev_payment: boolean };
+  type Membership = { modules: string[]; features: Feature[]; active_monthly_cents: number; tax_rate: number; can_manage: boolean; dev_payment: boolean; plan_monthly_cents?: number; plan_name?: string; plan_billing?: string };
 
   let m = $state<Membership | null>(null);
   let error = $state('');
@@ -98,7 +98,16 @@
   {:else}
     <div class="resumen">
       {#if plantilla}<p class="muted chico">Tu plantilla: {plantilla}</p>{/if}
-      <h3>Membresía actual: {pesos(m.active_monthly_cents)}/mes</h3>
+      {#if m.plan_monthly_cents}
+        <!-- D.36: lo que se contrató en la web (escala, usuarios, sucursales y todos los servicios). -->
+        <h3>Tu plan{m.plan_name ? ` ${m.plan_name}` : ''}: {pesos(m.plan_monthly_cents)}/mes + IVA</h3>
+        <p class="muted chico">
+          {m.plan_billing === 'annual' ? 'Pagas al año con 15 % de descuento. ' : ''}Incluye la escala (usuarios y sucursales) y todos
+          los servicios que elegiste. De eso, las funciones de esta app suman {pesos(m.active_monthly_cents)}/mes.
+        </p>
+      {:else}
+        <h3>Funciones de la app: {pesos(m.active_monthly_cents)}/mes</h3>
+      {/if}
       <p class="muted chico">Precios sin IVA ({Math.round(m.tax_rate * 100)}%). Las secciones de la app se muestran según las funciones de tu membresía.</p>
       {#if !m.can_manage}<p class="aviso">Solo el dueño del negocio puede agregar o quitar funciones.</p>{/if}
     </div>
@@ -141,8 +150,9 @@
     </section>
 
     {#if selected.length}
+      {@const base = m.plan_monthly_cents || m.active_monthly_cents}
       <div class="barra">
-        <span>Tu membresía pasa de <b>{pesos(m.active_monthly_cents)}</b> a <b>{pesos(m.active_monthly_cents + selCents)}</b> al mes</span>
+        <span>Tu {m.plan_monthly_cents ? 'plan' : 'membresía'} pasa de <b>{pesos(base)}</b> a <b>{pesos(base + selCents)}</b> al mes</span>
         <button type="button" class="btn-solid" disabled={busy} onclick={agregar}>Agregar a mi membresía (+{pesos(selCents)}/mes)</button>
       </div>
     {/if}
