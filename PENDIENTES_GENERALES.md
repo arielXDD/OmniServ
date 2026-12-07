@@ -113,7 +113,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.30: modo presentación (`demo.ps1 -Presentacion`, con `-Tunel` para el celular por HTTPS).
 - [x] D.31: el escaparate pagado se activa al contratar (antes el cliente no podía publicar su sitio).
 - [x] D.32: POS legible en el celular (barra superior y ticket abajo).
-- [ ] D.33: decidir si el precio del catálogo incluye IVA y unificar cálculo, ticket y tienda (hoy $199 se cobra $230.84).
+- [ ] D.33: precio e IVA (hoy $199 se cobra $230.84): por decisión del usuario se deja como está.
 - [ ] D.34: folio del ticket consecutivo por negocio (hoy es global).
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
