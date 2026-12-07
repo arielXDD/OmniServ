@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Role } from '../lib/types';
 
-  // Manual de usuario del POS (D.21). Mismo contenido en la app de Windows y en el navegador;
+  // Manual de usuario del POS (D.21; flujo de clave y PIN en D.39). Mismo contenido en la app de Windows y en el navegador;
   // se puede imprimir o guardar en PDF. Los textos repiten los nombres de los botones tal como
   // aparecen en pantalla: si cambia un botón, actualiza aquí también.
   let { role, terminal = false }: { role: Role; terminal?: boolean } = $props();
@@ -20,37 +20,70 @@
 
   const secciones: Seccion[] = [
     {
-      id: 'instalar',
-      titulo: 'Instalar la caja en Windows',
+      id: 'contratar',
+      titulo: 'Contratar tu plan y recibir tu clave',
+      roles: ['owner'],
       pasos: [
-        'Abre el instalador «OmniServ POS_…_x64-setup.exe». No pide permisos de administrador.',
+        'En el sitio de OmniServ toca «Arma tu plan». Antes de ver los planes entras a tu cuenta del sitio («Mi cuenta») con tu correo y tu contraseña; si no tienes, toca «¿No tienes cuenta? Créala aquí»: nombre, correo y contraseña, y confirmas tu correo con un código de 6 dígitos.',
+        'Elige el tamaño y las funciones de tu plan y toca «Continuar al pago».',
+        'Crea la cuenta de tu negocio: correo del negocio (puede ser el mismo u otro), tu nombre, el nombre del negocio y una contraseña (dos veces). Paga.',
+        'Al terminar ves tu clave de activación (OMNI-XXXX-XXXX-XXXX). Guárdala: con ella arrancas el punto de venta en cada computadora y teléfono.',
+      ],
+      notas: [
+        'Son dos cuentas distintas: la cuenta del sitio («Mi cuenta», donde ves tus planes, descargas y claves) y la cuenta del negocio (con la que entras como dueño al punto de venta).',
+        'Si pierdes la clave, entra a «Mi cuenta» y toca «Generar una clave nueva». La anterior deja de servir; los equipos ya activados siguen funcionando.',
+        'Cada clave sirve para tantos equipos como permita tu plan.',
+      ],
+    },
+    {
+      id: 'instalar',
+      titulo: 'Instalar el punto de venta',
+      pasos: [
+        'En Windows: descarga el instalador de tu plantilla desde «Mi cuenta» o «Descargas» (por ejemplo «OmniServ-mostrador-setup.exe») y ábrelo. No pide permisos de administrador.',
         'Si Windows muestra «Windows protegió su PC», toca «Más información» y luego «Ejecutar de todas formas».',
-        'Al terminar, abre «OmniServ POS» desde el menú Inicio o el acceso directo del escritorio.',
-        'También puedes usar el POS desde el navegador (Chrome o Edge) e instalarlo como app con el botón «Instalar» de la barra de direcciones.',
+        'Al terminar, abre la app (por ejemplo «OmniServ Mostrador») desde el menú Inicio o el acceso directo del escritorio.',
+        'También puedes usarlo en el navegador (Chrome o Edge) desde «Entrar a mi negocio» en «Mi cuenta», e instalarlo como app con el botón «Instalar» de la barra de direcciones.',
+      ],
+    },
+    {
+      id: 'activar',
+      titulo: 'Activar esta computadora con tu clave (una sola vez)',
+      pasos: [
+        'La primera vez, el punto de venta pide tu clave de activación.',
+        'Escribe la clave en «Clave de activación», ponle nombre a la caja en «Nombre de esta caja» (por ejemplo «Caja principal») y toca «Activar esta computadora».',
+        'Listo: la computadora queda guardada con tu negocio, tu plan y tu personalización. No vuelve a pedir la clave, aunque la cierres o la apagues.',
+      ],
+      notas: [
+        'Para activar se necesita internet.',
+        'Si vendes o regalas la computadora, en la pantalla de entrada toca «Olvidar la activación de esta computadora» y, desde otra caja, desvincúlala en «Ajustes» → «Dispositivos».',
       ],
     },
     {
       id: 'entrar',
-      titulo: 'Iniciar sesión',
+      titulo: 'Entrar: ¿Quién eres? y tu PIN',
       pasos: [
-        'Escribe tu correo y tu contraseña y toca «Iniciar sesión».',
-        'Si tu cuenta tiene verificación en dos pasos (suele ser obligatoria para dueños y administradores), te pide el código de 6 dígitos de tu app de autenticación (Google Authenticator, Microsoft Authenticator…). La primera vez muestra la clave para darla de alta.',
-        'Para salir, toca «Cerrar sesión» abajo a la izquierda.',
+        'Al abrir aparece «¿Quién va a usarla?» con las personas del negocio. Toca tu nombre.',
+        'Escribe tu PIN y toca «Entrar».',
+        'El dueño, la primera vez, ve «crear PIN» junto a su nombre: escribe un PIN de 4 a 8 dígitos, repítelo y toca «Guardar PIN y entrar». Ese PIN también sirve en los teléfonos del negocio.',
+        'Para salir, toca «Cerrar sesión» abajo a la izquierda; la caja vuelve a «¿Quién va a usarla?».',
       ],
-      notas: ['Para iniciar sesión se necesita internet.'],
+      notas: [
+        'Quien diga «sin PIN» todavía no puede entrar en esa caja: el dueño le pone uno en «Ajustes» → «Usuarios» («PIN de la app»).',
+        'El dueño también puede entrar con «Entrar con mi contraseña» (correo y contraseña de la cuenta del negocio) o con «Entrar con un código a mi correo», por ejemplo en una computadora que no está activada.',
+        'Si la cuenta tiene verificación en dos pasos (suele ser obligatoria para dueños y administradores) y entras con contraseña, te pide el código de 6 dígitos de tu app de autenticación (Google Authenticator, Microsoft Authenticator…).',
+      ],
     },
     {
       id: 'terminal',
-      titulo: 'Vincular esta computadora como caja',
+      titulo: 'Vincular la caja para cobrar sin internet',
       roles: GESTION,
       pasos: [
-        'Entra a «Ajustes» y baja a «Dispositivos».',
-        'Escribe un nombre (por ejemplo «Caja principal») y toca «Generar pairing». Aparece un código de 8 caracteres que dura 15 minutos.',
-        'Sube a «Esta terminal», escribe ese código y toca «Vincular esta terminal».',
+        'Entra a «Ajustes» y baja a «Esta terminal».',
+        'Si dice «Sin vincular», escribe un nombre (por ejemplo «Caja principal») y toca «Vincular esta terminal en un paso».',
         'La sesión se cierra sola: vuelve a entrar. Desde ahí, «Esta terminal» dice «Vinculada».',
       ],
       notas: [
-        'Hazlo una vez en cada computadora que cobra. Sin vincular, las ventas hechas sin internet no se pueden enviar.',
+        'Sin vincular, las ventas hechas sin internet no se pueden enviar.',
         'Para dar de baja una computadora perdida o vendida, toca «Desvincular» en «Dispositivos».',
       ],
     },
@@ -143,7 +176,7 @@
       pasos: [
         'En «Ajustes» → «Negocio» cambias nombre, RFC, razón social, zona horaria, moneda y el tope de descuento.',
         'En «Usuarios» das de alta empleados con nombre, correo, contraseña (8 caracteres o más) y rol: Cajero cobra; Administrador gestiona; Técnico y Solo agenda trabajan con citas.',
-        '«PIN de la app» es el PIN con el que cada empleado entra en los teléfonos del negocio.',
+        '«PIN de la app» es el PIN con el que cada persona entra en «¿Quién va a usarla?» de las cajas activadas y en los teléfonos del negocio.',
       ],
     },
     {
@@ -167,10 +200,12 @@
       titulo: 'Problemas comunes',
       notas: [
         '«Sin conexión: para iniciar sesión necesitas internet»: revisa el wifi o el cable y vuelve a intentar.',
+        'La caja vuelve a pedir la clave de activación: alguien tocó «Olvidar la activación». Escribe la clave otra vez; si ya no tiene lugares, genera una nueva en «Mi cuenta» del sitio.',
+        'Olvidaste tu PIN: pide al dueño que te ponga uno nuevo en «Usuarios».',
         '«Abre un turno de caja primero»: toca «Abrir turno».',
         '«Sincronizadas 0 de n» con un error de dispositivo: la computadora no está vinculada o fue desvinculada. Vuelve a vincularla en «Ajustes».',
         'El ticket no imprime: revisa que la impresora esté encendida y elegida como predeterminada en Windows.',
-        'Olvidaste la contraseña: pide al dueño que te dé una nueva en «Usuarios».',
+        'El dueño olvidó la contraseña del negocio: en «Entrar con mi contraseña» toca «¿Olvidaste tu contraseña?» y pone una nueva con un código a su correo. La de «Mi cuenta» del sitio se cambia con «Olvidé mi contraseña».',
       ],
     },
   ];

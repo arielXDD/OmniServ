@@ -33,26 +33,31 @@ const _comunes = [
     'Con esta app cobras, ves tus citas y revisas tu negocio desde el celular.',
     'Esta guía dura un minuto. Desliza hacia la izquierda o toca "Siguiente".',
   ]),
-  _Page(Icons.login, '1. Entra a tu negocio', [
-    'Si eres el dueño: toca "Soy dueño: entrar con correo" y escribe tu correo y contraseña.',
-    'Si eres empleado: escribe o escanea el código que te dio el dueño. Después solo pones tu PIN personal.',
+  _Page(Icons.key_outlined, '1. Activa el teléfono con tu clave', [
+    'La primera vez escribe o escanea la clave de activación (OMNI-XXXX-XXXX-XXXX). El dueño la recibió al pagar su plan y la ve en "Mi cuenta" del sitio.',
+    'El teléfono descarga tu negocio y queda activado: no vuelve a pedir la clave.',
   ]),
-  _Page(Icons.point_of_sale, '2. Cobra en 3 toques', [
+  _Page(Icons.login, '2. Entra con tu PIN', [
+    'En "¿Quién usa el teléfono?" toca tu nombre y escribe tu PIN. Funciona aunque no haya señal.',
+    'Si nadie tiene PIN todavía, el dueño toca "Soy el dueño: crear mi PIN" (necesita internet). Es el mismo PIN que en la computadora.',
+    'El PIN de los empleados lo pone el dueño en Ajustes → Usuarios. El dueño también puede entrar con el correo y la contraseña de su negocio ("Soy dueño: entrar con correo").',
+  ]),
+  _Page(Icons.point_of_sale, '3. Cobra en 3 toques', [
     'Abre la pestaña "Cobrar". La primera vez del día te pide abrir la caja con el efectivo inicial.',
     'Toca los productos para agregarlos. Usa + y − para cambiar la cantidad.',
     'Elige cómo pagó el cliente: Efectivo, Tarjeta o Transferencia.',
   ]),
-  _Page(Icons.qr_code_2, '3. Cobra por transferencia con QR', [
+  _Page(Icons.qr_code_2, '4. Cobra por transferencia con QR', [
     'Al tocar "Transferencia" aparece un código QR con tu CLABE y el nombre del titular.',
     'El cliente lo escanea con su cámara y copia los datos en su app del banco.',
     'Cuando veas el depósito, toca "Ya la recibí". El dueño registra la CLABE en Más → Cobro por transferencia.',
   ]),
-  _Page(Icons.calendar_today, '4. Tu día y tus citas', [
+  _Page(Icons.calendar_today, '5. Tu día y tus citas', [
     '"Hoy" te muestra lo vendido, la caja y lo que falta por hacer.',
     '"Agenda" muestra las citas. Desde cada cita puedes confirmarla, marcarla como completada o cancelarla.',
     'En "Más" están los clientes, el inventario, los reportes y los ajustes.',
   ]),
-  _Page(Icons.cloud_off_outlined, '5. Sin internet también funciona', [
+  _Page(Icons.cloud_off_outlined, '6. Sin internet también funciona', [
     'Si se va la señal, las ventas se guardan en el teléfono y se envían solas cuando vuelve.',
     'En el teléfono de un empleado, el botón de sincronizar (flechas en círculo) las envía en ese momento.',
   ]),

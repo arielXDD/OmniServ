@@ -164,8 +164,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Escribe el código que generó el dueño del negocio en el panel web '
-                        '(Configuración → Códigos de activación). Se descargarán solo los módulos contratados.',
+                        'Escribe la clave de activación que recibiste al pagar tu plan (la ves en "Mi cuenta" del sitio) '
+                        'o un código que generó el dueño en Ajustes. Se descargarán solo los módulos contratados.',
                         style: TextStyle(
                           fontSize: 13,
                           color: OmniColors.secondary,
