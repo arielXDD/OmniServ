@@ -147,6 +147,22 @@
       ],
     },
     {
+      id: 'funciones',
+      titulo: 'Agregar o quitar funciones (Más funciones)',
+      roles: GESTION,
+      pasos: [
+        'Entra a «Más funciones». Arriba ves cuánto pagas al mes y abajo, en «En tu membresía», cada función con su precio.',
+        'Para agregar una, márcala en «Agrega más funciones». Abajo aparece cuánto pasará a costar tu membresía; toca «Agregar a mi membresía».',
+        'La función se activa cuando se confirma el pago; mientras tanto dice «Pendiente de pago». Puedes cancelar la solicitud.',
+        'Para quitar una, toca «Quitar» y confirma: la sección deja de verse y la membresía baja ese precio.',
+      ],
+      notas: [
+        'Solo el dueño puede agregar o quitar funciones; el administrador las ve.',
+        'Quitar una función no borra sus datos: si la vuelves a agregar, siguen ahí.',
+        'Los precios son mensuales y sin IVA.',
+      ],
+    },
+    {
       id: 'problemas',
       titulo: 'Problemas comunes',
       notas: [

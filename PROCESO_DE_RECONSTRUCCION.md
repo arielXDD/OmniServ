@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-06 (QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (Más funciones en el POS: D.23 ✅, D.24 en curso; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 10 / 22 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 11 / 24 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -218,6 +218,8 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.20 | POS sin internet desde cero: hoy, si se recarga o se abre sin red, la sesión no se puede renovar (la da el servidor) y pide login. Falta decidir cómo abrir una sesión local limitada (p. ej. con el PIN del empleado en una terminal vinculada) y guardar catálogo y turno en el dispositivo (en Tauri el catálogo ya se guarda en SQLite, pero nunca se lee) | ❌ |
 | D.21 | Manual de usuario en el POS (Windows y web): "Ayuda y manual" en la barra lateral para todos los roles (`views/Ayuda.svelte`), 12 secciones según el rol (instalación, sesión, vincular terminal, caja, cobro, transferencia con QR, cuentas, sin internet, agenda, gestión, ajustes, problemas comunes) con opción de ver todas; "Imprimir o guardar en PDF" imprime solo el manual. PDF en `doc/Manual_de_usuario_OmniServ_POS.pdf`. Probado en el navegador y en el `.exe` | ✅ |
 | D.22 | Apps por plantilla que cobran (Salón, Restaurante, Mostrador): al elegir "Transferencia" muestran el QR con la CLABE y el titular (mismo texto que el POS y la APK), "Copiar CLABE", selector si hay varias cuentas y "Editar cuentas" para agregar, editar y quitar hasta 10 (CLABE de 18 números, titular opcional de 80). Se guardan en el dispositivo (`localStorage`, compartidas entre plantillas) porque estas apps no tienen servidor; arrancan con una cuenta de ejemplo marcada como tal. Funciona sin internet. Probado en las tres | ✅ |
+| D.23 | POS (Windows y web): "Más funciones" en Gestión, como en el teléfono (D.15) y con la misma API (`/tenant/membership`): membresía actual y precio de cada función, marcar las que se agregan con el nuevo total, pago simulado en desarrollo ("Pendiente de pago" si no se aprueba, con cancelar), y "Quitar" con confirmación. Tras cada cambio renueva la sesión y las secciones del menú se recalculan; sección nueva en el manual. Probado: quitar Inventario ($946 → $647, la sección desaparece) y volver a agregarlo con pago simulado | ✅ |
+| D.24 | Un `.exe` por plantilla como la APK de Android (Salón, Restaurante, Mostrador, Inventario): cada uno abre las pantallas de su plantilla, con su nombre, ícono y colores, sin internet, y "Mi plan" lleva al negocio real (POS). Descarga por plantilla en la web | 🔧 |
 
 ---
 
@@ -1481,6 +1483,15 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Las cuentas de estas apps son del dispositivo; las del POS y la APK viven en el servidor. Si algún día las apps por plantilla se conectan a la API, deben leer `payment_accounts`.
 
 **Commit:** `feat(web): QR de transferencia con varias cuentas en las apps por plantilla`
+
+### 2026-12-06 — Más funciones en el POS y un `.exe` por plantilla
+
+**Plan de la sesión** (pedido del jefe de proyecto: "funciones separadas que se puedan agregar o quitar, y una sección con más funciones y el precio a sumar a la membresía"; instaladores de Windows "como en Android"): D.23 y D.24.
+
+**Hecho (D.23)**
+- `views/MasFunciones.svelte`: misma lógica y textos que `mas_funciones_screen.dart` (membresía actual, "En tu membresía" con "Quitar", "Agrega más funciones" con casillas y barra "Tu membresía pasa de … a …", "Pago simulado" con "Aprobar pago" / "Dejar pendiente", "Pendiente de pago" con "Pagar" y "Cancelar solicitud"). Solo el dueño puede cambiar (`can_manage`).
+- `App.svelte`: "Más funciones" en el menú de Gestión; tras cada cambio `tryRefresh()` + `loadAll()` para que el token y el menú traigan los módulos nuevos. Manual: sección "Agregar o quitar funciones".
+- Verificado: `pnpm check` 0 errores; Playwright contra la API local (quitar y volver a agregar Inventario, el menú cambia y la sección abre sin error).
 
 ## 7. Cómo verificar cada fase
 

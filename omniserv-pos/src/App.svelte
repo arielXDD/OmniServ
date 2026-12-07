@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import {
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
-    LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy,
+    LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy, PackagePlus,
   } from 'lucide-svelte';
   import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, enrollThisDevice, sessionHasDevice } from './lib/api';
   import type { LoginResponse, MFASetup } from './lib/types';
@@ -20,6 +20,7 @@
   import Reportes from './views/Reportes.svelte';
   import Config from './views/Config.svelte';
   import Ayuda from './views/Ayuda.svelte';
+  import MasFunciones from './views/MasFunciones.svelte';
   // Vistas pesadas fuera del paquete inicial: se descargan al abrirlas.
   const loadTienda = () => import('./views/TiendaCliente.svelte');
   const loadSitio = () => import('./views/SitioWeb.svelte');
@@ -561,6 +562,12 @@
     }
   }
 
+  /** Tras agregar o quitar una función (D.23): el token nuevo trae los módulos y las secciones se recalculan. */
+  async function membershipChanged() {
+    await tryRefresh();
+    await loadAll();
+  }
+
   const canCharge = $derived(user?.role === 'owner' || user?.role === 'admin' || user?.role === 'cajero');
   const showMgmt = $derived(user?.role === 'owner' || user?.role === 'admin');
   const navOps = $derived((() => {
@@ -576,6 +583,7 @@
     if (hasMod('inventory')) items.push({ id: 'inventario', label: 'Inventario' });
     items.push({ id: 'reportes', label: 'Reportes' });
     if (hasMod('escaparate')) items.push({ id: 'sitio', label: 'Sitio web' });
+    items.push({ id: 'funciones', label: 'Más funciones' });
     items.push({ id: 'config', label: 'Ajustes' });
     return items;
   })());
@@ -677,6 +685,7 @@
                 {:else if n.id === 'clientes'}<Users size={17} />
                 {:else if n.id === 'inventario'}<Package size={17} />
                 {:else if n.id === 'config'}<Settings size={17} />
+                {:else if n.id === 'funciones'}<PackagePlus size={17} />
                 {:else if n.id === 'sitio'}<Globe size={17} />
                 {:else}<BarChart2 size={17} />{/if}
                 {n.label}
@@ -712,7 +721,7 @@
       {#if tab !== 'pos'}
         <header>
           <div>
-            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : tab === 'sitio' ? 'Sitio web' : tab === 'ayuda' ? 'Ayuda' : 'Reportes'}</h2>
+            <h2>{tab === 'inicio' ? 'Operación de hoy' : tab === 'citas' ? 'Agenda' : tab === 'clientes' ? 'Clientes' : tab === 'inventario' ? 'Inventario' : tab === 'config' ? 'Ajustes' : tab === 'sitio' ? 'Sitio web' : tab === 'ayuda' ? 'Ayuda' : tab === 'funciones' ? 'Más funciones' : 'Reportes'}</h2>
             <p>{user.full_name} · {shift ? 'turno abierto' : 'sin turno'}</p>
           </div>
           <div class="hdr-actions">
@@ -777,6 +786,8 @@
               onClosePortal={() => (tab = 'inicio')}
             />
           {/await}
+        {:else if tab === 'funciones'}
+          <MasFunciones {notify} onChanged={membershipChanged} />
         {:else if tab === 'ayuda'}
           <Ayuda role={user.role} terminal={NativePOS.isNative()} />
         {/if}
