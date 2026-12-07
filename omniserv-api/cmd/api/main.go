@@ -123,6 +123,13 @@ func main() {
 	if err != nil {
 		log.Fatal("error inicializando módulo auth", zap.Error(err))
 	}
+	// D.35: entrar al POS con un código al correo (el mismo SMTP de "Mi cuenta"; sin SMTP,
+	// en desarrollo el código vuelve en la respuesta y en producción la ruta responde 503).
+	if m := billing.MailerFromEnv(); m != nil {
+		authSvc.EnableLoginCodes(m, cfg.App.IsDevelopment())
+	} else {
+		authSvc.EnableLoginCodes(nil, cfg.App.IsDevelopment())
+	}
 	authSvc.RegisterRoutes(api, limiter)
 
 	// Módulo: POS

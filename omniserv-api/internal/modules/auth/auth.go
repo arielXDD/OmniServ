@@ -36,6 +36,10 @@ type Service struct {
 	rl         ratelimit.Limiter
 	box        *secretbox.Box
 	mfaRoles   map[string]bool
+	// Entrar con código al correo (D.35): llave del HMAC, correo y modo desarrollo.
+	codeKey  []byte
+	codeMail CodeMailer
+	codeDev  bool
 }
 
 // NewService crea el servicio de auth cargando las claves RSA desde disco.
@@ -81,6 +85,7 @@ func NewService(pool *db.Pool, cfg *config.JWTConfig, encryptKey string, log *za
 		log:        log,
 		box:        box,
 		mfaRoles:   mfaRoles,
+		codeKey:    []byte("pos-codigo:" + encryptKey),
 	}, nil
 }
 
@@ -185,6 +190,14 @@ func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	enrollLimit := lim("enroll", byIP(10, 15*time.Minute), byUser(10, 15*time.Minute))
 
 	g.POST("/auth/login", s.handleLogin, loginLimit)
+	// D.35: entrar o poner contraseña con un código al correo (mismos límites que "Mi cuenta").
+	codeAskLimit := lim("codigo_pedir", byIP(10, 15*time.Minute),
+		ratelimit.Rule{Name: "cuenta", Limit: 5, Window: time.Hour, Key: ratelimit.ByJSONField("email")})
+	codeUseLimit := lim("codigo_usar", byIP(30, 15*time.Minute),
+		ratelimit.Rule{Name: "cuenta", Limit: 10, Window: 15 * time.Minute, Key: ratelimit.ByJSONField("email")})
+	g.POST("/auth/login/codigo/pedir", s.handleRequestLoginCode, codeAskLimit)
+	g.POST("/auth/login/codigo", s.handleLoginWithCode, codeUseLimit)
+	g.POST("/auth/password/codigo", s.handlePasswordWithCode, codeUseLimit)
 	g.POST("/auth/login/mfa", s.handleLoginMFA, mfaLimit)
 	// Alta obligatoria de MFA durante el login (roles de MFA_REQUIRED_ROLES).
 	g.POST("/auth/login/mfa/setup", s.handleLoginMFASetup, mfaLimit)
@@ -264,6 +277,23 @@ func (s *Service) handleLogin(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "credenciales inválidas")
 	}
 
+	return s.finishLogin(c, ctx, loginUser{
+		ID: userID, TenantID: tenantID, Name: name, Role: role, Modules: modules, MFAEnabled: mfaEnabled,
+	}, req.Audience, req.DeviceID, "password")
+}
+
+// loginUser es lo que devuelve auth_lookup_user, ya autenticado por contraseña o por código.
+type loginUser struct {
+	ID, TenantID, Name, Role string
+	Modules                  []string
+	MFAEnabled               bool
+}
+
+// finishLogin: comprobaciones comunes después de validar la contraseña o el código al
+// correo (D.35): terminal vinculada, verificación en dos pasos y emisión de la sesión.
+func (s *Service) finishLogin(c *echo.Context, ctx context.Context, u loginUser, audience, deviceID, method string) error {
+	userID, tenantID, name, role, modules, mfaEnabled := u.ID, u.TenantID, u.Name, u.Role, u.Modules, u.MFAEnabled
+	req := struct{ Audience, DeviceID string }{audience, deviceID}
 	// Si el cliente declara un dispositivo, debe estar enrolado y activo en su tenant:
 	// el claim "did" es la identidad del dispositivo para sync y PIN.
 	if req.DeviceID != "" {
@@ -302,6 +332,7 @@ func (s *Service) handleLogin(c *echo.Context) error {
 		"auth.login", "user", userID, map[string]interface{}{
 			"ip":       c.RealIP(),
 			"audience": req.Audience,
+			"metodo":   method,
 		}, "info")
 	return s.respondLogin(c, ctx, userID, tenantID, name, role, req.Audience, req.DeviceID, modules)
 }

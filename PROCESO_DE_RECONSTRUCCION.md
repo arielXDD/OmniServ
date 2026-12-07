@@ -230,6 +230,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.32 | POS en el celular (PWA en `/negocio/`): el menú lateral ocupaba media pantalla. En pantallas de hasta 760 px pasa a una barra superior que se desliza y Cobrar apila productos y ticket. Verificado con Playwright (iPhone 13, sin desbordar 390 px) | ✅ |
 | D.33 | Precio e IVA: el producto muestra $199 y se cobra $230.84 porque `salecalc` suma el IVA encima del precio, mientras la tienda en línea dice "IVA incluido" y el ticket imprime "IVA INCLUIDO". Decidir si el precio del catálogo incluye IVA (lo normal en México) y unificar cálculo, ticket (API y móvil) y tienda — decisión del usuario (2026-12-06): se deja como está, sin cambios | ⏸️ |
 | D.34 | El folio del ticket sale de una secuencia global (`ticket_number_seq`): un negocio nuevo empieza en #7. Debe ser consecutivo por negocio — Es la misma tarea que QA.6, resuelta ahí | ✅ |
+| D.35 | Entrar al negocio sin la contraseña temporal: hoy solo se muestra una vez al pagar y no hay cómo recuperarla, así que quien la pierde no puede entrar al POS ni al `.exe` ("Mi cuenta" entra con código, pero es otro acceso). Entrar con un código al correo en el POS y el `.exe` (misma verificación en dos pasos y terminal), "¿Olvidaste tu contraseña?" y "Cambiar mi contraseña" con código | 🔧 |
 
 ---
 
@@ -1601,6 +1602,10 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - `omniserv-servicios` no tenía dependencias instaladas; se compiló con `vite build` (pnpm 11 bloquea el script de esbuild; no se versionó el lockfile que generó).
 
 **Commit:** `feat(web,api): folio por negocio, página de descargas y sin tarjeta de prueba`
+
+### 2026-12-07 — Entrar al negocio sin depender de la contraseña temporal y las tres apps (web, APK, `.exe`)
+
+**Plan de la sesión:** D.35 (nueva: entrar al POS y al `.exe` con un código al correo, "¿Olvidaste tu contraseña?" y cambiar contraseña con código; el dueño que pagó en el sitio nunca queda fuera ni tiene que pagar otra vez), D.14 (compilar las APK de prueba por plantilla y ofrecerlas en Descargas y en la entrega del plan), recompilar los `.exe` y el modo presentación, y ensayo como cliente nuevo con las tres opciones.
 
 ## 7. Cómo verificar cada fase
 
