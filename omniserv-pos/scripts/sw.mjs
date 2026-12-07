@@ -45,7 +45,9 @@ const BASE = '${base}';
 const FUENTES = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // Sin skipWaiting: la versión nueva espera a que la persona toque "Actualizar" (PWA.4, C9),
+  // así no cambia la app a media venta.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
 });
 
 self.addEventListener('activate', (e) => {
@@ -91,6 +93,7 @@ async function networkFirst(req) {
 
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'BORRAR_DATOS') e.waitUntil(caches.delete(DATOS));
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 // Responde con lo guardado (si hay) y actualiza en segundo plano.
