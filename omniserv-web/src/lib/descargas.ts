@@ -38,3 +38,18 @@ export function androidUrlFor(templateId?: string): string {
   if (androidPlantillasUrl) return `${androidPlantillasUrl}/omniserv-${appDePlantilla(templateId)}.apk`;
   return androidUrl;
 }
+
+// .exe por plantilla (D.24): omniserv-pos/scripts/build-plantillas-windows.mjs deja un instalador
+// por plantilla (OmniServ-<app>-setup.exe) en descargas/windows/. Con
+// VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows cada plantilla descarga el suyo; sin ella se
+// usa el instalador general (VITE_WINDOWS_URL).
+const windowsPlantillasUrl: string = (import.meta.env.VITE_WINDOWS_PLANTILLAS_URL || '').replace(/\/+$/, '');
+
+/** Hay un .exe por plantilla publicado. */
+export const windowsPorPlantilla = Boolean(windowsPlantillasUrl);
+
+/** Enlace del instalador de Windows para una plantilla ('' si no está publicado). */
+export function windowsUrlFor(templateId?: string): string {
+  if (windowsPlantillasUrl) return `${windowsPlantillasUrl}/OmniServ-${appDePlantilla(templateId)}-setup.exe`;
+  return windowsUrl;
+}

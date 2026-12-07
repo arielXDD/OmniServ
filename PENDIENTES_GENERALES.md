@@ -104,7 +104,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.21: manual de usuario dentro del POS (Ayuda y manual) y en PDF.
 - [x] D.22: QR de transferencia con varias cuentas editables en las apps por plantilla que cobran (Salón, Restaurante, Mostrador).
 - [x] D.23: "Más funciones" en el POS de Windows y web (agregar y quitar funciones con su precio).
-- [ ] D.24: un `.exe` por plantilla como la APK de Android.
+- [ ] D.24: un `.exe` por plantilla como la APK de Android — compilados y probados; falta instalarlos juntos y compilarlos con el dominio real.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.

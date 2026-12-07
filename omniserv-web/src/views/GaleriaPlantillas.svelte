@@ -5,7 +5,7 @@
   import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
   import { templates as planTemplates, offerings, offeringById, verticalById, templatesForPayment } from '../lib/offerings';
   import { sesion, cargarSesion, iniciales, plantillasPropias, type Order } from '../lib/sesion.svelte';
-  import { posUrl, androidUrlFor, windowsUrl } from '../lib/descargas';
+  import { posUrl, androidUrlFor, windowsUrlFor, windowsPorPlantilla } from '../lib/descargas';
   import { money } from '../lib/format';
   import { THEME_KEY, initialTheme } from '../lib/theme';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
@@ -895,12 +895,15 @@
                       {:else}
                         <span class="act off" title="La app aún no está publicada"><Smartphone size={15} /> Android · en preparación</span>
                       {/if}
+                      {#if windowsPorPlantilla}
+                        <a class="act" href={windowsUrlFor(t.id)}><Download size={15} /> Windows (.exe)</a>
+                      {/if}
                       {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
                     {:else}
                       {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
-                      {#if o?.service_ids.includes('caja')}
-                        {#if windowsUrl}
-                          <a class="act" href={windowsUrl}><Download size={15} /> Escritorio (Windows)</a>
+                      {#if o?.service_ids.includes('caja') || windowsPorPlantilla}
+                        {#if windowsUrlFor(t.id)}
+                          <a class="act" href={windowsUrlFor(t.id)}><Download size={15} /> Escritorio (Windows)</a>
                         {:else}
                           <span class="act off" title="El instalador aún no está publicado"><Download size={15} /> Windows · en preparación</span>
                         {/if}

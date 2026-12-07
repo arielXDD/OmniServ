@@ -11,9 +11,17 @@ declare global {
 export type AppId = 'salon' | 'restaurante' | 'mostrador' | 'inventario';
 export const appIds: AppId[] = ['salon', 'restaurante', 'mostrador', 'inventario'];
 
-/** Abre "Tu plan" (la bolsa): en la app lo abre Flutter; en el navegador, la página del plan. */
+/** La plantilla corre dentro del `.exe` de Windows de su giro (D.24). */
+export const enEscritorio = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+/**
+ * Abre "Tu plan" (la bolsa): en la app de Android lo abre Flutter; en el `.exe` de Windows,
+ * el negocio real (el POS empaquetado en /negocio/, con "Más funciones"); en el navegador,
+ * la página del plan.
+ */
 export function abrirPlan() {
   if (window.OmniApp) window.OmniApp.postMessage('plan');
+  else if (enEscritorio()) location.href = '/negocio/';
   else location.href = '/?plan';
 }
 

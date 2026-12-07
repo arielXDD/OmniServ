@@ -36,8 +36,13 @@
   let loading = $state(true);
   let dataReady = $state(false);
 
+  // En el .exe de una plantilla (D.24) el POS vive en /negocio/ (Vite `base`); en el resto, en /.
+  const BASE = import.meta.env.BASE_URL;
+  /** Plantilla del .exe ("OmniServ Salón"…): muestra "Volver a la plantilla". Vacío en el POS general. */
+  const PLANTILLA = import.meta.env.VITE_PLANTILLA_NOMBRE || '';
   function isAppPath(path: string) {
-    const clean = path.replace(/\/+$/, '') || '/';
+    const rel = path.startsWith(BASE) ? path.slice(BASE.length - 1) : path;
+    const clean = rel.replace(/\/+$/, '') || '/';
     return clean === '/' || clean === '/index.html';
   }
   let missing = $state(!isAppPath(location.pathname));
@@ -118,7 +123,7 @@
   }
 
   function goHome() {
-    history.replaceState({}, '', '/');
+    history.replaceState({}, '', BASE);
     missing = false;
   }
 
@@ -611,6 +616,9 @@
           <p>Tu negocio, en todas partes</p>
         </div>
       </div>
+      {#if PLANTILLA}
+        <a class="btn-outline plan-link volver" href="/">← Volver a {PLANTILLA}</a>
+      {/if}
       {#if mfaStep === 'none'}
         <form onsubmit={onLogin}>
           <label for="login-email">Correo</label>
@@ -695,6 +703,9 @@
         {/if}
       </div>
       <div class="side-foot">
+        {#if PLANTILLA}
+          <a class="nav-item" href="/" style="color:var(--text-main);font-weight:600;margin-bottom:4px">← Volver a {PLANTILLA}</a>
+        {/if}
         <a class="nav-item" href="{WEB_URL}/?plan" target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sliders size={15} /> Arma tu plan / Contratar 📋
         </a>
@@ -787,7 +798,7 @@
             />
           {/await}
         {:else if tab === 'funciones'}
-          <MasFunciones {notify} onChanged={membershipChanged} />
+          <MasFunciones {notify} plantilla={PLANTILLA} onChanged={membershipChanged} />
         {:else if tab === 'ayuda'}
           <Ayuda role={user.role} terminal={NativePOS.isNative()} />
         {/if}
@@ -867,6 +878,7 @@
   .mfa-secret { display: block; padding: 10px; border: 1px solid var(--divider-subtle); border-radius: 4px; font-size: 14px; letter-spacing: 1px; word-break: break-all; text-align: center; user-select: all; }
   .mfa-link { font-size: 12px; text-align: center; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
+  .volver { margin: 0 0 12px; }
   .plan-link { width: 100%; margin-top: 14px; padding: 10px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .brand, .brand-side { display: flex; align-items: center; gap: 10px; }
   .brand { margin-bottom: 22px; }

@@ -7,7 +7,7 @@ import { isTauriEnvironment } from './lib/native';
 // POS y gestión del negocio. Las plantillas y "Arma tu plan" están en omniserv-web.
 
 // El panel del superadmin (PA.2) es una app aparte: no carga la sesión ni los datos del negocio.
-const isPlatform = location.pathname.replace(/\/+$/, '') === '/plataforma';
+const isPlatform = location.pathname.replace(/\/+$/, '') === `${import.meta.env.BASE_URL}plataforma`;
 mount(isPlatform ? Plataforma : App, { target: document.getElementById('app')! });
 
 // PWA (D.19): el service worker guarda la app para que abra sin internet. En la app de

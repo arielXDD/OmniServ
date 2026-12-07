@@ -4,7 +4,7 @@ import Legal from './views/Legal.svelte';
 import SitioPublico from './views/SitioPublico.svelte';
 import NotFound from './views/NotFound.svelte';
 import AvisoCookies from './views/AvisoCookies.svelte';
-import { appIds, type AppId } from './apps/app';
+import { appIds, enEscritorio, type AppId } from './apps/app';
 import './lib/app.css';
 import './lib/theme.css';
 
@@ -17,7 +17,7 @@ const sitio = new URLSearchParams(location.search).get('sitio');
 // (Caddy solo da certificado a los activos) y se pregunta a la API qué sitio mostrar.
 const host = location.hostname.toLowerCase();
 const platformHosts = (import.meta.env.VITE_WEB_HOSTS || '').split(',').map((h: string) => h.trim().toLowerCase()).filter(Boolean);
-const isPlatform = host === 'localhost' || host === '127.0.0.1' || platformHosts.includes(host);
+const isPlatform = host === 'localhost' || host === '127.0.0.1' || platformHosts.includes(host) || Boolean(import.meta.env.VITE_APP_FIJA);
 
 async function slugForHost(): Promise<string | null> {
   if (isPlatform) return null;
@@ -35,7 +35,8 @@ async function slugForHost(): Promise<string | null> {
  * Dentro de la app de Android no hace falta: ahí la web ya viene empaquetada.
  */
 function instalable(id: AppId) {
-  if (window.OmniApp) return;
+  // En la APK y en el .exe la web ya viene empaquetada: ni manifest ni service worker.
+  if (window.OmniApp || enEscritorio()) return;
   const link = document.createElement('link');
   link.rel = 'manifest';
   link.href = `/apps/${id}.webmanifest`;
@@ -54,7 +55,9 @@ async function start() {
     return;
   }
   // /?app=<plantilla>: la vista de la app de Android, como producto terminado (sin galería ni aviso de cookies).
-  const appId = new URLSearchParams(location.search).get('app');
+  // En el .exe de una plantilla (D.24) la web se compila con VITE_APP_FIJA=<plantilla>: abre
+  // siempre esa app, sin galería.
+  const appId = import.meta.env.VITE_APP_FIJA || new URLSearchParams(location.search).get('app');
   if (isHome && appId && (appIds as string[]).includes(appId)) {
     instalable(appId as AppId);
     const { default: AppMovil } = await import('./apps/AppMovil.svelte');

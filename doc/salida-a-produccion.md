@@ -61,9 +61,22 @@ Respalda fuera del servidor `.env`, `omniserv-api/keys/` y la keystore de Androi
 ```bash
 cd omniserv-web
 VITE_POS_URL=https://app.tudominio.com VITE_WEB_HOSTS=tudominio.com,www.tudominio.com \
-VITE_ANDROID_URL=/descargas/omniserv.apk pnpm build
-cd ../omniserv-pos && pnpm build
+VITE_ANDROID_URL=/descargas/omniserv.apk VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows pnpm build
+cd ../omniserv-pos && VITE_WEB_URL=https://tudominio.com pnpm build
 ```
+
+`VITE_WEB_URL` es a donde llevan "Arma tu plan" y "Plantillas" desde el POS; sin ella apuntan a `localhost`.
+
+### Instaladores de Windows por plantilla (D.24)
+
+En una PC con Windows (Rust y la CLI de Tauri, ver `omniserv-pos`):
+
+```bash
+cd omniserv-pos
+node scripts/build-plantillas-windows.mjs --api https://app.tudominio.com --web https://tudominio.com
+```
+
+Deja `descargas/windows/OmniServ-<plantilla>-setup.exe` (general, salon, restaurante, mostrador, inventario). Cada uno abre la app de su plantilla y "Mi plan" lleva al negocio real. Copia `descargas/windows/` al servidor: con `VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows` cada plantilla de la web descarga el suyo.
 
 ## 5. Arrancar
 
@@ -105,6 +118,6 @@ El script deja `descargas/omniserv.apk` y su SHA-256. Copia la carpeta `descarga
 
 ## Lo que todavía no está
 
-- Instalador de Windows firmado (`VITE_WINDOWS_URL` vacío = la tarjeta dice "En preparación").
+- Firma de los instaladores de Windows (D.5): sin ella Windows muestra "Windows protegió su PC" al instalar.
 - Google Play (se decidió empezar con el APK).
 - Cobro y alta automática de los dominios administrados (D.12).
