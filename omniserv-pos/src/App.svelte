@@ -217,6 +217,15 @@
       await NativePOS.init();
     }
     window.addEventListener('online', reconectar);
+    // Background Sync (PWA.2): el service worker avisa cuando envió la cola en segundo plano.
+    navigator.serviceWorker?.addEventListener('message', async (ev) => {
+      if (ev.data?.type !== 'COLA_ENVIADA') return;
+      pendingOutbox = await WebOutbox.getPendingCount();
+      const { aplicadas = 0, duplicadas = 0, rechazadas = 0 } = ev.data;
+      if (aplicadas + duplicadas > 0) notify(`Se enviaron ${aplicadas + duplicadas} ventas guardadas sin conexión.`);
+      if (rechazadas > 0) notify(`${rechazadas} ventas guardadas fueron rechazadas por el servidor.`, 'error');
+      if (user && !sinRed) await loadAll();
+    });
     const estado = await renovarSesion();
     if (estado === 'sin-red' && abrirSinRed()) {
       pendingOutbox = await WebOutbox.getPendingCount();

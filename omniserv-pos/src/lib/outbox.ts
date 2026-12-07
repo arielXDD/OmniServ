@@ -1,14 +1,18 @@
 /**
  * OmniServ Browser Outbox Sync
- * Cola de ventas hechas sin internet. En el navegador vive en localStorage; en la app de
- * escritorio (Tauri) la guarda SQLite y la envía Rust.
+ * Cola de ventas hechas sin internet. En el navegador vive en IndexedDB (PWA.2, C7; antes en
+ * localStorage, se migra sola) y el service worker la envía con Background Sync (C8) aunque
+ * la página esté cerrada; en la app de escritorio (Tauri) la guarda SQLite y la envía Rust.
  *
- * El servidor (`POST /sync/batch`) exige por evento `payload_hash` (SHA-256 del JSON del
- * payload, tal como viaja) y `client_time`, y una sesión ligada a un dispositivo vinculado
- * (claim `did`, F2.11). Responde `applied`, `duplicates`, `rejected` y `rejected_items` (QA.16).
+ * Sin duplicados: cada venta lleva un `event_id` (UUID) que no cambia entre reintentos y el
+ * servidor (`POST /sync/batch`) registra cada evento una sola vez; si llega dos veces (la
+ * página y el service worker a la vez, o un reintento tras un corte) responde `duplicates`.
+ * El servidor exige por evento `payload_hash` (SHA-256 del JSON del payload, tal como viaja)
+ * y `client_time`, y una sesión ligada a un dispositivo vinculado (claim `did`, F2.11).
  */
 import { API_BASE, api, getAccessToken, getDeviceId } from './api';
 import { NativePOS } from './native';
+import { idb, idbDisponible } from './idb';
 
 export interface OutboxItem {
   id: string;
@@ -32,11 +36,14 @@ interface SyncBatchResponse {
   rejected_items?: { event_id: string; reason: string }[];
 }
 
+/** Cola antigua (antes de PWA.2): se pasa a IndexedDB la primera vez. */
 const STORAGE_KEY = 'omniserv_outbox_queue';
 /** Mismo tope que `SYNC_MAX_BATCH_SIZE` por defecto en la API. */
 const MAX_BATCH = 500;
+/** Etiqueta del Background Sync; el service worker escucha la misma (scripts/sw.mjs). */
+export const SYNC_TAG = 'omniserv-outbox';
 
-function getStoredQueue(): OutboxItem[] {
+function leerColaVieja(): OutboxItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : [];
@@ -45,12 +52,78 @@ function getStoredQueue(): OutboxItem[] {
   }
 }
 
-function saveStoredQueue(queue: OutboxItem[]): void {
+function guardarColaVieja(queue: OutboxItem[]): void {
   try {
     if (queue.length === 0) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
   } catch (err) {
-    console.error('Error saving web outbox to localStorage:', err);
+    console.error('No se pudo guardar la cola de ventas en localStorage:', err);
+  }
+}
+
+let migrada = false;
+/** Pasa la cola de localStorage a IndexedDB (una sola vez por carga). */
+async function migrar(): Promise<void> {
+  if (migrada) return;
+  migrada = true;
+  const vieja = leerColaVieja();
+  if (vieja.length === 0) return;
+  for (const item of vieja) await idb.poner('outbox', item);
+  guardarColaVieja([]);
+}
+
+/** Si no hay IndexedDB (modo privado estricto), la cola sigue en localStorage. */
+async function leerCola(): Promise<OutboxItem[]> {
+  if (!idbDisponible()) return leerColaVieja();
+  try {
+    await migrar();
+    const todos = await idb.todos<OutboxItem>('outbox');
+    return todos.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch {
+    return leerColaVieja();
+  }
+}
+
+async function agregarACola(item: OutboxItem): Promise<void> {
+  if (idbDisponible()) {
+    try {
+      await idb.poner('outbox', item);
+      return;
+    } catch {
+      /* cae a localStorage */
+    }
+  }
+  guardarColaVieja([...leerColaVieja(), item]);
+}
+
+async function quitarDeCola(ids: Set<string>): Promise<void> {
+  if (idbDisponible()) {
+    try {
+      for (const id of ids) await idb.borrar('outbox', id);
+    } catch {
+      /* se intenta también en localStorage */
+    }
+  }
+  const vieja = leerColaVieja();
+  if (vieja.length) guardarColaVieja(vieja.filter((q) => !ids.has(itemId(q))));
+}
+
+function itemId(q: OutboxItem): string {
+  return (q.payload.event_id as string) || q.id;
+}
+
+/** Pide al navegador enviar la cola cuando haya red, aunque la página se cierre (C8). */
+export async function pedirEnvioEnSegundoPlano(): Promise<boolean> {
+  try {
+    if (!('serviceWorker' in navigator)) return false;
+    const reg = (await navigator.serviceWorker.ready) as ServiceWorkerRegistration & {
+      sync?: { register: (tag: string) => Promise<void> };
+    };
+    if (!reg.sync) return false; // Safari/Firefox: se envía al volver la red con la página abierta
+    await reg.sync.register(SYNC_TAG);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -71,15 +144,16 @@ export const WebOutbox = {
       if (!id) throw new Error('No se pudo guardar la venta en la base local');
       return id;
     }
+    // El event_id se fija aquí y viaja igual en cada reintento: es la llave contra duplicados.
+    const id = (payload.event_id as string) || crypto.randomUUID();
     const item: OutboxItem = {
-      id: (payload.event_id as string) || crypto.randomUUID(),
+      id,
       eventType,
-      payload,
+      payload: { ...payload, event_id: id },
       createdAt: new Date().toISOString(),
     };
-    const queue = getStoredQueue();
-    queue.push(item);
-    saveStoredQueue(queue);
+    await agregarACola(item);
+    void pedirEnvioEnSegundoPlano();
     return item.id;
   },
 
@@ -87,7 +161,7 @@ export const WebOutbox = {
     if (NativePOS.isNative()) {
       return await NativePOS.getPendingCount();
     }
-    return getStoredQueue().length;
+    return (await leerCola()).length;
   },
 
   async sync(): Promise<OutboxSyncResult> {
@@ -97,7 +171,7 @@ export const WebOutbox = {
       return res || { total: 0, synced: 0, errors: ['No se pudo sincronizar desde la app de escritorio'] };
     }
 
-    const queue = getStoredQueue();
+    const queue = await leerCola();
     if (queue.length === 0) {
       return { total: 0, synced: 0, errors: [] };
     }
@@ -107,7 +181,7 @@ export const WebOutbox = {
     // del payload produce exactamente esos bytes dentro de JSON.stringify del lote.
     const events = await Promise.all(
       batch.map(async (q) => ({
-        event_id: (q.payload.event_id as string) || q.id,
+        event_id: itemId(q),
         event_type: q.eventType,
         payload: q.payload,
         payload_hash: await sha256Hex(JSON.stringify(q.payload)),
@@ -134,10 +208,8 @@ export const WebOutbox = {
     const retry = new Set(
       (res.rejected_items || []).filter((r) => r.reason.startsWith('error interno')).map((r) => r.event_id),
     );
-    const done = new Set(
-      batch.map((q) => (q.payload.event_id as string) || q.id).filter((id) => !retry.has(id)),
-    );
-    saveStoredQueue(getStoredQueue().filter((q) => !done.has((q.payload.event_id as string) || q.id)));
+    const done = new Set(batch.map(itemId).filter((id) => !retry.has(id)));
+    await quitarDeCola(done);
 
     const errors = (res.rejected_items || []).map((r) => `Venta ${r.event_id.slice(0, 8)} rechazada: ${r.reason}`);
     return {

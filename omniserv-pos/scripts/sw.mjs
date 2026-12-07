@@ -72,6 +72,86 @@ async function staleWhileRevalidate(req) {
   return red;
 }
 
+// ── Background Sync (PWA.2, C8) ─────────────────────────────────────────────
+// Envía la cola de ventas sin internet aunque la página esté cerrada. Lee la misma base
+// IndexedDB que src/lib/idb.ts (nombre, versión y almacenes deben coincidir). Sin duplicados:
+// cada venta conserva su event_id y el servidor responde "duplicates" si ya la tenía.
+const SYNC_TAG = 'omniserv-outbox';
+const MAX_BATCH = 500;
+
+function abrirDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('omniserv-pwa', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function op(db, almacen, modo, fn) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(almacen, modo);
+    const req = fn(tx.objectStore(almacen));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function sha256Hex(texto) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function avisarClientes(msg) {
+  const clientes = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+  for (const c of clientes) c.postMessage(msg);
+}
+
+async function enviarCola() {
+  const db = await abrirDB();
+  const cola = (await op(db, 'outbox', 'readonly', (s) => s.getAll())).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (cola.length === 0) return;
+  const api = await op(db, 'kv', 'readonly', (s) => s.get('api_base'));
+  const token = await op(db, 'kv', 'readonly', (s) => s.get('access_token'));
+  // Sin sesión guardada no se puede enviar: la página lo hará al iniciar sesión.
+  if (!api || !token) return;
+  const lote = cola.slice(0, MAX_BATCH);
+  const idDe = (q) => (q.payload && q.payload.event_id) || q.id;
+  const events = await Promise.all(lote.map(async (q) => ({
+    event_id: idDe(q),
+    event_type: q.eventType,
+    payload: q.payload,
+    payload_hash: await sha256Hex(JSON.stringify(q.payload)),
+    client_time: q.createdAt,
+  })));
+  const res = await fetch(api + '/sync/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ events }),
+  });
+  // Token vencido o terminal sin vincular: no se reintenta en segundo plano; la página
+  // renueva la sesión y envía la cola al abrirse.
+  if (res.status === 401 || res.status === 403) return;
+  // Sin respuesta útil (5xx): se lanza para que el navegador reintente más tarde.
+  if (!res.ok) throw new Error('sync ' + res.status);
+  const data = await res.json();
+  const reintentar = new Set((data.rejected_items || []).filter((r) => String(r.reason).startsWith('error interno')).map((r) => r.event_id));
+  for (const q of lote) {
+    const id = idDe(q);
+    if (!reintentar.has(id)) await op(db, 'outbox', 'readwrite', (s) => s.delete(q.id));
+  }
+  await avisarClientes({ type: 'COLA_ENVIADA', aplicadas: data.applied || 0, duplicadas: data.duplicates || 0, rechazadas: data.rejected || 0 });
+  if (cola.length > MAX_BATCH) throw new Error('quedan ventas por enviar');
+}
+
+self.addEventListener('sync', (e) => {
+  if (e.tag === SYNC_TAG) e.waitUntil(enviarCola());
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;

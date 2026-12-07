@@ -1,5 +1,6 @@
 import type { LoginResponse, MFASetup, User } from './types';
 import { isTauriEnvironment } from './native';
+import { guardarParaSW } from './idb';
 
 /**
  * Origen de la API. En la web queda vacío (misma ruta `/api/v1` que sirve Caddy o el
@@ -22,6 +23,18 @@ const DEVICE_KEY = 'omniserv_device_id';
 let accessToken: string | null = null;
 let currentUser: User | null = null;
 
+// Background Sync (PWA.2): el service worker envía la cola de ventas aunque la página esté
+// cerrada; para eso lee de IndexedDB la URL absoluta de la API y el token de acceso vigente
+// (vida corta; se borra al cerrar sesión). En la app de escritorio la cola la envía Rust.
+if (!isTauriEnvironment() && typeof window !== 'undefined') {
+  void guardarParaSW('api_base', new URL(API_BASE, location.href).href.replace(/\/+$/, ''));
+}
+
+function usarToken(token: string | null): void {
+  accessToken = token;
+  if (!isTauriEnvironment()) void guardarParaSW('access_token', token || '');
+}
+
 export function getAccessToken(): string | null {
   return accessToken;
 }
@@ -31,12 +44,12 @@ export function getUser(): User | null {
 }
 
 export function setSession(token: string, user: User): void {
-  accessToken = token;
+  usarToken(token);
   currentUser = user;
 }
 
 export function clearSession(): void {
-  accessToken = null;
+  usarToken(null);
   currentUser = null;
   storeRefresh('');
 }
@@ -70,6 +83,7 @@ export function getDeviceId(): string {
 
 export function setDeviceId(id: string): void {
   writeStorage(DEVICE_KEY, id);
+  if (!isTauriEnvironment()) void guardarParaSW('device_id', id);
 }
 
 function startSession(data: LoginResponse): void {
@@ -152,7 +166,7 @@ export async function renovarSesion(): Promise<'ok' | 'sin-red' | 'rechazado'> {
       return data.status >= 502 && data.status <= 504 ? 'sin-red' : 'rechazado';
     }
     const json = (await data.json()) as { access_token: string; refresh_token?: string };
-    accessToken = json.access_token;
+    usarToken(json.access_token);
     storeRefresh(json.refresh_token);
     const me = await fetch(`${API}/auth/me`, {
       credentials: CREDENTIALS,
