@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ShoppingCart, ScanLine, BookUser, BarChart3, Search, X, Plus, Minus, Check, Trash2, Banknote, CreditCard, ArrowRightLeft } from 'lucide-svelte';
   import AppShell from './AppShell.svelte';
+  import CobroTransferencia from './CobroTransferencia.svelte';
   import { pesos, iniciales, tap } from './app';
 
   // Caja de mostrador para abarrotes en el teléfono: productos grandes para tocar, ticket, cobro con
@@ -60,6 +61,8 @@
   // ——— Cobro ———
   let verTicket = $state(false);
   let metodo = $state<'Efectivo' | 'Tarjeta' | 'Transferencia' | 'Fiado'>('Efectivo');
+  /** Editando las cuentas de transferencia: se oculta el botón de cobrar (D.22). */
+  let editandoCuentas = $state(false);
   let recibido = $state(0);
   let fiadoA = $state('c1');
   const billetes = $derived([...new Set([total, Math.ceil(total / 5000) * 5000, Math.ceil(total / 10000) * 10000, Math.ceil(total / 20000) * 20000, 50000])].filter((b) => b >= total).slice(0, 4));
@@ -225,8 +228,12 @@
         {:else if metodo === 'Fiado'}
           <label class="field">Anotar a<select bind:value={fiadoA}>{#each clientes as c (c.id)}<option value={c.id}>{c.name} · debe {pesos(c.debe)}</option>{/each}</select></label>
           {#if !puedeFiar}<p class="warn">Rebasa su límite de {pesos(cliente(fiadoA).limite)}.</p>{/if}
+        {:else if metodo === 'Transferencia'}
+          <CobroTransferencia bind:editando={editandoCuentas} />
         {/if}
-        <button type="button" class="btn primary wide go" onclick={cobrar} disabled={!listo}><Check size={20} /> {metodo === 'Fiado' ? 'Anotar' : 'Cobrar'} {pesos(total)}</button>
+        {#if !(metodo === 'Transferencia' && editandoCuentas)}
+          <button type="button" class="btn primary wide go" onclick={cobrar} disabled={!listo}><Check size={20} /> {metodo === 'Fiado' ? 'Anotar' : metodo === 'Transferencia' ? 'Ya la recibí' : 'Cobrar'} {pesos(total)}</button>
+        {/if}
       </div>
     </div>
   {/if}

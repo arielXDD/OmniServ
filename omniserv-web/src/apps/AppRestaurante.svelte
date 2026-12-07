@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Users, Clock, X, Plus, Minus, Check, ChefHat, Receipt, CreditCard, Banknote, ArrowRightLeft, Trash2 } from 'lucide-svelte';
   import AppShell from './AppShell.svelte';
+  import CobroTransferencia from './CobroTransferencia.svelte';
   import { pesos, tap } from './app';
 
   // Punto de venta del restaurante: el cuadro de mesas y, al tocar una, su cuenta.
@@ -75,6 +76,8 @@
   let cat = $state<Cat>('Tacos');
   let cobrando = $state(false);
   let metodo = $state<'Tarjeta' | 'Efectivo' | 'Transferencia'>('Tarjeta');
+  /** Editando las cuentas de transferencia: se oculta el botón de cobrar (D.22). */
+  let editandoCuentas = $state(false);
   let propina = $state(10);
 
   function tocarMesa(m: Mesa) {
@@ -251,7 +254,10 @@
             <button type="button" class="card" class:on={metodo === k} onclick={() => (metodo = k as typeof metodo)}><Icon size={22} />{k}</button>
           {/each}
         </div>
-        <button type="button" class="btn primary wide go" onclick={cobrar}><Check size={20} /> Cobrar {pesos(totalCobro)}</button>
+        {#if metodo === 'Transferencia'}<CobroTransferencia bind:editando={editandoCuentas} />{/if}
+        {#if !(metodo === 'Transferencia' && editandoCuentas)}
+          <button type="button" class="btn primary wide go" onclick={cobrar}><Check size={20} /> {metodo === 'Transferencia' ? 'Ya la recibí' : 'Cobrar'} {pesos(totalCobro)}</button>
+        {/if}
       </div>
     </div>
   {/if}
