@@ -3,11 +3,21 @@
 export const posUrl: string = import.meta.env.VITE_POS_URL || (import.meta.env.DEV ? 'http://localhost:5174' : '');
 export const androidUrl: string = import.meta.env.VITE_ANDROID_URL || '';
 
+/**
+ * "Entrar a mi negocio" con el correo ya escrito (D.35). Va en el fragmento (#correo=), que
+ * el navegador no manda al servidor ni queda en sus registros; el POS lo lee y lo borra.
+ */
+export function posUrlCon(email?: string | null): string {
+  if (!posUrl || !email) return posUrl;
+  return `${posUrl.split('#')[0]}#correo=${encodeURIComponent(email.trim())}`;
+}
+
 // APK por plantilla (D.14): omniserv-mobile/scripts/build-plantillas.sh deja una app por
 // plantilla (omniserv-<app>.apk) que Caddy sirve en /descargas/plantillas/.
 // Con VITE_ANDROID_PLANTILLAS_URL=/descargas/plantillas cada plantilla descarga la suya;
 // sin ella se usa la app general (VITE_ANDROID_URL).
-const androidPlantillasUrl: string = (import.meta.env.VITE_ANDROID_PLANTILLAS_URL || '').replace(/\/+$/, '');
+// En la PC (pnpm dev) se usan las de ../descargas/plantillas, igual que Windows.
+const androidPlantillasUrl: string = (import.meta.env.VITE_ANDROID_PLANTILLAS_URL || (import.meta.env.DEV ? '/descargas/plantillas' : '')).replace(/\/+$/, '');
 
 /** Las apps que se entregan: una por plantilla. El sitio no tiene app propia (D.25). */
 export type AppPlantilla = 'salon' | 'mostrador' | 'restaurante' | 'inventario';

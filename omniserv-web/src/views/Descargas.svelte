@@ -18,8 +18,8 @@
   ];
 
   const pasos: { titulo: string; texto: string }[] = [
-    { titulo: 'Arma tu plan y paga', texto: 'En "Arma tu plan" elige tu giro o los servicios que necesitas. Al pagar recibes el correo y la contraseña de tu negocio, y el código de activación para el celular.' },
-    { titulo: 'Entra a tu negocio', texto: 'Ábrelo en el navegador ("Entrar a mi negocio") o instala la app de tu plantilla para Windows. Entra con tu correo y tu contraseña.' },
+    { titulo: 'Arma tu plan y paga', texto: 'En "Arma tu plan" elige tu giro o los servicios que necesitas. Tu correo queda como la llave de tu negocio: con él entras desde cualquier lado, sin volver a pagar.' },
+    { titulo: 'Entra a tu negocio', texto: 'Ábrelo en el navegador ("Entrar a mi negocio") o instala la app de tu plantilla para Windows. Escribe tu correo, toca "Enviarme un código" y escribe los 6 dígitos. No necesitas contraseña; si quieres una, ponla en Ajustes → Mi contraseña.' },
     { titulo: 'Vincula esta computadora', texto: 'En Ajustes toca "Vincular esta terminal en un paso" y vuelve a entrar. Así las ventas que hagas sin internet se envían solas al volver la conexión.' },
     { titulo: 'Da de alta tus productos', texto: 'En Inventario escribe nombre, precio y existencias. Aparecen al momento en Cobrar.' },
     { titulo: 'Abre el turno y cobra', texto: 'Abre el turno con el fondo de caja, toca los productos y cobra en efectivo, tarjeta o transferencia. El ticket se imprime o se copia.' },
@@ -71,7 +71,7 @@
         </article>
       {/each}
     </div>
-    <p class="nota"><Download size={14} /> Las apps piden tu correo y contraseña: sin un plan contratado no muestran datos. En Windows, si aparece "Windows protegió tu PC", toca "Más información" → "Ejecutar de todas formas".</p>
+    <p class="nota"><Download size={14} /> Las apps piden el correo de tu plan (con un código o tu contraseña): sin un plan contratado no muestran datos. En Android, permite "instalar apps desconocidas" al abrir la APK. En Windows, si aparece "Windows protegió tu PC", toca "Más información" → "Ejecutar de todas formas".</p>
 
     <h2 class="sec" id="pasos">Primeros pasos</h2>
     <ol class="pasos">

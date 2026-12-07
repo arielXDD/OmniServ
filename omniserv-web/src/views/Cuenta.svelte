@@ -264,7 +264,7 @@
             </summary>
             {#if o.status === 'provisioned'}
               <p class="muted small">Pagado el {fmtDate(o.paid_at)} · pedido {o.id}</p>
-              <EntregaPlan serviceIds={o.service_ids} verticalId={o.vertical_id} />
+              <EntregaPlan serviceIds={o.service_ids} verticalId={o.vertical_id} email={profile.email} />
               {#if hasSite(o)}
                 <div id="dominio-{o.id}"><DominioSitio order={o} ownerName={profile.name} /></div>
               {/if}

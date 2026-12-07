@@ -2,11 +2,12 @@
   // Lo que se entrega con un plan pagado: instalables y plantillas que cubren sus servicios.
   // Se usa al terminar el pago (Contratar) y en "Mi cuenta" por cada negocio.
   import { Monitor, Smartphone, Download, ExternalLink } from 'lucide-svelte';
-  import { posUrl, androidUrlFor, appDePlantilla, appDelPlan, nombreApp, windowsUrlFor, windowsPorPlantilla, type AppPlantilla } from './descargas';
+  import { posUrl, posUrlCon, androidUrlFor, appDePlantilla, appDelPlan, nombreApp, windowsUrlFor, windowsPorPlantilla, type AppPlantilla } from './descargas';
   import { CUSTOM_PLAN_ID, templatesForPayment, verticals, type CustomPlan, type Template } from './offerings';
 
   // `verticalId`: el giro elegido al contratar ('' si el plan se armó a mano).
-  let { serviceIds, custom = null, verticalId = '' }: { serviceIds: readonly string[]; custom?: CustomPlan | null; verticalId?: string } = $props();
+  // `email`: el del dueño, para abrir el punto de venta con el correo ya escrito (D.35).
+  let { serviceIds, custom = null, verticalId = '', email = '' }: { serviceIds: readonly string[]; custom?: CustomPlan | null; verticalId?: string; email?: string } = $props();
 
   const hasCaja = $derived(serviceIds.includes('caja'));
   const hasInventario = $derived(serviceIds.includes('inventario'));
@@ -47,14 +48,14 @@
 
 <section class="entrega">
   <h2>Instala y empieza</h2>
-  <p class="muted">Entra con tu correo y la contraseña de tu negocio. En el celular usa el código de activación. <a href="/primeros-pasos#pasos" target="_blank" rel="noopener">Primeros pasos</a></p>
+  <p class="muted">Entra con tu correo{email ? ` (${email})` : ''}: te mandamos un código de 6 dígitos y no necesitas contraseña. Es el mismo acceso en el navegador, en Windows y en Android. <a href="/primeros-pasos#pasos" target="_blank" rel="noopener">Primeros pasos</a></p>
   <div class="installs">
     <article class="install">
       <Monitor size={20} />
       <strong>Panel y punto de venta en el navegador</strong>
       <span>Funciona en cualquier PC o tablet sin descargar nada. En Chrome o Edge, el botón "Instalar" de la barra de direcciones lo deja como app.</span>
       {#if posUrl}
-        <a class="btn-solid go" href={posUrl} target="_blank" rel="noopener">Entrar a mi negocio <ExternalLink size={14} /></a>
+        <a class="btn-solid go" href={posUrlCon(email)} target="_blank" rel="noopener">Entrar a mi negocio <ExternalLink size={14} /></a>
       {:else}
         <span class="soon">El enlace llega en el correo de bienvenida.</span>
       {/if}
@@ -62,7 +63,7 @@
     <article class="install">
       <Smartphone size={20} />
       <strong>App para Android</strong>
-      <span>Para {hasInventario ? 'conteos, recepciones y escaneo de códigos' : 'cobrar y consultar desde el celular'}. Al abrirla, escribe el código de activación y descarga la configuración de tu plan.</span>
+      <span>Para {hasInventario ? 'conteos, recepciones y escaneo de códigos' : 'cobrar y consultar desde el celular'}. Instálala, toca "Mi negocio" y entra con tu correo y tu contraseña (la pones en el punto de venta: Ajustes → Mi contraseña) o con un código de activación de Ajustes.</span>
       {#if androidUrl}
         <a class="btn-solid go" href={androidUrl} download>Descargar para Android <Download size={14} /></a>
       {:else}

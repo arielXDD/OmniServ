@@ -492,11 +492,11 @@
       {/if}
       <p class="ref">Pedido <span class="money">{reference}</span></p>
       {#if accessPassword}
-        <p class="note">Entra al punto de venta con este correo y esta contraseña temporal. Si tu rol lo pide, la primera vez activarás la verificación en dos pasos. Esta contraseña no se vuelve a mostrar.</p>
+        <p class="note">Entra al punto de venta con tu correo: te mandamos un código de 6 dígitos y no necesitas contraseña. Si prefieres, usa esta contraseña temporal (no se vuelve a mostrar; la cambias en Ajustes → Mi contraseña).</p>
         <p class="ref">Correo <strong>{ownerEmail}</strong></p>
         <p class="ref">Contraseña temporal <strong class="money">{accessPassword}</strong></p>
       {:else}
-        <p class="note">El negocio ya quedó activo. Los accesos se mostraron una sola vez en este navegador; si no los anotaste, usa el correo de bienvenida.</p>
+        <p class="note">El negocio ya quedó activo. Entra a tu negocio con tu correo: te mandamos un código y no necesitas contraseña.</p>
       {/if}
 
       <!-- TARJETA DE CLAVE DE ACTIVACIÓN PARA APP MÓVIL -->
@@ -546,7 +546,7 @@
         </div>
       </div>
 
-      <EntregaPlan serviceIds={selected} custom={custom ? { name: planName, summary: customBlurb } : null} verticalId={vertical?.id ?? ''} />
+      <EntregaPlan serviceIds={selected} custom={custom ? { name: planName, summary: customBlurb } : null} verticalId={vertical?.id ?? ''} email={ownerEmail} />
 
       <div class="summary-acts">
         <button type="button" class="btn-outline" onclick={editAgain}>Volver a editar</button>

@@ -85,8 +85,13 @@
   let activeTicket = $state<TicketResponse | null>(null);
 
   // Credenciales demo precargadas solo en desarrollo (hallazgo H6).
-  // "Entrar a mi negocio" desde el sitio llega con ?email= para no volver a escribirlo (D.35).
-  const emailDeEnlace = new URLSearchParams(location.search).get('email')?.trim() ?? '';
+  // "Entrar a mi negocio" desde el sitio llega con #correo= (o ?email=) para no volver a
+  // escribirlo (D.35). El fragmento no viaja al servidor; se quita de la barra al leerlo.
+  const emailDeEnlace = (() => {
+    const h = new URLSearchParams(location.hash.slice(1)).get('correo');
+    if (h) history.replaceState(null, '', location.pathname + location.search);
+    return (h ?? new URLSearchParams(location.search).get('email') ?? '').trim();
+  })();
   let email = $state(emailDeEnlace || (import.meta.env.DEV ? 'admin@demo.com' : ''));
   let password = $state(import.meta.env.DEV ? 'OmniServ2026!' : '');
   // Login en dos pasos (MFA): 'code' = pedir código; 'setup' = alta obligatoria.
