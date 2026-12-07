@@ -29,6 +29,7 @@
   import SectionSkeleton from './views/SectionSkeleton.svelte';
   import Splash from './lib/Splash.svelte';
   import BotonInstalar from './lib/BotonInstalar.svelte';
+  import { borrarCacheDatos } from './lib/pwa.svelte';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
@@ -421,6 +422,7 @@
     // Sin internet el servidor no se entera, pero la sesión local se cierra igual.
     try { await logout(); } catch { /* sin red */ }
     borrarFoto();
+    borrarCacheDatos(); // PWA.3: los datos del negocio guardados por el service worker
     sinRed = '';
     // En una terminal activada con código se vuelve a "¿Quién va a usarla?" (D.37).
     terminal = null;

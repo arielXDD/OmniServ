@@ -38,6 +38,8 @@ export function swSource({ prefijo, version, precache, base = '/' }) {
   return `// Generado por scripts/sw.mjs: no editar a mano.
 const CACHE = '${prefijo}-${version}';
 const RUNTIME = '${prefijo}-runtime';
+// Datos de la API (PWA.3, C4): caché aparte, se borra al cerrar sesión.
+const DATOS = '${prefijo}-datos';
 const PRECACHE = ${JSON.stringify(precache)};
 const BASE = '${base}';
 const FUENTES = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
@@ -49,7 +51,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k.startsWith('${prefijo}-') && k !== CACHE && k !== RUNTIME).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k.startsWith('${prefijo}-') && k !== CACHE && k !== RUNTIME && k !== DATOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -62,6 +64,34 @@ async function cacheFirst(req) {
   if (res.ok) (await caches.open(RUNTIME)).put(req, res.clone());
   return res;
 }
+
+// Datos (PWA.3, C4): primero la red, para ver siempre lo último; si no hay red (o tarda más
+// de 4 s), la última respuesta guardada. Solo lecturas del negocio; nunca sesión ni pagos.
+const DATOS_API = ['/sync/catalog', '/tenant', '/appointments', '/customers', '/inventory'];
+const esDato = (ruta) => {
+  const r = ruta.slice(ruta.indexOf('/api/v1') + 7);
+  return DATOS_API.includes(r) || (r.startsWith('/public/sites/') && !r.slice(14).includes('/'));
+};
+
+async function networkFirst(req) {
+  const cache = await caches.open(DATOS);
+  try {
+    const res = await Promise.race([
+      fetch(req),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('lenta')), 4000)),
+    ]);
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  } catch (err) {
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'BORRAR_DATOS') e.waitUntil(caches.delete(DATOS));
+});
 
 // Responde con lo guardado (si hay) y actualiza en segundo plano.
 async function staleWhileRevalidate(req) {
@@ -157,9 +187,14 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (FUENTES.includes(url.origin)) { e.respondWith(staleWhileRevalidate(req)); return; }
+  // La API puede estar en otro origen (GitHub Pages + servidor): se reconoce por la ruta.
+  if (url.pathname.includes('/api/v1/')) {
+    if (esDato(url.pathname)) e.respondWith(networkFirst(req));
+    // El resto (sesión, cobros, reportes) siempre de la red, sin guardar.
+    return;
+  }
   if (url.origin !== self.location.origin) return;
-  // La API nunca se guarda: datos y sesión siempre de la red.
-  if (url.pathname.startsWith('/api/') || url.pathname === '/health') return;
+  if (url.pathname === '/health') return;
   if (req.mode === 'navigate') {
     // Páginas: primero la red (siempre la versión publicada); sin red, la página guardada.
     e.respondWith(fetch(req).catch(async () => (await caches.match(req, { ignoreSearch: true })) || caches.match(BASE + 'index.html')));
