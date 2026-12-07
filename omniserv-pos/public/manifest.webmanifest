@@ -1,7 +1,7 @@
 {
-  "name": "OmniServ POS",
-  "short_name": "OmniServ",
-  "description": "Punto de venta y gestión del negocio.",
+  "name": "Mi negocio · punto de venta",
+  "short_name": "Mi negocio",
+  "description": "Punto de venta y gestión de tu negocio, con OmniServ.",
   "lang": "es",
   "id": "/",
   "start_url": "/",

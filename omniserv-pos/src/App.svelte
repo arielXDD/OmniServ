@@ -38,7 +38,7 @@
 
   // En el .exe de una plantilla (D.24) el POS vive en /negocio/ (Vite `base`); en el resto, en /.
   const BASE = import.meta.env.BASE_URL;
-  /** Plantilla del .exe ("OmniServ Salón"…): muestra "Volver a la plantilla". Vacío en el POS general. */
+  /** Plantilla del .exe ("OmniServ Salón"…): muestra "Volver a la plantilla". Vacío en el navegador. */
   const PLANTILLA = import.meta.env.VITE_PLANTILLA_NOMBRE || '';
   function isAppPath(path: string) {
     const rel = path.startsWith(BASE) ? path.slice(BASE.length - 1) : path;
@@ -64,6 +64,19 @@
   let devices = $state<Device[]>([]);
   let lastPairing = $state<string | null>(null);
   let tenant = $state<TenantSettings | null>(null);
+  // El POS es la app del negocio del cliente, no de OmniServ (D.25): lleva su nombre. Se recuerda
+  // el último para mostrarlo también en el inicio de sesión de este dispositivo.
+  const NEGOCIO_KEY = 'omniserv_pos_negocio';
+  let negocioGuardado = $state(localStorage.getItem(NEGOCIO_KEY) || '');
+  const negocio = $derived(tenant?.brand_name || tenant?.name || negocioGuardado);
+  $effect(() => {
+    const n = tenant?.brand_name || tenant?.name;
+    if (n && n !== negocioGuardado) {
+      negocioGuardado = n;
+      try { localStorage.setItem(NEGOCIO_KEY, n); } catch { /* sin almacenamiento */ }
+    }
+    document.title = negocio ? `${negocio} — Punto de venta` : PLANTILLA || 'Punto de venta';
+  });
   let activeTicket = $state<TicketResponse | null>(null);
 
   // Credenciales demo precargadas solo en desarrollo (hallazgo H6).
@@ -612,8 +625,8 @@
       <div class="brand">
         <div class="logo"><Sparkles size={18} color="#fff" /></div>
         <div>
-          <h1>OmniServ</h1>
-          <p>Tu negocio, en todas partes</p>
+          <h1>{negocio || PLANTILLA || 'Tu negocio'}</h1>
+          <p>Punto de venta y gestión · con OmniServ</p>
         </div>
       </div>
       {#if PLANTILLA}
@@ -669,7 +682,7 @@
         <div class="brand-side">
           <div class="logo"><Sparkles size={16} color="#fff" /></div>
           <div>
-            <h1>{tenant?.brand_name || tenant?.name || 'OmniServ'}</h1>
+            <h1>{negocio || 'Tu negocio'}</h1>
             <p>{shift ? 'Caja abierta' : 'Caja cerrada'}</p>
           </div>
         </div>

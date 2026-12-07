@@ -4,7 +4,8 @@
 //   /           la app de su plantilla (omniserv-web con VITE_APP_FIJA=<plantilla>), sin internet;
 //   /negocio/   el POS real (base /negocio/), al que lleva "Mi plan" y que tiene "Volver a …".
 // Con nombre, identificador, ícono y título propios, así se instalan uno junto al otro.
-// "general" es el POS solo, como el instalador de siempre.
+// No hay app "general": el sitio solo vende y entrega; cada cliente recibe la de su plantilla
+// (el plan personalizado, la más cercana a sus servicios; ver appDePlantilla en omniserv-web).
 //
 // Uso (desde omniserv-pos):
 //   node scripts/build-plantillas-windows.mjs                       todas, contra la API local
@@ -25,7 +26,6 @@ const TRABAJO = join(POS, 'src-tauri/target/plantillas');
 
 // Mismos nombres y colores que las APK (omniserv-mobile/android/app/build.gradle.kts) y las PWA.
 const PLANTILLAS = {
-  general: { nombre: 'OmniServ POS', id: 'com.omniserv.pos' },
   salon: { nombre: 'OmniServ Salón', id: 'com.omniserv.salon' },
   restaurante: { nombre: 'OmniServ Restaurante', id: 'com.omniserv.restaurante' },
   mostrador: { nombre: 'OmniServ Mostrador', id: 'com.omniserv.mostrador' },
@@ -66,22 +66,17 @@ for (const p of elegidas) {
   console.log(`\n=== ${nombre} (${p}) ===`);
 
   const envPos = { VITE_API_URL: api, VITE_WEB_URL: web };
-  let iconos = base.bundle.icon.map((i) => join(POS, 'src-tauri', i));
-  if (p === 'general') {
-    run(`pnpm exec vite build --outDir "${front}" --emptyOutDir`, POS, envPos);
-  } else {
-    // 1. La app de la plantilla en la raíz.
-    run(`pnpm exec vite build --outDir "${front}" --emptyOutDir`, WEB, { VITE_APP_FIJA: p, VITE_POS_URL: '/negocio/' });
-    // 2. El POS real en /negocio/.
-    run(`pnpm exec vite build --base /negocio/ --outDir "${join(front, 'negocio')}" --emptyOutDir`, POS, {
-      ...envPos,
-      VITE_PLANTILLA_NOMBRE: nombre,
-    });
-    // 3. Íconos de la plantilla (los mismos de la PWA y la APK).
-    const png = join(WEB, 'public/apps', `${p}-512.png`);
-    run(`pnpm tauri icon "${png}" -o "${join(dir, 'icons')}"`, POS);
-    iconos = ['32x32.png', '128x128.png', '128x128@2x.png', 'icon.png', 'icon.ico'].map((i) => join(dir, 'icons', i));
-  }
+  // 1. La app de la plantilla en la raíz.
+  run(`pnpm exec vite build --outDir "${front}" --emptyOutDir`, WEB, { VITE_APP_FIJA: p, VITE_POS_URL: '/negocio/' });
+  // 2. El POS real en /negocio/.
+  run(`pnpm exec vite build --base /negocio/ --outDir "${join(front, 'negocio')}" --emptyOutDir`, POS, {
+    ...envPos,
+    VITE_PLANTILLA_NOMBRE: nombre,
+  });
+  // 3. Íconos de la plantilla (los mismos de la PWA y la APK).
+  const png = join(WEB, 'public/apps', `${p}-512.png`);
+  run(`pnpm tauri icon "${png}" -o "${join(dir, 'icons')}"`, POS);
+  const iconos = ['32x32.png', '128x128.png', '128x128@2x.png', 'icon.png', 'icon.ico'].map((i) => join(dir, 'icons', i));
 
   // 4. Configuración propia encima de tauri.conf.json.
   const conf = {

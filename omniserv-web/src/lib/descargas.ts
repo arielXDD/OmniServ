@@ -2,7 +2,6 @@
 // Android y Windows se publican aparte. Sin URL, la web dice "En preparación".
 export const posUrl: string = import.meta.env.VITE_POS_URL || (import.meta.env.DEV ? 'http://localhost:5174' : '');
 export const androidUrl: string = import.meta.env.VITE_ANDROID_URL || '';
-export const windowsUrl: string = import.meta.env.VITE_WINDOWS_URL || '';
 
 // APK por plantilla (D.14): omniserv-mobile/scripts/build-plantillas.sh deja una app por
 // plantilla (omniserv-<app>.apk) que Caddy sirve en /descargas/plantillas/.
@@ -10,9 +9,10 @@ export const windowsUrl: string = import.meta.env.VITE_WINDOWS_URL || '';
 // sin ella se usa la app general (VITE_ANDROID_URL).
 const androidPlantillasUrl: string = (import.meta.env.VITE_ANDROID_PLANTILLAS_URL || '').replace(/\/+$/, '');
 
-export type AppPlantilla = 'general' | 'salon' | 'mostrador' | 'restaurante' | 'inventario';
+/** Las apps que se entregan: una por plantilla. El sitio no tiene app propia (D.25). */
+export type AppPlantilla = 'salon' | 'mostrador' | 'restaurante' | 'inventario';
 
-/** Qué app de Android corresponde a cada plantilla o giro de la galería. */
+/** Qué app corresponde a cada plantilla o giro de la galería. */
 const appPorPlantilla: Record<string, AppPlantilla> = {
   'agenda-salon': 'salon',
   'portal-citas': 'salon',
@@ -23,33 +23,63 @@ const appPorPlantilla: Record<string, AppPlantilla> = {
   abarrotes: 'mostrador',
   farmacia: 'mostrador',
   boutique: 'mostrador',
+  taller: 'mostrador',
   'pos-restaurante': 'restaurante',
   'menu-qr': 'restaurante',
   'inventario-movil': 'inventario',
   'inventario-admin': 'inventario',
 };
 
-export function appDePlantilla(templateId: string | undefined): AppPlantilla {
-  return (templateId && appPorPlantilla[templateId]) || 'general';
+export function appDePlantilla(templateId: string | undefined): AppPlantilla | undefined {
+  return templateId ? appPorPlantilla[templateId] : undefined;
+}
+
+/**
+ * La plantilla más cercana a un plan armado a mano (D.25), según sus servicios:
+ * con agenda, Salón; con inventario y sin caja, Inventario; si no, Mostrador.
+ * Restaurante no tiene un servicio propio: se entrega al elegir esa plantilla o el giro.
+ */
+export function appCercana(serviceIds: readonly string[]): AppPlantilla {
+  const tiene = (id: string) => serviceIds.includes(id);
+  if (tiene('agenda')) return 'salon';
+  if (tiene('inventario') && !tiene('caja')) return 'inventario';
+  return 'mostrador';
+}
+
+/** La app de un plan: la de su plantilla o giro y, si no tiene, la más cercana a sus servicios. */
+export function appDelPlan(templateIds: readonly (string | undefined)[], serviceIds: readonly string[]): AppPlantilla {
+  for (const id of templateIds) {
+    const app = appDePlantilla(id);
+    if (app) return app;
+  }
+  return appCercana(serviceIds);
 }
 
 /** Enlace de descarga de la app de Android para una plantilla ('' si no está publicada). */
 export function androidUrlFor(templateId?: string): string {
-  if (androidPlantillasUrl) return `${androidPlantillasUrl}/omniserv-${appDePlantilla(templateId)}.apk`;
+  // La APK general sigue existiendo en Android (la mantiene el equipo de la app móvil).
+  if (androidPlantillasUrl) return `${androidPlantillasUrl}/omniserv-${appDePlantilla(templateId) ?? 'general'}.apk`;
   return androidUrl;
 }
 
 // .exe por plantilla (D.24): omniserv-pos/scripts/build-plantillas-windows.mjs deja un instalador
 // por plantilla (OmniServ-<app>-setup.exe) en descargas/windows/. Con
-// VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows cada plantilla descarga el suyo; sin ella se
-// usa el instalador general (VITE_WINDOWS_URL).
+// VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows cada plantilla descarga el suyo. No hay
+// instalador general: sin esa variable la web dice "En preparación".
 const windowsPlantillasUrl: string = (import.meta.env.VITE_WINDOWS_PLANTILLAS_URL || '').replace(/\/+$/, '');
 
 /** Hay un .exe por plantilla publicado. */
 export const windowsPorPlantilla = Boolean(windowsPlantillasUrl);
 
-/** Enlace del instalador de Windows para una plantilla ('' si no está publicado). */
-export function windowsUrlFor(templateId?: string): string {
-  if (windowsPlantillasUrl) return `${windowsPlantillasUrl}/OmniServ-${appDePlantilla(templateId)}-setup.exe`;
-  return windowsUrl;
+/** Enlace del instalador de Windows de una app ('' si no está publicado). */
+export function windowsUrlFor(app: AppPlantilla): string {
+  return windowsPlantillasUrl ? `${windowsPlantillasUrl}/OmniServ-${app}-setup.exe` : '';
 }
+
+/** Nombre con el que se instala cada app (el mismo de la APK y del .exe). */
+export const nombreApp: Record<AppPlantilla, string> = {
+  salon: 'OmniServ Salón',
+  restaurante: 'OmniServ Restaurante',
+  mostrador: 'OmniServ Mostrador',
+  inventario: 'OmniServ Inventario',
+};

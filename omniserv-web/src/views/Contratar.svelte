@@ -546,7 +546,7 @@
         </div>
       </div>
 
-      <EntregaPlan serviceIds={selected} custom={custom ? { name: planName, summary: customBlurb } : null} />
+      <EntregaPlan serviceIds={selected} custom={custom ? { name: planName, summary: customBlurb } : null} verticalId={vertical?.id ?? ''} />
 
       <div class="summary-acts">
         <button type="button" class="btn-outline" onclick={editAgain}>Volver a editar</button>

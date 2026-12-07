@@ -2,11 +2,11 @@
   // Lo que se entrega con un plan pagado: instalables y plantillas que cubren sus servicios.
   // Se usa al terminar el pago (Contratar) y en "Mi cuenta" por cada negocio.
   import { Monitor, Smartphone, Download, ExternalLink } from 'lucide-svelte';
-  import { posUrl, androidUrlFor, appDePlantilla, windowsUrlFor, windowsPorPlantilla } from './descargas';
+  import { posUrl, androidUrlFor, appDePlantilla, appDelPlan, nombreApp, windowsUrlFor, windowsPorPlantilla, type AppPlantilla } from './descargas';
   import { CUSTOM_PLAN_ID, templatesForPayment, verticals, type CustomPlan, type Template } from './offerings';
 
-  let { serviceIds, custom = null }: { serviceIds: readonly string[]; custom?: CustomPlan | null } = $props();
-
+  // `verticalId`: el giro elegido al contratar ('' si el plan se armó a mano).
+  let { serviceIds, custom = null, verticalId = '' }: { serviceIds: readonly string[]; custom?: CustomPlan | null; verticalId?: string } = $props();
 
   const hasCaja = $derived(serviceIds.includes('caja'));
   const hasInventario = $derived(serviceIds.includes('inventario'));
@@ -15,8 +15,15 @@
   const consumidor = $derived(unlocked.filter((t) => t.side === 'consumidor'));
   const isVertical = (id: string) => verticals.some((v) => v.id === id);
   // La app de Android de la primera plantilla del plan que tenga app propia (D.14); si no, la general.
-  const androidUrl = $derived(androidUrlFor(negocio.find((t) => appDePlantilla(t.id) !== 'general')?.id));
-  const windowsUrl = $derived(windowsUrlFor(negocio.find((t) => appDePlantilla(t.id) !== 'general')?.id));
+  const androidUrl = $derived(androidUrlFor(negocio.find((t) => appDePlantilla(t.id))?.id));
+  // En Windows no hay app general (D.25): el giro elegido o, en un plan armado a mano, la plantilla
+  // más cercana a sus servicios.
+  // Restaurante no tiene un servicio propio, así que el cliente puede cambiarla.
+  const sugerida = $derived(appDelPlan([verticalId], serviceIds));
+  let elegida = $state<AppPlantilla | null>(null);
+  const app = $derived(elegida ?? sugerida);
+  const windowsUrl = $derived(windowsUrlFor(app));
+  const apps = Object.keys(nombreApp) as AppPlantilla[];
 
   // Los giros no tienen demo propia: se abren en el punto de venta del negocio.
   function hrefOf(t: Template): string {
@@ -65,8 +72,15 @@
     {#if hasCaja || windowsPorPlantilla}
       <article class="install">
         <Download size={20} />
-        <strong>Caja para Windows</strong>
-        <span>Para la caja que debe seguir vendiendo sin internet o imprimir tickets. Sincroniza al volver la conexión.</span>
+        <strong>{nombreApp[app]} para Windows</strong>
+        <span>La app de tu plantilla para la computadora: sigue vendiendo sin internet e imprime tickets. Sincroniza al volver la conexión.</span>
+        {#if !verticalId && windowsUrl}
+          <label class="cual">Plantilla de tu app
+            <select value={app} onchange={(e) => (elegida = e.currentTarget.value as AppPlantilla)}>
+              {#each apps as a (a)}<option value={a}>{nombreApp[a].replace('OmniServ ', '')}{a === sugerida ? ' (recomendada)' : ''}</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if windowsUrl}
           <a class="btn-solid go" href={windowsUrl} rel="noopener">Descargar instalador (.exe) <Download size={14} /></a>
         {:else}
@@ -100,6 +114,8 @@
   .install { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
   .install > span { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
   .go { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-size: 14px; padding: 10px 14px; }
+  .cual { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .cual select { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); }
   .soon { margin-top: auto; font-size: 12px !important; font-weight: 600; padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 8px; }
   .tpls { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
   .tpl {

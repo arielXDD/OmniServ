@@ -76,7 +76,9 @@ cd omniserv-pos
 node scripts/build-plantillas-windows.mjs --api https://app.tudominio.com --web https://tudominio.com
 ```
 
-Deja `descargas/windows/OmniServ-<plantilla>-setup.exe` (general, salon, restaurante, mostrador, inventario). Cada uno abre la app de su plantilla y "Mi plan" lleva al negocio real. Copia `descargas/windows/` al servidor: con `VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows` cada plantilla de la web descarga el suyo.
+Deja `descargas/windows/OmniServ-<plantilla>-setup.exe` (salon, restaurante, mostrador, inventario). Cada uno abre la app de su plantilla y "Mi plan" lleva al negocio real. Copia `descargas/windows/` al servidor: con `VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows` cada plantilla de la web descarga el suyo.
+
+No hay instalador general (D.25): el sitio solo vende y entrega. Un plan con giro descarga la app de ese giro; uno armado a mano, la plantilla más cercana a sus servicios (con agenda, Salón; con inventario y sin caja, Inventario; si no, Mostrador), y el cliente puede elegir otra (por ejemplo, Restaurante) en la pantalla de entrega.
 
 ## 5. Arrancar
 

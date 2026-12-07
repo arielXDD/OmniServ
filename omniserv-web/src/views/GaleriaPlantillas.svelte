@@ -5,7 +5,7 @@
   import { mdiCursorDefaultClickOutline, mdiPuzzleOutline, mdiLightningBoltOutline } from '@mdi/js';
   import { templates as planTemplates, offerings, offeringById, verticalById, templatesForPayment } from '../lib/offerings';
   import { sesion, cargarSesion, iniciales, plantillasPropias, type Order } from '../lib/sesion.svelte';
-  import { posUrl, androidUrlFor, windowsUrlFor, windowsPorPlantilla } from '../lib/descargas';
+  import { posUrl, androidUrlFor, appDelPlan, windowsUrlFor, windowsPorPlantilla } from '../lib/descargas';
   import { money } from '../lib/format';
   import { THEME_KEY, initialTheme } from '../lib/theme';
   import PlantillaNegocio, { negocioStudioCards } from './PlantillaNegocio.svelte';
@@ -375,6 +375,9 @@
     const key = planTemplateId[id] ?? id;
     return sesion.profile?.orders.find((o) => o.status === 'provisioned' && templatesForPayment(o.service_ids, null).some((x) => x.id === key));
   }
+
+  /** Instalador de Windows de una plantilla propia: el suyo o, si no tiene, el más cercano a su plan (D.25). */
+  const exeDe = (id: string, o?: Order) => windowsUrlFor(appDelPlan([planTemplateId[id] ?? id], o?.service_ids ?? []));
 
   // Con qué parte del plan se activa cada plantilla (fuente: lib/offerings.ts, la misma que usa el cobro).
   const planTemplateId: Record<string, string> = { 'taller-pos': 'taller' };
@@ -896,14 +899,14 @@
                         <span class="act off" title="La app aún no está publicada"><Smartphone size={15} /> Android · en preparación</span>
                       {/if}
                       {#if windowsPorPlantilla}
-                        <a class="act" href={windowsUrlFor(t.id)}><Download size={15} /> Windows (.exe)</a>
+                        <a class="act" href={exeDe(t.id, o)}><Download size={15} /> Windows (.exe)</a>
                       {/if}
                       {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
                     {:else}
                       {#if posUrl}<a class="act" href={posUrl} target="_blank" rel="noopener"><Monitor size={15} /> Abrir en web</a>{/if}
                       {#if o?.service_ids.includes('caja') || windowsPorPlantilla}
-                        {#if windowsUrlFor(t.id)}
-                          <a class="act" href={windowsUrlFor(t.id)}><Download size={15} /> Escritorio (Windows)</a>
+                        {#if exeDe(t.id, o)}
+                          <a class="act" href={exeDe(t.id, o)}><Download size={15} /> Escritorio (Windows)</a>
                         {:else}
                           <span class="act off" title="El instalador aún no está publicado"><Download size={15} /> Windows · en preparación</span>
                         {/if}
