@@ -16,8 +16,10 @@ export type Order = {
   created_at: string;
   paid_at: string | null;
   slug: string;
+  /** Correo de la cuenta del negocio (puede ser distinto al de Mi cuenta). */
+  owner_email?: string;
 };
-export type Profile = { email: string; name: string; created_at: string; orders: Order[] };
+export type Profile = { email: string; name: string; created_at: string; orders: Order[]; has_password?: boolean };
 
 export const sesion = $state<{ profile: Profile | null; checked: boolean }>({ profile: null, checked: false });
 

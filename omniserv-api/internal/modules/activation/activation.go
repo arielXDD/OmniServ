@@ -64,6 +64,8 @@ func (s *Service) RegisterRoutes(g *echo.Group, tenantAuth, tenantMW, platformAu
 	dev.GET("/payment", s.handleDevicePayment)
 	// El teléfono se desvincula a sí mismo (dueño/admin identificado con su PIN en la app).
 	dev.POST("/unlink", s.handleDeviceUnlink)
+	// El dueño que pagó crea su PIN la primera vez desde el teléfono (mismo flujo que el escritorio).
+	dev.POST("/owner-pin", s.handleDeviceOwnerPIN)
 
 	grp := g.Group("/activation/codes", tenantAuth, tenantMW, middleware.RBAC("owner", "admin"))
 	grp.POST("", s.handleCreate)

@@ -25,24 +25,36 @@ Fecha: 2026-11-22. Tareas relacionadas en `PROCESO_DE_RECONSTRUCCION.md`: secci�
    - Si tiene la app, se abre y se activa sola.
    - Si no, lo lleva a la tienda y, al abrir la app, el código ya viene puesto.
 
-### Cómo se entra (D.35, 2026-12-07)
+### Flujo del negocio (D.39, 2026-12-07)
 
-**El correo con el que se pagó es la llave del negocio.** Con él se entra desde cualquier lado, sin volver a pagar:
+Hay **dos cuentas distintas**:
+
+- **Cuenta del sitio ("Mi cuenta")**: de la persona que compra. Correo y contraseña.
+- **Cuenta del negocio**: el dueño en el punto de venta. Otro correo (puede ser el mismo) y otra contraseña que se eligen al pagar.
+
+1. La persona entra al sitio y abre "Arma tu plan": antes de ver los planes **entra o crea su cuenta del sitio** (nombre, correo y contraseña; el correo se confirma una vez con un código de 6 dígitos).
+2. Arma su plan y toca "Continuar al pago".
+3. **Crea la cuenta del negocio**: correo del negocio, nombre del dueño, nombre del negocio y contraseña (dos veces). Paga.
+4. Recibe la **clave de activación** (`OMNI-XXXX-XXXX-XXXX`). También queda en "Mi cuenta": si se pierde, "Generar una clave nueva" (la anterior deja de servir; los equipos activados siguen; la nueva trae los lugares libres).
+5. Abre el punto de venta (navegador, PWA o `.exe`): **la primera vez escribe la clave** y la computadora queda activada y guardada con su negocio, su plan y su personalización. En el teléfono es igual (app Android).
+6. Desde entonces aparece **"¿Quién eres?"** y cada persona entra con su **PIN**. El dueño crea el suyo la primera vez (en la computadora o en el teléfono) y pone el de los empleados en Ajustes → Usuarios.
+7. El dueño también puede entrar con el **correo y la contraseña del negocio** ("Entrar con mi contraseña"), por ejemplo en una computadora sin activar.
+
+### Cómo se entra
 
 | Dónde | Cómo se entra |
 | ----- | ------------- |
-| Sitio, "Mi cuenta" | Correo + código de 6 dígitos al correo. Ahí se ven los planes, las descargas y el botón "Entrar a mi negocio". |
-| Punto de venta en el navegador (`/negocio/` o el dominio de la app) | **Por defecto, correo + código al correo**; "Entrar con mi contraseña" como alternativa. "Entrar a mi negocio" desde el sitio abre el POS con el correo ya escrito (`#correo=`, que no viaja al servidor). |
-| App de Windows (`.exe` por plantilla) | La misma pantalla del POS: correo + código o contraseña. |
-| App de Android (APK por plantilla) | "Mi negocio": correo + contraseña, o un código de activación generado en Ajustes del POS. Quien no tiene contraseña la pone en el POS: Ajustes → "Mi contraseña" o "¿Olvidaste tu contraseña?". |
+| Sitio, "Mi cuenta" | Correo + contraseña de la cuenta del sitio. "Olvidé mi contraseña": correo + contraseña nueva, confirmada con un código. Las cuentas creadas antes (solo con código) le ponen contraseña así. 5 contraseñas malas bloquean 15 minutos. |
+| Punto de venta en el navegador, PWA y `.exe` | Abre pidiendo la **clave de activación** (una vez por equipo); luego "¿Quién eres?" + PIN. Alternativas: correo y contraseña del negocio, o correo + código al correo del negocio. "Entrar a mi negocio" desde "Mi cuenta" abre el POS con el correo del negocio escrito. |
+| App de Android | Abre pidiendo la clave; descarga el negocio y luego "¿Quién usa el teléfono?" + PIN (sin red). Si nadie tiene PIN, "Soy el dueño: crear mi PIN" (necesita internet, solo con la clave del pago). |
 
-- La **contraseña temporal** que se muestra al pagar sigue existiendo, pero ya no es indispensable: si se pierde, se entra con el código.
+- La **contraseña temporal** ya no se usa cuando se paga desde "Mi cuenta": la contraseña del negocio la elige el dueño (migración 030). Solo los pedidos viejos la tenían.
 - **"¿Olvidaste tu contraseña?"** (en el login) y **Ajustes → "Mi contraseña"** ponen una contraseña nueva con el código; al cambiarla se cierran las sesiones abiertas de esa cuenta.
 - La verificación en dos pasos y la terminal vinculada se comprueban igual con código o con contraseña.
 - Reglas del código: vence en 10 minutos, sirve una vez, se borra al quinto intento fallido y solo se guarda su HMAC (migración 027). Límites: 5 códigos por correo por hora y 10 intentos por correo cada 15 minutos.
-- **Pagar pide sesión (D.38):** en "Arma tu plan", "Continuar al pago" pide primero entrar a "Mi cuenta" (correo + código). El pago se hace con el correo de esa sesión (`POST /api/v1/cuenta/pagar`); `/billing/checkout` sin sesión responde 401.
+- **Pagar pide sesión (D.38, D.39):** "Arma tu plan" pide entrar a "Mi cuenta" antes de mostrar los planes. El pago va por `POST /api/v1/cuenta/pagar` con la cuenta del negocio (`email`, `owner_password`); el pedido queda ligado a la cuenta del sitio (`billing_orders.buyer_email`). `/billing/checkout` sin sesión responde 401.
 - **Código de activación + PIN (D.37):** el código `OMNI-…` que se muestra al pagar activa una computadora en el POS del navegador, la PWA o el `.exe` ("Tengo un código de activación"). Cada activación ocupa un lugar (tantos como usuarios del plan). Después la pantalla muestra "¿Quién eres?" y cada persona entra con su PIN de 4 dígitos; el dueño crea el suyo la primera vez y pone el de los empleados en Ajustes → Usuarios. Cinco PIN equivocados bloquean esa computadora 5 minutos. "Olvidar la activación de esta computadora" la desactiva (migración 028).
-- **Servidor y compañeros:** aplicar las migraciones 026, 027 y 028.
+- **Servidor y compañeros:** aplicar las migraciones 026 a 030 (029: clave nueva desde "Mi cuenta"; 030: contraseñas de las cuentas). Rutas nuevas: `POST /cuenta/login`, `POST /cuenta/clave`, `POST /device/owner-pin`.
 - **Sin SMTP:** en desarrollo (y en la laptop de la presentación) el código aparece en pantalla como "Modo de prueba". En producción sin SMTP las rutas responden 503: antes de tener clientes reales hay que configurar el correo (`SMTP_*`).
 
 ### Canales, en orden de prioridad

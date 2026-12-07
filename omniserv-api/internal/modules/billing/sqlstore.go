@@ -60,6 +60,18 @@ func (s *SQLStore) Load(ctx context.Context, id string) (Order, error) {
 	return o, err
 }
 
+// OwnerPasswordHash: la contraseña elegida para el dueño del negocio ("" si no hay).
+func (s *SQLStore) OwnerPasswordHash(ctx context.Context, orderID string) (string, error) {
+	var h *string
+	err := s.db.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT billing_owner_password($1::uuid)`, orderID).Scan(&h)
+	})
+	if err != nil || h == nil {
+		return "", err
+	}
+	return *h, nil
+}
+
 func (s *SQLStore) Provision(ctx context.Context, in ProvisionInput) (string, bool, error) {
 	var tenantID string
 	var created bool

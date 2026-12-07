@@ -30,6 +30,7 @@
   import { money } from '../lib/format';
   import EntregaPlan from '../lib/EntregaPlan.svelte';
   import { sesion, cargarSesion } from '../lib/sesion.svelte';
+  import AccesoCuenta from '../lib/AccesoCuenta.svelte';
   import {
     CUSTOM_PLAN_ID,
     SCALE_TIERS,
@@ -75,17 +76,16 @@
   let payError = $state('');
   // D.38: para pagar hay que iniciar sesión en "Mi cuenta" (correo + código). El correo de
   // la sesión es el del dueño: con él entra después a su negocio, al POS y al .exe.
-  let acEmail = $state('');
-  let acName = $state('');
-  let acCode = $state('');
-  let acDevCode = $state('');
-  let acStep = $state<'email' | 'code'>('email');
-  let acBusy = $state(false);
-  let acError = $state('');
+  // Cuenta del negocio (distinta de "Mi cuenta"): contraseña que elige quien paga.
+  let ownerPassword = $state('');
+  let ownerPassword2 = $state('');
   const cuenta = $derived(sesion.profile);
+  // Flujo del negocio: para armar el plan hay que entrar a "Mi cuenta" (correo y contraseña).
+  onMount(() => { cargarSesion(); });
+  // El correo del negocio arranca con el de la cuenta, pero puede ser otro.
   $effect(() => {
     if (cuenta) {
-      ownerEmail = cuenta.email;
+      if (!ownerEmail.trim()) ownerEmail = cuenta.email;
       if (!ownerName.trim()) ownerName = cuenta.name;
     }
   });
@@ -388,47 +388,10 @@
     return true;
   }
 
-  async function acPedirCodigo(e?: Event) {
-    e?.preventDefault();
-    if (acBusy) return;
-    acError = '';
-    acBusy = true;
-    try {
-      const r = await billingRequest<{ dev_code?: string }>('/cuenta/codigo', 'POST', { email: acEmail.trim(), name: acName.trim() });
-      acDevCode = r?.dev_code ?? '';
-      acStep = 'code';
-      acCode = '';
-    } catch (err) {
-      acError = err instanceof Error ? err.message : 'No se pudo enviar el código.';
-    } finally {
-      acBusy = false;
-    }
-  }
-
-  async function acEntrar(e: Event) {
-    e.preventDefault();
-    if (acBusy) return;
-    acError = '';
-    acBusy = true;
-    try {
-      const p = await billingRequest<typeof sesion.profile>('/cuenta/entrar', 'POST', { email: acEmail.trim(), code: acCode.trim() });
-      sesion.profile = p;
-      sesion.checked = true;
-      acStep = 'email';
-      acDevCode = '';
-    } catch (err) {
-      acError = err instanceof Error ? err.message : 'El código no es válido.';
-      acCode = '';
-    } finally {
-      acBusy = false;
-    }
-  }
-
   async function acSalir() {
     try { await billingRequest('/cuenta/salir', 'POST', { todas: false }); } catch { /* la cookie vence sola */ }
     sesion.profile = null;
     ownerEmail = '';
-    acStep = 'email';
   }
 
   function goToPayFromCart() {
@@ -447,11 +410,21 @@
     paying = true;
     try {
       if (!cuenta) {
-        payError = 'Inicia sesión con tu correo para pagar.';
+        payError = 'Entra a tu cuenta para pagar.';
+        return;
+      }
+      if (ownerPassword.length < 8) {
+        payError = 'La contraseña del negocio debe tener al menos 8 caracteres.';
+        return;
+      }
+      if (ownerPassword !== ownerPassword2) {
+        payError = 'Las dos contraseñas del negocio no coinciden.';
         return;
       }
       // D.38: el pago sale de la sesión de "Mi cuenta"; el servidor pone el correo de la sesión.
       const res = await billingRequest<CheckoutResponse>('/cuenta/pagar', 'POST', {
+        email: ownerEmail.trim(),
+        owner_password: ownerPassword,
         owner_name: ownerName.trim(),
         business_name: businessName.trim(),
         billing,
@@ -546,22 +519,23 @@
   }
 </script>
 
+
 <div class="plan-page os-theme" class:switching data-theme={theme}>
 <div class="plan">
   {#if step === 'done'}
     <section class="done">
-      <p class="status-pill success">{accessPassword ? 'Negocio activo' : 'Pago registrado'}</p>
+      <p class="status-pill success">{accessPassword || appActivationKey ? 'Negocio activo' : 'Pago registrado'}</p>
       <h2>{planTitle}</h2>
       {#if custom && (businessName.trim() || sells.trim())}
         <p class="muted">{[businessName.trim(), sells.trim()].filter(Boolean).join(' · ')}</p>
       {/if}
       <p class="ref">Pedido <span class="money">{reference}</span></p>
       {#if accessPassword}
-        <p class="note">Entra al punto de venta con tu correo: te mandamos un código de 6 dígitos y no necesitas contraseña. Si prefieres, usa esta contraseña temporal (no se vuelve a mostrar; la cambias en Ajustes → Mi contraseña).</p>
+        <p class="note">Respaldo: si no tienes la clave a la mano, entra al punto de venta con tu correo (te mandamos un código) o con esta contraseña temporal, que no se vuelve a mostrar (la cambias en Ajustes → Mi contraseña).</p>
         <p class="ref">Correo <strong>{ownerEmail}</strong></p>
         <p class="ref">Contraseña temporal <strong class="money">{accessPassword}</strong></p>
       {:else}
-        <p class="note">El negocio ya quedó activo. Entra a tu negocio con tu correo: te mandamos un código y no necesitas contraseña.</p>
+        <p class="note">Tu negocio ya está activo. Cuenta del negocio: <strong>{ownerEmail}</strong> con la contraseña que elegiste. Arranca tu punto de venta con la clave de activación de abajo.</p>
       {/if}
 
       <!-- TARJETA DE CLAVE DE ACTIVACIÓN PARA APP MÓVIL -->
@@ -572,8 +546,8 @@
             <Key size={14} class="key-sub-ico" />
           </div>
           <div class="activation-titles">
-            <h3>Clave de plantilla y desbloqueo móvil</h3>
-            <p>Ingresa esta clave en tu teléfono, tablet o computadora (app de Windows o "Entrar a mi negocio" → "Tengo un código de activación"). Activa ese equipo; luego cada persona entra con su PIN de 4 dígitos.</p>
+            <h3>Tu clave de activación</h3>
+            <p>Es la llave de tus apps. Ábrela en tu teléfono, tu computadora (app de Windows) o el navegador ("Entrar a mi negocio") y escribe esta clave: la app queda con tu negocio, tu plan y tu personalización. Después cada persona entra con su PIN de 4 dígitos. Sirve para {quote.users} {quote.users === 1 ? 'equipo' : 'equipos'}.</p>
           </div>
         </div>
 
@@ -583,7 +557,7 @@
             {#if appActivationKey}
               <strong class="key-string">{appActivationKey}</strong>
             {:else}
-              <span class="key-pending">El código ya se mostró, o todavía no está listo. Revisa el correo de bienvenida.</span>
+              <span class="key-pending">El código ya se mostró, o todavía no está listo. La ves otra vez en "Mi cuenta".</span>
             {/if}
           </div>
           {#if appActivationKey}
@@ -710,45 +684,17 @@
         <section class="pay-card">
           <h2>Primero inicia sesión</h2>
           <p class="note">Tu correo es la llave de tu negocio: con él entras a "Mi cuenta", al punto de venta y a la app de Windows sin contraseña. Te mandamos un código de 6 dígitos.</p>
-          {#if acStep === 'email'}
-            <form onsubmit={acPedirCodigo}>
-              <div class="field-group">
-                <label for="ac-email">Tu correo</label>
-                <input id="ac-email" type="email" bind:value={acEmail} autocomplete="email" required maxlength="120" />
-              </div>
-              <div class="field-group">
-                <label for="ac-name">Tu nombre (si es tu primera vez)</label>
-                <input id="ac-name" bind:value={acName} autocomplete="name" maxlength="80" />
-              </div>
-              {#if acError}<p class="pay-error">{acError}</p>{/if}
-              <button class="btn-solid continue" type="submit" disabled={acBusy}>{acBusy ? 'Enviando…' : 'Enviarme un código'}</button>
-            </form>
-          {:else}
-            <form onsubmit={acEntrar}>
-              {#if acDevCode}
-                <p class="note">Modo de prueba (sin correo configurado): tu código es <strong class="money">{acDevCode}</strong></p>
-              {:else}
-                <p class="note">Te enviamos un código a {acEmail.trim()}. Vence en 10 minutos.</p>
-              {/if}
-              <div class="field-group">
-                <label for="ac-code">Código de 6 dígitos</label>
-                <input id="ac-code" bind:value={acCode} inputmode="numeric" autocomplete="one-time-code" pattern={'[0-9]{6}'} maxlength="6" required />
-              </div>
-              {#if acError}<p class="pay-error">{acError}</p>{/if}
-              <button class="btn-solid continue" type="submit" disabled={acBusy}>Entrar y continuar con el pago</button>
-              <button type="button" class="btn-outline continue" onclick={() => { acStep = 'email'; acError = ''; }}>Usar otro correo</button>
-            </form>
-          {/if}
+          <AccesoCuenta textoEntrar="Entrar y continuar con el pago" />
           <button type="button" class="btn-outline continue" onclick={editAgain}>Volver a editar</button>
         </section>
       {:else}
       <form class="pay-card" onsubmit={onPay}>
-        <h2>Datos para activar el negocio</h2>
+        <h2>Crea la cuenta de tu negocio</h2>
+        <p class="note">Tu cuenta del sitio: <strong>{cuenta.email}</strong> <button type="button" class="link-cambiar" onclick={acSalir}>No soy yo</button></p>
         <p class="note">El servidor recalcula el total. Mercado Pago cobra exactamente esa cantidad. Aquí no se escribe la tarjeta. Sin llave de Mercado Pago, el entorno de desarrollo abre una pasarela de prueba para aprobar, rechazar o dejar pendiente el pago.</p>
         <div class="field-group">
-          <label for="pay-email">Correo del dueño (tu sesión)</label>
-          <input id="pay-email" type="email" value={cuenta.email} readonly />
-          <button type="button" class="link-cambiar" onclick={acSalir}>No soy yo: usar otra cuenta</button>
+          <label for="pay-email">Correo del negocio</label>
+          <input id="pay-email" type="email" bind:value={ownerEmail} autocomplete="email" required maxlength="120" />
         </div>
         <div class="field-group">
           <label for="pay-owner">Nombre de quien administra</label>
@@ -758,6 +704,15 @@
           <label for="pay-business-name">Nombre del negocio</label>
           <input id="pay-business-name" bind:value={businessName} required minlength="2" maxlength="80" />
         </div>
+        <div class="field-group">
+          <label for="pay-pass">Contraseña del negocio</label>
+          <input id="pay-pass" type="password" bind:value={ownerPassword} autocomplete="new-password" required minlength="8" maxlength="72" />
+        </div>
+        <div class="field-group">
+          <label for="pay-pass2">Repite la contraseña</label>
+          <input id="pay-pass2" type="password" bind:value={ownerPassword2} autocomplete="new-password" required minlength="8" maxlength="72" />
+        </div>
+        <p class="note">Con este correo y esta contraseña entras como dueño al punto de venta. La clave de activación que recibes al pagar arranca cada equipo; después cada persona entra con su PIN.</p>
         {#if payError}<p class="pay-error">{payError}</p>{/if}
         <p class="note legal-note">Al pagar aceptas los <a href="/terminos" target="_blank" rel="noopener">Términos de uso</a> y el <a href="/privacidad" target="_blank" rel="noopener">Aviso de privacidad</a>.</p>
         <button class="btn-solid continue" type="submit" disabled={paying || confirming}>
@@ -767,6 +722,16 @@
       </form>
       {/if}
     </div>
+  {:else if !sesion.checked}
+    <section class="pay-card gate-card"><p class="note">Revisando tu sesión…</p></section>
+  {:else if !cuenta}
+    <section class="pay-card gate-card">
+      <p class="status-pill success">Paso 1 de 3</p>
+      <h2>Entra o crea tu cuenta para armar tu plan</h2>
+      <p class="note">Con tu cuenta guardamos tus planes, tus descargas y tus claves de activación en "Mi cuenta". Al pagar creas aparte la <strong>cuenta de tu negocio</strong> (su correo y su contraseña) y recibes la <strong>clave de activación</strong> para arrancar tu punto de venta.</p>
+      <AccesoCuenta modoInicial="registro" textoEntrar="Entrar y armar mi plan" />
+      <a class="btn-outline continue" href="/">Solo quiero ver las plantillas</a>
+    </section>
   {:else}
     <div class="layout">
       <div class="picker">
@@ -2290,8 +2255,6 @@
     box-shadow: none;
   }
   .custom textarea { min-height: 64px; resize: vertical; }
-  .pay-card form { display: flex; flex-direction: column; gap: 10px; }
-  .pay-card input[readonly] { opacity: 0.75; }
   .link-cambiar { align-self: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
   
   .quote, .pay-card, .summary, .done {
@@ -3089,4 +3052,5 @@
   @media (prefers-reduced-motion: reduce) {
     :is(button, [role='button']) { transition: none !important; }
   }
+  .gate-card { max-width: 560px; margin: 32px auto; }
 </style>

@@ -19,7 +19,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
 	"go.uber.org/zap"
+	"golang.org/x/crypto/bcrypt"
 
+	"github.com/ariel/omniserv-api/internal/modules/activation"
 	"github.com/ariel/omniserv-api/internal/platform/db"
 	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
 )
@@ -99,6 +101,7 @@ func (a *Account) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	cg := g.Group("/cuenta", a.sameOrigin, noStore)
 	cg.POST("/codigo", a.handleRequestCode, codeLim)
 	cg.POST("/entrar", a.handleVerify, loginLim)
+	cg.POST("/login", a.handlePasswordLogin, loginLim)
 	cg.GET("/perfil", a.handleProfile, readLim)
 	cg.PATCH("/perfil", a.handleRename, readLim)
 	cg.POST("/salir", a.handleLogout, readLim)
@@ -110,6 +113,7 @@ func (a *Account) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 		payLim := ratelimit.Middleware(rl, a.log, "cuenta_pagar",
 			ratelimit.Rule{Name: "ip", Limit: payLimit, Window: 15 * time.Minute, Key: ratelimit.ByIP})
 		cg.POST("/pagar", a.handlePay, payLim)
+		cg.POST("/clave", a.handleNewKey, payLim)
 	}
 	a.registerDomainRoutes(g, cg, rl)
 }
@@ -146,6 +150,19 @@ func noStore(next echo.HandlerFunc) echo.HandlerFunc {
 type codeReq struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
+	// Password: al registrarse o al recuperar el acceso. Se aplica cuando se verifica el código.
+	Password string `json:"password"`
+}
+
+// Contraseñas de "Mi cuenta" y del negocio: 8 a 72 caracteres (límite de bcrypt).
+func validAccountPassword(pw string) string {
+	if len(pw) < 8 {
+		return "la contraseña debe tener al menos 8 caracteres"
+	}
+	if len(pw) > 72 {
+		return "la contraseña es demasiado larga (máximo 72 caracteres)"
+	}
+	return ""
 }
 
 func (a *Account) handleRequestCode(c *echo.Context) error {
@@ -163,6 +180,18 @@ func (a *Account) handleRequestCode(c *echo.Context) error {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
 	}
+	var pwHash *string
+	if req.Password != "" {
+		if msg := validAccountPassword(req.Password); msg != "" {
+			return echo.NewHTTPError(http.StatusBadRequest, msg)
+		}
+		h, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo enviar el código")
+		}
+		hs := string(h)
+		pwHash = &hs
+	}
 	if a.mail == nil && !a.dev {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "el envío de correos no está configurado")
 	}
@@ -172,8 +201,8 @@ func (a *Account) handleRequestCode(c *echo.Context) error {
 	}
 	ctx := c.Request().Context()
 	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT buyer_request_code($1, $2, $3, $4)`,
-			email, name, a.codeHash(email, code), int(loginCodeTTL.Seconds()))
+		_, err := tx.Exec(ctx, `SELECT buyer_request_code_pw($1, $2, $3, $4, $5)`,
+			email, name, a.codeHash(email, code), int(loginCodeTTL.Seconds()), pwHash)
 		return err
 	})
 	if err != nil {
@@ -231,6 +260,71 @@ func (a *Account) handleVerify(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "demasiados intentos con este código; pide uno nuevo")
 	default:
 		return echo.NewHTTPError(http.StatusUnauthorized, "el código no es válido o ya venció")
+	}
+	a.setCookie(c, token, int(accountSession.Seconds()))
+	return a.writeProfile(c, claimHash(token))
+}
+
+type passwordLoginReq struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// Hash de relleno: con un correo sin contraseña se compara igual (mismo tiempo de respuesta).
+var dummyAccountHash, _ = bcrypt.GenerateFromPassword([]byte("omniserv-relleno-sin-cuenta"), 12)
+
+// POST /cuenta/login — entrar a "Mi cuenta" con correo y contraseña.
+func (a *Account) handlePasswordLogin(c *echo.Context) error {
+	var req passwordLoginReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
+	}
+	email, err := cleanEmail(req.Email)
+	if err != nil || req.Password == "" || len(req.Password) > 72 {
+		return echo.NewHTTPError(http.StatusBadRequest, "escribe tu correo y tu contraseña")
+	}
+	ctx := c.Request().Context()
+	var hash *string
+	var locked *time.Time
+	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT password_hash, locked_until FROM buyer_password_get($1)`, email).Scan(&hash, &locked)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
+		a.log.Error("leer contraseña de la cuenta", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo entrar")
+	}
+	if locked != nil && locked.After(time.Now()) {
+		return echo.NewHTTPError(http.StatusTooManyRequests, "demasiados intentos: espera 15 minutos o recupera tu contraseña con un código")
+	}
+	stored := dummyAccountHash
+	if hash != nil {
+		stored = []byte(*hash)
+	}
+	if bcrypt.CompareHashAndPassword(stored, []byte(req.Password)) != nil || hash == nil {
+		if hash != nil {
+			_ = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `SELECT buyer_password_failed($1)`, email)
+				return err
+			})
+		}
+		a.log.Warn("SECURITY_CUENTA: contraseña incorrecta", zap.String("ip", c.RealIP()))
+		return echo.NewHTTPError(http.StatusUnauthorized, "correo o contraseña incorrectos")
+	}
+	token, err := newToken()
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo entrar")
+	}
+	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT buyer_password_login($1, $2, $3)`, email, claimHash(token), int(accountSession.Seconds()))
+		return err
+	})
+	if err != nil {
+		a.log.Error("abrir sesión con contraseña", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo entrar")
 	}
 	a.setCookie(c, token, int(accountSession.Seconds()))
 	return a.writeProfile(c, claimHash(token))
@@ -312,12 +406,15 @@ type accountOrder struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	PaidAt       *time.Time `json:"paid_at"`
 	Slug         string     `json:"slug"`
+	// OwnerEmail: correo de la cuenta del negocio (puede ser distinto al de "Mi cuenta").
+	OwnerEmail string `json:"owner_email"`
 }
 
 func (a *Account) writeProfile(c *echo.Context, th string) error {
 	ctx := c.Request().Context()
 	var email, name string
 	var since time.Time
+	var hasPassword bool
 	orders := []accountOrder{}
 	found := false
 	err := a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
@@ -329,9 +426,13 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 			return err
 		}
 		found = true
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(buyer_has_password($1), false)`, th).Scan(&hasPassword); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `
 			SELECT id::text, business_name, billing_period, scale_tier, users_count, branches_count,
-			       service_ids, COALESCE(vertical_id, ''), amount_cents, status, created_at, paid_at, COALESCE(slug, '')
+			       service_ids, COALESCE(vertical_id, ''), amount_cents, status, created_at, paid_at, COALESCE(slug, ''),
+			       owner_email
 			FROM buyer_orders($1)`, th)
 		if err != nil {
 			return err
@@ -340,7 +441,7 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 		for rows.Next() {
 			var o accountOrder
 			if err := rows.Scan(&o.ID, &o.BusinessName, &o.Billing, &o.ScaleTier, &o.Users, &o.Branches,
-				&o.ServiceIDs, &o.VerticalID, &o.AmountCents, &o.Status, &o.CreatedAt, &o.PaidAt, &o.Slug); err != nil {
+				&o.ServiceIDs, &o.VerticalID, &o.AmountCents, &o.Status, &o.CreatedAt, &o.PaidAt, &o.Slug, &o.OwnerEmail); err != nil {
 				return err
 			}
 			orders = append(orders, o)
@@ -356,8 +457,14 @@ func (a *Account) writeProfile(c *echo.Context, th string) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "inicia sesión")
 	}
 	return c.JSON(http.StatusOK, map[string]any{
-		"email": email, "name": name, "created_at": since, "orders": orders,
+		"email": email, "name": name, "created_at": since, "orders": orders, "has_password": hasPassword,
 	})
+}
+
+// payReq: el plan más la cuenta del negocio (su correo va en Email) y su contraseña.
+type payReq struct {
+	checkoutReq
+	OwnerPassword string `json:"owner_password"`
 }
 
 // EnableCheckout permite pagar desde la sesión (D.38). Va antes de RegisterRoutes.
@@ -371,13 +478,21 @@ func (a *Account) handlePay(c *echo.Context) error {
 	if !ok {
 		return echo.NewHTTPError(http.StatusUnauthorized, "inicia sesión para pagar")
 	}
-	var req checkoutReq
+	var req payReq
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
 	}
+	// Cuenta del negocio: correo y contraseña que elige quien paga (distinta de "Mi cuenta").
+	if msg := validAccountPassword(req.OwnerPassword); msg != "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "contraseña del negocio: "+msg)
+	}
+	ownerHash, err := bcrypt.GenerateFromPassword([]byte(req.OwnerPassword), 12)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo iniciar el pago")
+	}
 	ctx := c.Request().Context()
 	var email, name string
-	err := a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT email, name FROM buyer_session($1)`, th).Scan(&email, &name)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -388,13 +503,23 @@ func (a *Account) handlePay(c *echo.Context) error {
 		a.log.Error("leer sesión para pagar", zap.Error(err))
 		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo iniciar el pago")
 	}
-	req.Email = email
+	if strings.TrimSpace(req.Email) == "" {
+		req.Email = email
+	}
 	if strings.TrimSpace(req.OwnerName) == "" {
 		req.OwnerName = name
 	}
-	res, err := a.billing.Checkout(ctx, req)
+	res, err := a.billing.Checkout(ctx, req.checkoutReq)
 	if err != nil {
 		return err
+	}
+	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT billing_set_order_owner($1::uuid, $2, $3)`, res.OrderID, email, string(ownerHash))
+		return err
+	})
+	if err != nil {
+		a.log.Error("guardar la cuenta del negocio en el pedido", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo iniciar el pago")
 	}
 	return c.JSON(http.StatusCreated, res)
 }
@@ -469,4 +594,47 @@ func isLocalOrigin(o string) bool {
 	}
 	h := u.Hostname()
 	return h == "localhost" || h == "127.0.0.1"
+}
+
+type newKeyReq struct {
+	OrderID string `json:"order_id"`
+}
+
+// POST /cuenta/clave — genera una clave de activación nueva para un negocio pagado de
+// la sesión. La clave se guarda como HMAC y no se puede volver a mostrar: si el dueño
+// la pierde, pide otra. La anterior se revoca (los equipos activados siguen) y la
+// nueva trae los lugares libres del plan. La clave solo viaja en esta respuesta.
+func (a *Account) handleNewKey(c *echo.Context) error {
+	th, ok := a.tokenHash(c)
+	if !ok {
+		return echo.NewHTTPError(http.StatusUnauthorized, "inicia sesión")
+	}
+	var req newKeyReq
+	if err := c.Bind(&req); err != nil || len(req.OrderID) != 36 {
+		return echo.NewHTTPError(http.StatusBadRequest, "datos inválidos")
+	}
+	code, codeHash, hint, err := activation.IssueCode(a.billing.pepper)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo generar la clave")
+	}
+	ctx := c.Request().Context()
+	var status string
+	var seats, used int
+	err = a.pool.WithNoTenant(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT status, seats, used FROM buyer_new_activation_code($1, $2::uuid, $3, $4)`,
+			th, req.OrderID, codeHash, hint).Scan(&status, &seats, &used)
+	})
+	if err != nil {
+		a.log.Error("generar clave nueva", zap.Error(err))
+		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo generar la clave")
+	}
+	switch status {
+	case "ok":
+		return c.JSON(http.StatusCreated, map[string]any{"code": code, "seats": seats})
+	case "full":
+		return echo.NewHTTPError(http.StatusConflict, fmt.Sprintf(
+			"ya activaste los %d equipos de tu plan. Para usar otro, desactiva uno (en el punto de venta: Ajustes → Terminales, o en el teléfono: Desvincular) o agrega usuarios a tu plan", seats))
+	default:
+		return echo.NewHTTPError(http.StatusNotFound, "no encontramos ese negocio en tu cuenta")
+	}
 }

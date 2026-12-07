@@ -104,7 +104,7 @@
   // 'olvido' pone una contraseña nueva con el código.
   // D.37: 'activacion' = escribir el código de activación (OMNI-…) de la compra o de Ajustes;
   // 'pin' = esta terminal ya está activada: cada persona entra con su PIN.
-  let loginModo = $state<'codigo' | 'password' | 'olvido' | 'activacion' | 'pin'>(terminalGuardada() && !emailDeEnlace ? 'pin' : 'codigo');
+  let loginModo = $state<'codigo' | 'password' | 'olvido' | 'activacion' | 'pin'>(emailDeEnlace ? 'codigo' : terminalGuardada() ? 'pin' : 'activacion');
   let codigoActivacion = $state('');
   let nombreTerminal = $state(isTauriEnvironment() ? 'Caja principal' : 'Navegador de caja');
   let terminal = $state<TerminalInfo | null>(null);
@@ -292,7 +292,7 @@
     olvidarTerminal();
     terminal = null;
     personaSel = null;
-    loginModo = 'codigo';
+    loginModo = 'activacion';
   }
 
   $effect(() => {
@@ -408,7 +408,7 @@
     // En una terminal activada con código se vuelve a "¿Quién va a usarla?" (D.37).
     terminal = null;
     personaSel = null;
-    loginModo = terminalGuardada() ? 'pin' : 'codigo';
+    loginModo = terminalGuardada() ? 'pin' : 'activacion';
     user = null;
     cart = [];
     shift = null;
@@ -838,11 +838,12 @@
       {#if mfaStep === 'none'}
         {#if loginModo === 'activacion'}
           <p class="mfa-help">
-            Escribe el <strong>código de activación</strong> (OMNI-XXXX-XXXX-XXXX) que te dieron al pagar o que generaste en
-            Ajustes. Esta computadora queda vinculada a tu negocio y después cada persona entra con su PIN.
+            Escribe tu <strong>clave de activación</strong> (OMNI-XXXX-XXXX-XXXX): te la dimos al pagar y, si la perdiste, generas
+            otra en "Mi cuenta" del sitio. Esta app queda con tu negocio, tu plan y tu personalización; después cada persona
+            entra con su PIN.
           </p>
           <form onsubmit={onActivar}>
-            <label for="act-code">Código de activación</label>
+            <label for="act-code">Clave de activación</label>
             <input id="act-code" bind:value={codigoActivacion} placeholder="OMNI-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
             <label for="act-name">Nombre de esta caja</label>
             <input id="act-name" bind:value={nombreTerminal} maxlength="60" required />
@@ -851,7 +852,7 @@
             </button>
           </form>
           <div class="login-alt">
-            <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código a mi correo</button>
+            <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>¿Sin tu clave? Entra con un código a tu correo</button>
             <button type="button" class="link-btn" onclick={() => cambiarModo('password')}>Entrar con mi contraseña</button>
           </div>
         {:else if loginModo === 'pin'}
@@ -947,7 +948,7 @@
             {/if}
             <button type="button" class="link-btn" onclick={() => cambiarModo('password')}>Entrar con mi contraseña</button>
             <button type="button" class="link-btn" onclick={() => cambiarModo(terminalGuardada() ? 'pin' : 'activacion')}>
-              {terminalGuardada() ? 'Entrar con mi PIN' : 'Tengo un código de activación'}
+              {terminalGuardada() ? 'Entrar con mi PIN' : 'Tengo mi clave de activación'}
             </button>
           </div>
         {/if}
@@ -1227,7 +1228,7 @@
   .brand p, .brand-side p { font-size: 11px; color: var(--text-muted); }
   .logo { width: 32px; height: 32px; background: #0f172a; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
   .shell { display: flex; height: 100vh; overflow: hidden; }
-  aside { width: 230px; border-right: 1px solid var(--divider-subtle); display: flex; flex-direction: column; justify-content: space-between; padding: 20px 14px; }
+  aside { width: 230px; border-right: 1px solid var(--divider-subtle); display: flex; flex-direction: column; justify-content: space-between; padding: 20px 14px; overflow-y: auto; /* laptops de 768 px: "Cerrar sesión" debe alcanzarse */ }
   .brand-side { padding: 0 6px 18px; border-bottom: 1px solid var(--divider-line); }
   nav { margin-top: 14px; display: flex; flex-direction: column; gap: 3px; }
   .nav-label {
@@ -1285,7 +1286,7 @@
      de lado y el contenido usa todo el ancho. */
   @media (max-width: 760px) {
     .shell { flex-direction: column; height: 100dvh; }
-    aside { width: 100%; flex: none; justify-content: flex-start; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-right: none; border-bottom: 1px solid var(--divider-subtle); }
+    aside { width: 100%; flex: none; justify-content: flex-start; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-right: none; border-bottom: 1px solid var(--divider-subtle); overflow-y: visible; }
     aside > div:first-child { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
     .brand-side { flex: none; padding: 0 8px 0 0; border-bottom: none; }
     .brand-side h1 { font-size: 15px; }

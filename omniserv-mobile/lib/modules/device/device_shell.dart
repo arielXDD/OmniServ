@@ -59,6 +59,19 @@ class _DeviceShellState extends State<DeviceShell> with WidgetsBindingObserver {
     }
   }
 
+  /// El dueño que pagó crea su PIN desde el teléfono y se sincroniza para poder entrar.
+  Future<String?> _createOwnerPin(String pin) async {
+    try {
+      await api.post('/device/owner-pin', {'pin': pin});
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Necesitas conexión a internet para crear tu PIN.';
+    }
+    await _syncFromLock();
+    return null;
+  }
+
   void _ownerLogin() =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
 
@@ -113,6 +126,7 @@ class _DeviceShellState extends State<DeviceShell> with WidgetsBindingObserver {
               onSync: _syncFromLock,
               onOwnerLogin: _ownerLogin,
               onUnlink: _unlink,
+              onCreateOwnerPin: _createOwnerPin,
             ),
     );
   }

@@ -1,29 +1,41 @@
 <script lang="ts">
-  // "Mi cuenta": entrar sin contraseña (correo + código de 6 dígitos) y ver el perfil
+  // "Mi cuenta" (cuenta del sitio): entrar con correo y contraseña (AccesoCuenta) y ver el perfil
   // con los negocios contratados, sus instalables y sus plantillas.
   // La sesión es una cookie HttpOnly que el navegador manda solo a /api/v1/cuenta.
   import { onMount, tick } from 'svelte';
-  import { Mail, LogOut, ShieldCheck, UserRound, Store } from 'lucide-svelte';
+  import { LogOut, ShieldCheck, UserRound, Store } from 'lucide-svelte';
   import { money } from '../lib/format';
   import EntregaPlan from '../lib/EntregaPlan.svelte';
   import DominioSitio from '../lib/DominioSitio.svelte';
+  import AccesoCuenta from '../lib/AccesoCuenta.svelte';
   import { scaleTierById, verticalById, templatesForPayment } from '../lib/offerings';
   import { sesion, type Order, type Profile } from '../lib/sesion.svelte';
 
   let { theme = 'light', switching = false }: { theme?: string; switching?: boolean } = $props();
 
 
-  let step = $state<'loading' | 'email' | 'code' | 'profile'>('loading');
-  let email = $state('');
-  let name = $state('');
-  let code = $state('');
-  let devCode = $state('');
+  let step = $state<'loading' | 'acceso' | 'profile'>('loading');
   let error = $state('');
   let notice = $state('');
   let busy = $state(false);
   let profile = $state<Profile | null>(null);
   let editName = $state('');
-  let codeInput = $state<HTMLInputElement | null>(null);
+  // Clave de activación nueva por negocio (la anterior se revoca; los equipos activados siguen).
+  let claves = $state<Record<string, { code?: string; seats?: number; error?: string; busy?: boolean }>>({});
+
+  async function nuevaClave(o: Order) {
+    claves[o.id] = { busy: true };
+    try {
+      const r = await api<{ code: string; seats: number; message?: string }>('/clave', 'POST', { order_id: o.id });
+      if (r.status === 401) {
+        signedOut();
+        return;
+      }
+      claves[o.id] = { code: r.data.code, seats: r.data.seats };
+    } catch (err) {
+      claves[o.id] = { error: err instanceof Error ? err.message : 'No se pudo generar la clave.' };
+    }
+  }
 
   async function api<T>(path: string, method = 'GET', body?: unknown): Promise<{ status: number; data: T }> {
     const res = await fetch('/api/v1/cuenta' + path, {
@@ -50,8 +62,6 @@
     sesion.checked = true;
     editName = p.name;
     step = 'profile';
-    code = '';
-    devCode = '';
   }
 
   // Con sitio web en el plan (alguna plantilla para clientes) se ofrece el dominio propio.
@@ -70,52 +80,11 @@
           el?.closest('details')?.setAttribute('open', '');
           el?.scrollIntoView({ block: 'start' });
         }
-      } else step = 'email';
+      } else step = 'acceso';
     } catch {
-      step = 'email';
+      step = 'acceso';
     }
   });
-
-  async function requestCode(e?: Event) {
-    e?.preventDefault();
-    if (busy) return;
-    error = '';
-    notice = '';
-    busy = true;
-    try {
-      const r = await api<{ dev_code?: string }>('/codigo', 'POST', { email: email.trim(), name: name.trim() });
-      devCode = r.data?.dev_code ?? '';
-      step = 'code';
-      notice = `Te enviamos un código a ${email.trim()}. Vence en 10 minutos.`;
-      await tick();
-      codeInput?.focus();
-    } catch (err) {
-      error = err instanceof Error ? err.message : 'No se pudo enviar el código.';
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function verify(e: Event) {
-    e.preventDefault();
-    if (busy) return;
-    error = '';
-    busy = true;
-    try {
-      const r = await api<Profile & { message?: string }>('/entrar', 'POST', { email: email.trim(), code: code.trim() });
-      if (r.status === 200) {
-        notice = '';
-        showProfile(r.data);
-      } else {
-        error = r.data?.message || 'El código no es válido.';
-        code = '';
-      }
-    } catch (err) {
-      error = err instanceof Error ? err.message : 'No se pudo entrar.';
-    } finally {
-      busy = false;
-    }
-  }
 
   async function saveName(e: Event) {
     e.preventDefault();
@@ -150,8 +119,7 @@
   function signedOut() {
     profile = null;
     sesion.profile = null;
-    code = '';
-    step = 'email';
+    step = 'acceso';
   }
 
   const dateFmt = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -173,49 +141,13 @@
   <main class="wrap">
     {#if step === 'loading'}
       <div class="loading" role="status" aria-label="Cargando tu cuenta"><span></span></div>
-    {:else if step === 'email' || step === 'code'}
+    {:else if step === 'acceso'}
       <section class="auth" aria-labelledby="auth-title">
         <span class="auth-ico"><UserRound size={22} /></span>
         <h1 id="auth-title">Mi cuenta</h1>
-        <p class="muted">Entra sin contraseña: te enviamos un código de 6 dígitos a tu correo.</p>
-
-        {#if step === 'email'}
-          <form onsubmit={requestCode}>
-            <label for="c-email">Correo</label>
-            <input id="c-email" type="email" bind:value={email} autocomplete="email" required maxlength="120" />
-            <label for="c-name">Nombre</label>
-            <input id="c-name" bind:value={name} autocomplete="name" required minlength="2" maxlength="80" />
-            <p class="hint">Si ya tienes cuenta, conservamos el nombre que guardaste en tu perfil.</p>
-            {#if error}<p class="error" role="alert">{error}</p>{/if}
-            {#if notice}<p class="ok" role="status">{notice}</p>{/if}
-            <button class="btn-solid" type="submit" disabled={busy}><Mail size={16} /> {busy ? 'Enviando…' : 'Enviarme el código'}</button>
-          </form>
-        {:else}
-          <form onsubmit={verify}>
-            {#if notice}<p class="ok" role="status">{notice}</p>{/if}
-            {#if devCode}
-              <p class="dev">Modo desarrollo, sin correo configurado: tu código es <strong>{devCode}</strong></p>
-            {/if}
-            <label for="c-code">Código</label>
-            <input
-              id="c-code"
-              class="code"
-              bind:this={codeInput}
-              bind:value={code}
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              pattern={"[0-9]{6}"}
-              maxlength="6"
-              required
-            />
-            {#if error}<p class="error" role="alert">{error}</p>{/if}
-            <button class="btn-solid" type="submit" disabled={busy || code.trim().length !== 6}>{busy ? 'Entrando…' : 'Entrar'}</button>
-            <div class="links">
-              <button type="button" class="link" onclick={() => requestCode()} disabled={busy}>Enviar otro código</button>
-              <button type="button" class="link" onclick={() => { step = 'email'; error = ''; notice = ''; }}>Cambiar correo</button>
-            </div>
-          </form>
-        {/if}
+        <p class="muted">Entra con tu correo y tu contraseña. Aquí ves tus negocios, tus descargas y tu clave de activación.</p>
+        {#if notice}<p class="ok" role="status">{notice}</p>{/if}
+        <AccesoCuenta onEntrar={(p) => { notice = ''; showProfile(p); }} />
       </section>
     {:else if profile}
       <header class="head">
@@ -242,7 +174,7 @@
         </section>
         <section class="panel" aria-labelledby="seg-title">
           <h2 id="seg-title"><ShieldCheck size={18} /> Seguridad</h2>
-          <p class="muted">Tu cuenta no tiene contraseña: cada vez que entras te mandamos un código nuevo que vence en 10 minutos. La sesión dura 7 días en este navegador.</p>
+          <p class="muted">{profile.has_password ? 'Entras con tu correo y tu contraseña.' : 'Tu cuenta todavía no tiene contraseña: cierra sesión y usa "Olvidé mi contraseña" para ponerle una.'} La sesión dura 7 días en este navegador. Esta es tu cuenta del sitio; cada negocio tiene su propia cuenta (correo y contraseña) para el punto de venta.</p>
           <button type="button" class="btn-outline" onclick={() => logout(true)} disabled={busy}>Cerrar sesión en todos los dispositivos</button>
         </section>
       </div>
@@ -264,7 +196,21 @@
             </summary>
             {#if o.status === 'provisioned'}
               <p class="muted small">Pagado el {fmtDate(o.paid_at)} · pedido {o.id}</p>
-              <EntregaPlan serviceIds={o.service_ids} verticalId={o.vertical_id} email={profile.email} />
+              <div class="clave">
+                <h3>Tu clave de activación</h3>
+                <p class="muted small">Es la llave de tus apps: ábrelas en el teléfono, la computadora (app de Windows) o el navegador ("Entrar a mi negocio"), escribe la clave y quedan con tu negocio, tu plan y tu personalización. Después cada persona entra con su PIN. Por seguridad no guardamos la clave a la vista: si la perdiste, genera una nueva (la anterior deja de servir, pero los equipos ya activados siguen funcionando).</p>
+                {#if claves[o.id]?.code}
+                  <p class="clave-code"><strong>{claves[o.id].code}</strong></p>
+                  <p class="muted small">Sirve para {claves[o.id].seats} {claves[o.id].seats === 1 ? 'equipo más' : 'equipos más'}. Anótala: no se vuelve a mostrar.</p>
+                {:else}
+                  {#if claves[o.id]?.error}<p class="err">{claves[o.id].error}</p>{/if}
+                  <button type="button" class="btn-outline" disabled={claves[o.id]?.busy} onclick={() => nuevaClave(o)}>
+                    {claves[o.id]?.busy ? 'Generando…' : 'Generar una clave nueva'}
+                  </button>
+                {/if}
+              </div>
+              <p class="muted small">Cuenta del negocio: <strong>{o.owner_email || profile.email}</strong></p>
+              <EntregaPlan serviceIds={o.service_ids} verticalId={o.vertical_id} email={o.owner_email || profile.email} />
               {#if hasSite(o)}
                 <div id="dominio-{o.id}"><DominioSitio order={o} ownerName={profile.name} /></div>
               {/if}
@@ -280,6 +226,11 @@
 
 <style>
   .cuenta { min-height: 100vh; }
+  .clave { margin: 12px 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+  .clave h3 { margin: 0 0 4px; font-size: 15px; }
+  .clave-code strong { font-family: var(--font-mono, monospace); font-size: 22px; letter-spacing: 0.08em; }
+  .clave .err { color: #b42318; font-weight: 600; font-size: 13px; }
+  .clave :global(.btn-outline) { margin-top: 8px; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { font-size: 30px; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
@@ -294,14 +245,9 @@
   input { font: inherit; font-size: 15px; padding: 11px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); }
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   input[readonly] { background: var(--hover); color: var(--ink-2); }
-  input.code { font-family: var(--font-mono, monospace); font-size: 26px; letter-spacing: 0.4em; text-align: center; }
   form :global(.btn-solid), form :global(.btn-outline) { margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-  .hint { font-size: 12px; color: var(--ink-3); margin: 2px 0 0; }
   .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin: 6px 0 0; }
   .ok { color: var(--t-green); font-size: 13px; font-weight: 600; margin: 6px 0 0; }
-  .dev { font-size: 13px; padding: 10px 12px; border-radius: 10px; background: var(--t-amber-bg); color: var(--t-amber); margin: 0; }
-  .links { display: flex; justify-content: space-between; margin-top: 8px; }
-  .link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
   .head :global(.btn-outline) { display: inline-flex; align-items: center; gap: 8px; }

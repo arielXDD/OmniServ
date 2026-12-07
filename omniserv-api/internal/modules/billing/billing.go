@@ -304,6 +304,19 @@ func (s *Service) provision(ctx context.Context, orderID, paymentID string, amou
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo activar el negocio")
 	}
+	// Pagado desde "Mi cuenta": el dueño ya eligió la contraseña de su negocio. Se usa esa
+	// y no se muestra ni se envía ninguna contraseña temporal.
+	if op, ok := s.store.(ownerPasswordStore); ok {
+		chosen, err := op.OwnerPasswordHash(ctx, orderID)
+		if err != nil {
+			s.log.Error("leer la contraseña del negocio", zap.Error(err))
+			return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo activar el negocio")
+		}
+		if chosen != "" {
+			hash = []byte(chosen)
+			password = ""
+		}
+	}
 	code, codeHash, hint, err := activation.IssueCode(s.pepper)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "no se pudo activar el negocio")
@@ -357,6 +370,11 @@ func (s *Service) sendWelcome(ctx context.Context, w Welcome) {
 	if err := s.mail.SendWelcome(ctx, w); err != nil {
 		s.log.Error("no se pudo enviar el correo de bienvenida", zap.Error(err))
 	}
+}
+
+// ownerPasswordStore: el pedido trae la contraseña que eligió el dueño (D.39).
+type ownerPasswordStore interface {
+	OwnerPasswordHash(ctx context.Context, orderID string) (string, error)
 }
 
 type credentials struct {

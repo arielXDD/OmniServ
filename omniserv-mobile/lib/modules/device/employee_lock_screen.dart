@@ -24,6 +24,7 @@ class EmployeeLockScreen extends StatefulWidget {
     this.onSync,
     this.onOwnerLogin,
     this.onUnlink,
+    this.onCreateOwnerPin,
   });
 
   final EmployeeSession session;
@@ -37,6 +38,10 @@ class EmployeeLockScreen extends StatefulWidget {
 
   /// "Desvincular este teléfono" (pide el PIN de un dueño o administrador).
   final VoidCallback? onUnlink;
+
+  /// Dueño que pagó y abre primero el teléfono: crea su PIN (necesita internet).
+  /// Devuelve null si salió bien o el mensaje de error.
+  final Future<String?> Function(String pin)? onCreateOwnerPin;
 
   @override
   State<EmployeeLockScreen> createState() => _EmployeeLockScreenState();
@@ -106,6 +111,77 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
       _employees = list;
       if (list.length == 1) _selected = list.first;
     });
+  }
+
+  Future<void> _createOwnerPin() async {
+    final create = widget.onCreateOwnerPin;
+    if (create == null) return;
+    final pin = TextEditingController(), again = TextEditingController();
+    String? error;
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Crea tu PIN de dueño'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Con este PIN entras al teléfono y a la computadora. Los PIN de tus empleados los pones después en Ajustes → Usuarios.'),
+              TextField(
+                key: const Key('owner_pin'),
+                controller: pin,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: _maxPin,
+                decoration: const InputDecoration(labelText: 'PIN (4 a 8 números)'),
+              ),
+              TextField(
+                key: const Key('owner_pin_again'),
+                controller: again,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: _maxPin,
+                decoration: const InputDecoration(labelText: 'Repite el PIN'),
+              ),
+              if (error != null)
+                Text(error!, style: const TextStyle(color: OmniColors.rose, fontWeight: FontWeight.w600)),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
+            FilledButton(
+              key: const Key('owner_pin_save'),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (pin.text != again.text) {
+                        setD(() => error = 'Los dos PIN no coinciden.');
+                        return;
+                      }
+                      setD(() {
+                        busy = true;
+                        error = null;
+                      });
+                      final msg = await create(pin.text);
+                      if (msg != null) {
+                        setD(() {
+                          busy = false;
+                          error = msg;
+                        });
+                        return;
+                      }
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+              child: const Text('Guardar PIN'),
+            ),
+          ],
+        ),
+      ),
+    );
+    pin.dispose();
+    again.dispose();
+    await _load();
   }
 
   Future<void> _sync() async {
@@ -238,12 +314,26 @@ class _EmployeeLockScreenState extends State<EmployeeLockScreen> {
                 : list.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'Ningún empleado tiene PIN para este teléfono.\n\n'
-                          'El dueño debe asignarlo en el panel web (Configuración → Usuarios → PIN de la app) '
-                          'y después sincronizar aquí.',
-                          key: const Key('no_employees'),
-                          textAlign: TextAlign.center,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Todavía nadie tiene PIN en este negocio.\n\n'
+                              'Si eres el dueño, crea tu PIN ahora. Los PIN de tus empleados los pones '
+                              'después en Ajustes → Usuarios y aquí tocas Sincronizar.',
+                              key: Key('no_employees'),
+                              textAlign: TextAlign.center,
+                            ),
+                            if (widget.onCreateOwnerPin != null) ...[
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                key: const Key('create_owner_pin'),
+                                onPressed: _createOwnerPin,
+                                icon: const Icon(Icons.pin_outlined),
+                                label: const Text('Soy el dueño: crear mi PIN'),
+                              ),
+                            ],
+                          ],
                         ),
                       )
                     : ListView(

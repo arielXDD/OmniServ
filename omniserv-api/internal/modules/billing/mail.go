@@ -62,16 +62,21 @@ func (m *smtpMailer) SendWelcome(_ context.Context, w Welcome) error {
 		"",
 		"Negocio: " + w.Business,
 		"Correo: " + w.Email,
-		"Contraseña temporal: " + w.Password,
-		"Código de activación de la app: " + w.Code,
+		passwordLine(w.Password),
+		"Clave de activación: " + w.Code,
 		"",
-		"Entra al punto de venta con el correo y la contraseña.",
-		"La primera vez, si tu rol lo pide, activa la verificación en dos pasos.",
-		"En el teléfono, abre la app e ingresa el código de activación.",
-		"",
-		"Esta contraseña no se vuelve a mostrar.",
+		"Abre el punto de venta (navegador, Windows o teléfono) y escribe la clave de activación:",
+		"queda guardada en ese equipo. Después cada persona entra con su PIN.",
+		"Con el correo y la contraseña del negocio entras como dueño cuando lo necesites.",
 	}, crlf)
 	return m.send(w.To, "Tu acceso a OmniServ", body)
+}
+
+func passwordLine(pw string) string {
+	if pw == "" {
+		return "Contraseña: la que elegiste al pagar."
+	}
+	return "Contraseña temporal (no se vuelve a mostrar): " + pw
 }
 
 func (m *smtpMailer) SendLoginCode(_ context.Context, to, code string) error {
