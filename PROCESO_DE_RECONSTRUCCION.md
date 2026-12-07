@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-06 (sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (diseño de las apps por plantilla en la computadora, D.26 ✅; antes, sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 13 / 25 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 14 / 26 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -221,6 +221,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.23 | POS (Windows y web): "Más funciones" en Gestión, como en el teléfono (D.15) y con la misma API (`/tenant/membership`): membresía actual y precio de cada función, marcar las que se agregan con el nuevo total, pago simulado en desarrollo ("Pendiente de pago" si no se aprueba, con cancelar), y "Quitar" con confirmación. Tras cada cambio renueva la sesión y las secciones del menú se recalculan; sección nueva en el manual. Probado: quitar Inventario ($946 → $647, la sección desaparece) y volver a agregarlo con pago simulado | ✅ |
 | D.24 | Un `.exe` por plantilla como la APK de Android: `omniserv-pos/scripts/build-plantillas-windows.mjs` genera `descargas/windows/OmniServ-<plantilla>-setup.exe` (salón, restaurante, mostrador, inventario; el general se quitó en D.25), cada uno con nombre, identificador, ícono y título propios. Adentro: la app de la plantilla en `/` (web con `VITE_APP_FIJA`, sin internet) y el POS real en `/negocio/` (Vite `base`); "Mi plan" lleva al POS (con "Más funciones") y el POS tiene "Volver a …". La web enlaza el instalador de cada plantilla con `VITE_WINDOWS_PLANTILLAS_URL`. Probado dentro del `.exe` de Salón (plantilla → Mi plan → login → Más funciones → volver) y de Inventario. Instalados los cinco juntos en la PC del usuario (2026-12-06): cada uno con su entrada en Aplicaciones instaladas y su acceso en el menú Inicio. Para clientes, recompilar con el dominio real (`--api`, `--web`) | ✅ |
 | D.25 | Sin app "OmniServ POS" general: el sitio solo vende y entrega las apps de cada plantilla. Se quita el `.exe` general del script; el plan personalizado se liga a la plantilla más cercana según sus servicios (agenda → Salón, mesas → Restaurante, solo inventario → Inventario, si no Mostrador) y descarga ese instalador; el POS en el navegador muestra el nombre del negocio en lugar de "OmniServ" | 🔧 |
+| D.26 | Diseño de las apps por plantilla en la computadora (`.exe` y web): barra lateral con el negocio y las secciones en pantallas anchas, contenido alineado, hojas como ventanas centradas, efectos al pasar el mouse; en Mostrador, ticket siempre a la vista a la derecha e íconos por categoría en lugar de iniciales. En el teléfono se conserva el diseño actual. Probado a 1280 px en las cuatro apps (Mostrador: dos productos al ticket lateral y cobro en ventana centrada) y a 390 px sin cambios en el teléfono | ✅ |
 
 ---
 
@@ -1525,6 +1526,22 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - El inicio de sesión del POS aún enlaza "Arma tu plan" y "Ver plantillas" del sitio.
 
 **Commit:** `feat(pos,web): sin app general, cada cliente recibe la app de su plantilla`
+
+### 2026-12-06 — Diseño de las apps por plantilla en la computadora
+
+**Plan de la sesión:** D.26 (barra lateral, ventanas centradas y ticket a la vista en Mostrador); después D.17, F2.6 y PWA para iOS.
+
+**Hecho (D.26)**
+- `AppShell.svelte`: desde 1024 px, barra lateral (negocio, secciones con contador y "Mi plan" abajo), título de la sección con sus filtros arriba y contenido alineado a la izquierda hasta 1280 px; nuevo `aside` para un panel derecho de altura completa. En el teléfono, igual que antes.
+- `apps.css`: hojas inferiores como ventanas centradas en la computadora, aviso abajo a la derecha, efectos al pasar el mouse en botones, chips y tarjetas, y foco visible en la búsqueda.
+- Mostrador: ticket siempre a la vista a la derecha (cantidades, vaciar, total y cobrar); íconos por categoría en lugar de iniciales. Inventario: indicadores "Productos" y "Movimientos hoy".
+- Verificado: `pnpm check` 0 errores; navegador a 1280 px (las cuatro apps; en Mostrador, ticket lateral y cobro en ventana centrada) y a 390 px (Mostrador sin cambios en el teléfono).
+
+**Pendiente / notas**
+- Los `.exe` instalados se compilaron antes de D.25 y D.26: hay que recompilarlos para verlos.
+- Restaurante no tiene secciones: su barra lateral solo lleva el negocio y "Mi plan".
+
+**Commit:** `feat(web): diseño de las apps por plantilla en la computadora`
 
 ## 7. Cómo verificar cada fase
 

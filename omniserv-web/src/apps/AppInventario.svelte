@@ -103,6 +103,8 @@
     <div class="stats">
       <div class="card stat"><small>Valor del inventario</small><strong class="num">{pesos(Math.round(valor))}</strong></div>
       <div class="card stat"><small>Bajo el mínimo</small><strong class="num" class:bad={bajos > 0}>{bajos}</strong></div>
+      <div class="card stat"><small>Productos</small><strong class="num">{items.length}</strong></div>
+      <div class="card stat"><small>Movimientos hoy</small><strong class="num">{moves.filter((m) => m.when === 'Ahora' || m.when.startsWith('Hoy')).length}</strong></div>
     </div>
     <label class="search"><ScanLine size={20} /><span class="sr-only">Buscar</span><input bind:value={q} placeholder="Escanea o busca un producto" inputmode="search" />{#if q}<button type="button" class="clear" onclick={() => (q = '')} aria-label="Borrar"><X size={18} /></button>{:else}<Search size={18} />{/if}</label>
     <div class="items">

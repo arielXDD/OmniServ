@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ShoppingCart, ScanLine, BookUser, BarChart3, Search, X, Plus, Minus, Check, Trash2, Banknote, CreditCard, ArrowRightLeft } from 'lucide-svelte';
+  import { ShoppingCart, ScanLine, BookUser, BarChart3, Search, X, Plus, Minus, Check, Trash2, Banknote, CreditCard, ArrowRightLeft, CupSoda, Milk, Wheat, Cookie, SprayCan, ReceiptText } from 'lucide-svelte';
   import AppShell from './AppShell.svelte';
   import CobroTransferencia from './CobroTransferencia.svelte';
   import { pesos, iniciales, tap } from './app';
@@ -14,6 +14,8 @@
   type Cat = 'Todo' | 'Abarrotes' | 'Bebidas' | 'Lácteos' | 'Botanas' | 'Limpieza';
   const cats: Cat[] = ['Todo', 'Abarrotes', 'Bebidas', 'Lácteos', 'Botanas', 'Limpieza'];
   const tonos: Record<Exclude<Cat, 'Todo'>, string> = { Abarrotes: '#b7791f', Bebidas: '#2b6cb0', 'Lácteos': '#4a7f9e', Botanas: '#c05621', Limpieza: '#6b46c1' };
+  /** Ícono de cada categoría en lugar de las iniciales del producto (D.26). */
+  const iconos: Record<Exclude<Cat, 'Todo'>, typeof Milk> = { Abarrotes: Wheat, Bebidas: CupSoda, 'Lácteos': Milk, Botanas: Cookie, Limpieza: SprayCan };
   type Prod = { code: string; name: string; cat: Exclude<Cat, 'Todo'>; price: number; stock: number };
   const prods: Prod[] = [
     { code: '7501055300075', name: 'Coca-Cola 600 ml', cat: 'Bebidas', price: 1800, stock: 48 },
@@ -120,7 +122,22 @@
   ]);
 </script>
 
-<AppShell name="Abarrotes La Esquina" subtitle="Caja 1 · Turno matutino" mark="E" {theme} {tabs} bind:tab>
+{#snippet lineas()}
+  <ul class="lines">
+    {#each ticket as l (l.p.code)}
+      <li>
+        <span class="ln"><strong>{l.p.name}</strong><small class="muted">{pesos(l.p.price)} c/u · {pesos(l.p.price * l.qty)}</small></span>
+        <span class="stepper">
+          <button type="button" class="icon-btn sm" onclick={() => cambiar(l, -1)} aria-label="Quitar uno de {l.p.name}">{#if l.qty === 1}<Trash2 size={16} />{:else}<Minus size={16} />{/if}</button>
+          <b class="num">{l.qty}</b>
+          <button type="button" class="icon-btn sm" onclick={() => cambiar(l, 1)} aria-label="Agregar uno de {l.p.name}"><Plus size={16} /></button>
+        </span>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<AppShell name="Abarrotes La Esquina" subtitle="Caja 1 · Turno matutino" mark="E" {theme} {tabs} bind:tab aside={tab === 'vender' ? panelTicket : undefined}>
   {#snippet sub()}
     {#if tab === 'vender'}
       <div class="carousel" aria-label="Categorías">
@@ -137,8 +154,9 @@
     <div class="grid">
       {#each visibles as p (p.code)}
         {@const n = enTicket(p)}
+        {@const Ic = iconos[p.cat]}
         <button type="button" class="card prod" class:in={n > 0} onclick={() => agregar(p)}>
-          <span class="ph" style="--t:{tonos[p.cat]}">{iniciales(p.name)}</span>
+          <span class="ph" style="--t:{tonos[p.cat]}"><Ic size={30} strokeWidth={1.75} /></span>
           <span class="pn">{p.name}</span>
           <span class="pf"><strong class="num">{pesos(p.price)}</strong><small class="muted" class:low={p.stock <= 6}>{p.stock} en existencia</small></span>
           {#if n}<b class="qty num">{n}</b>{/if}
@@ -194,23 +212,32 @@
   {/if}
 </AppShell>
 
+{#snippet panelTicket()}
+  <div class="tk">
+    <div class="tk-h"><ReceiptText size={20} /><h2>Ticket</h2>{#if piezas}<span class="muted">{piezas} {piezas === 1 ? 'artículo' : 'artículos'}</span>{/if}</div>
+    {#if ticket.length}
+      <div class="tk-body">{@render lineas()}</div>
+      <div class="tk-pie">
+        <button type="button" class="vaciar" onclick={() => (ticket = [])}>Vaciar ticket</button>
+        <p class="tk-total"><span>Total</span><strong class="num">{pesos(total)}</strong></p>
+        <button type="button" class="btn primary wide cobrar" onclick={abrirTicket}><Check size={20} /> Cobrar {pesos(total)}</button>
+      </div>
+    {:else}
+      <div class="tk-vacio">
+        <ScanLine size={34} strokeWidth={1.5} />
+        <p><strong>El ticket está vacío</strong></p>
+        <p class="muted">Escanea un código o haz clic en un producto para agregarlo.</p>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 <div class="app" style={Object.entries(theme).map(([k, v]) => `${k}:${v}`).join(';')}>
   {#if verTicket}
     <div class="scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) verTicket = false; }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Ticket">
         <div class="sheet-h"><h2>Ticket</h2><button type="button" class="icon-btn" onclick={() => (verTicket = false)} aria-label="Cerrar"><X size={20} /></button></div>
-        <ul class="lines">
-          {#each ticket as l (l.p.code)}
-            <li>
-              <span class="ln"><strong>{l.p.name}</strong><small class="muted">{pesos(l.p.price)} c/u · {pesos(l.p.price * l.qty)}</small></span>
-              <span class="stepper">
-                <button type="button" class="icon-btn sm" onclick={() => cambiar(l, -1)} aria-label="Quitar uno">{#if l.qty === 1}<Trash2 size={16} />{:else}<Minus size={16} />{/if}</button>
-                <b class="num">{l.qty}</b>
-                <button type="button" class="icon-btn sm" onclick={() => cambiar(l, 1)} aria-label="Agregar uno"><Plus size={16} /></button>
-              </span>
-            </li>
-          {/each}
-        </ul>
+        {@render lineas()}
         <p class="total num">{pesos(total)}</p>
         <p class="lbl">Forma de pago</p>
         <div class="carousel methods-pick">
@@ -273,6 +300,29 @@
   .pay-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--paper) 70%, transparent); }
   .pay-bar .btn { max-width: 640px; margin: 0 auto; display: flex; min-height: 56px; font-size: 1.05rem; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45); }
   .pay-bar small { font-weight: 600; opacity: 0.85; }
+
+  /* Computadora (D.26): el ticket vive en el panel derecho, sin la barra de cobrar de abajo. */
+  .tk { display: flex; flex-direction: column; height: 100%; }
+  .tk-h { display: flex; align-items: center; gap: 10px; padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
+  .tk-h h2 { margin: 0; font-size: 1.2rem; font-weight: 800; flex: 1; }
+  .tk-h span { font-size: 0.85rem; font-weight: 600; }
+  .tk-body { flex: 1; overflow-y: auto; padding: 0 22px; }
+  .tk-body .lines { border-top: 0; }
+  .tk-pie { padding: 14px 22px 22px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+  .vaciar { justify-self: start; border: 0; background: none; padding: 4px 0; color: var(--muted); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+  .vaciar:hover { color: #c53030; }
+  .tk-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+  .tk-total span { font-weight: 700; color: var(--muted); }
+  .tk-total strong { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; }
+  .cobrar { min-height: 56px; font-size: 1.05rem; }
+  .tk-vacio { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px 34px; text-align: center; color: var(--muted); }
+  .tk-vacio p { margin: 0; }
+  .tk-vacio strong { color: var(--ink); }
+  @media (min-width: 1024px) {
+    .pay-bar { display: none; }
+    .grid { padding-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .ph { height: 76px; }
+  }
 
   .fiado { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
   .cli { display: grid; gap: 12px; padding: 14px; }
