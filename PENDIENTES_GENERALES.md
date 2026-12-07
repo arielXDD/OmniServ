@@ -40,7 +40,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 ## 3. Errores encontrados en las pruebas (QA)
 
 - [ ] QA.4: las 28 reglas `validate:"..."` de la API no se ejecutan. Activarlas una por una revisando que no rechacen peticiones que hoy funcionan.
-- [ ] QA.6: el número de ticket es global: salta entre negocios y deja ver cuánto vende cada uno. Hacerlo por negocio (requiere migración).
+- [x] QA.6: folio del ticket consecutivo por negocio (migración 026).
 - [ ] QA.9: la página pública de reservas debe enviar la reserva al equipo, mostrar servicios y personal reales y no prometer un WhatsApp que no envía.
 - [x] QA.16: el POS en navegador no sincroniza las ventas hechas sin internet (no envía `payload_hash` ni `client_time` y espera `processed` en vez de `applied`). Resolver junto con F2.11.
 
@@ -94,7 +94,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 
 ## 6. Distribución e instalables
 
-- [ ] D.1: confirmar en Chrome y en Android que el POS web muestra "Instalar".
+- [ ] D.1: Chrome de la PC ya lo ofrece instalable (sin errores); falta confirmarlo en Android.
 - [ ] D.3: primer instalador `.exe` compilado; falta probarlo en una PC limpia y compilarlo con la URL de producción.
 - [x] D.4: la app de escritorio usa la API real y su sesión no depende de la cookie (probado en el `.exe`).
 - [x] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
@@ -109,15 +109,15 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.26: diseño de las apps por plantilla en la computadora (barra lateral, ventanas centradas, ticket a la vista en Mostrador).
 - [ ] D.27: PWA en iPhone y iPad (ícono, etiquetas de Safari y márgenes seguros); falta probarla en un iPhone real.
 - [x] D.28: la web de la PC sirve `descargas/` en `/descargas`, como Caddy en producción.
-- [ ] D.29: el `.exe` abre directo el negocio (con demostración como opción); falta abrir uno instalado.
+- [x] D.29: el `.exe` instalado abre directo el negocio (con demostración como opción).
 - [x] D.30: modo presentación (`demo.ps1 -Presentacion`, con `-Tunel` para el celular por HTTPS).
 - [x] D.31: el escaparate pagado se activa al contratar (antes el cliente no podía publicar su sitio).
 - [x] D.32: POS legible en el celular (barra superior y ticket abajo).
 - [ ] D.33: precio e IVA (hoy $199 se cobra $230.84): por decisión del usuario se deja como está.
-- [ ] D.34: folio del ticket consecutivo por negocio (hoy es global).
+- [x] D.34: igual que QA.6, resuelta.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
-- [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.
+- [x] D.8: página pública `/primeros-pasos` con las apps por plantilla y los primeros pasos (las APK las publica el equipo móvil).
 - [ ] D.9: iOS (App Store) cuando haya demanda.
 - [ ] Google Play: se decidió empezar con el APK. Para Play hacen falta la cuenta de desarrollador (USD 25) y una prueba cerrada.
 
@@ -129,7 +129,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] Renovación automática: hoy el cobro es un pago único del mes o del año; no hay suscripción que se renueve sola.
 - [ ] Reembolsos, pantalla de pago rechazado y conciliación si fallan a la vez el webhook y el regreso del navegador.
 - [ ] Reenviar o regenerar la contraseña si el comprador cerró la pantalla y el correo no llegó.
-- [ ] `omniserv-servicios/src/views/ArmaTuPlan.svelte` y los `offerings.ts` (web, pos, servicios) todavía tienen la tarjeta de prueba `4242…`. El único flujo conectado al cobro real es `omniserv-web/src/views/Contratar.svelte`: quitar o redirigir los demás.
+- [x] Tarjeta de prueba `4242…` quitada: `omniserv-servicios` manda a "Arma tu plan" de la web, el único flujo con cobro real.
 
 ## 8. Plantillas y sitios web
 

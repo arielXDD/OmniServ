@@ -956,6 +956,7 @@
           <button type="button" class="link" onclick={() => showCatalog('all')}>Catálogo</button>
           <button type="button" class="link" onclick={() => scrollToId('como-funciona')}>Cómo funciona</button>
           <button type="button" class="link" onclick={openPlan}>Arma tu plan</button>
+          <a class="link" href="/primeros-pasos">Descargas y primeros pasos</a>
         </nav>
         <div class="foot-copy">
           <span>© {new Date().getFullYear()} OmniServ</span>

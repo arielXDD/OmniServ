@@ -41,15 +41,6 @@
     toggleService,
     selectionForVertical,
     buildQuote,
-    templatesForPayment,
-    simulatePayment,
-    paymentWithinLimits,
-    clampHolder,
-    clampCard,
-    clampExp,
-    clampCvv,
-    TEST_PAYMENT,
-    HOLDER_MAX,
     type Billing,
     type Offering,
     type OfferingStatus,
@@ -58,7 +49,8 @@
 
   let { onBack }: { onBack: () => void } = $props();
 
-  type Step = 'build' | 'pay' | 'done';
+  // Web pública donde se contrata y se paga de verdad (Contratar.svelte, con Mercado Pago).
+  const WEB_URL = (import.meta.env.VITE_WEB_URL || 'http://localhost:5173').replace(/\/+$/, '');
 
   let moduleCategory = $state<'all' | 'negocio' | 'consumidor'>('all');
   let activeDetailModal = $state<Offering | null>(null);
@@ -69,19 +61,11 @@
   let verticalId = $state<string | null>(null);
   let selected = $state<string[]>([]);
   let billing = $state<Billing>('monthly');
-  let step = $state<Step>('build');
   let planName = $state('');
   let businessName = $state('');
   let sells = $state('');
   let storefrontNote = $state('');
   let formError = $state('');
-  let holder = $state('');
-  let cardNumber = $state('');
-  let exp = $state('');
-  let cvv = $state('');
-  let payError = $state('');
-  let paying = $state(false);
-  let reference = $state('');
 
   function clearCart() {
     selected = [];
@@ -154,49 +138,6 @@
       .filter(Boolean)
       .join('. '),
   );
-  const planTitle = $derived(
-    custom ? (planName.trim() || 'Plan personalizado') : (vertical?.name ?? (currentTier ? currentTier.name : 'Sin plan seleccionado')),
-  );
-  const unlocked = $derived(
-    templatesForPayment(selected, custom ? { name: planName, summary: customBlurb } : null),
-  );
-  const negocioTemplates = $derived(unlocked.filter((item) => item.side === 'negocio'));
-  const consumidorTemplates = $derived(unlocked.filter((item) => item.side === 'consumidor'));
-  const cardPreview = $derived(cardNumber || '···· ···· ···· ····');
-  const payReady = $derived(paymentWithinLimits({ holder, number: cardNumber, exp, cvv }));
-
-  function keepField(e: Event, next: string) {
-    const el = e.currentTarget as HTMLInputElement;
-    if (el.value !== next) el.value = next;
-  }
-
-  function onHolder(e: Event) {
-    holder = clampHolder((e.currentTarget as HTMLInputElement).value);
-    keepField(e, holder);
-  }
-
-  function onCard(e: Event) {
-    cardNumber = clampCard((e.currentTarget as HTMLInputElement).value);
-    keepField(e, cardNumber);
-  }
-
-  function onExp(e: Event) {
-    exp = clampExp((e.currentTarget as HTMLInputElement).value);
-    keepField(e, exp);
-  }
-
-  function onCvv(e: Event) {
-    cvv = clampCvv((e.currentTarget as HTMLInputElement).value);
-    keepField(e, cvv);
-  }
-
-  function fillTestPayment() {
-    holder = TEST_PAYMENT.holder;
-    cardNumber = TEST_PAYMENT.number;
-    exp = TEST_PAYMENT.exp;
-    cvv = TEST_PAYMENT.cvv;
-    payError = '';
-  }
 
   function pickScaleTier(tierId: string) {
     if (scaleTierId === tierId) {
@@ -213,20 +154,17 @@
   function pickVertical(id: string) {
     verticalId = id;
     selected = selectionForVertical(id);
-    step = 'build';
     formError = '';
   }
 
   function pickCustom() {
     verticalId = CUSTOM_PLAN_ID;
-    step = 'build';
     formError = '';
   }
 
   function toggle(id: string) {
     selected = toggleService(selected, id);
     if (!verticalId) verticalId = CUSTOM_PLAN_ID;
-    if (step !== 'build') step = 'build';
     formError = '';
   }
 
@@ -239,67 +177,9 @@
       planName = businessName.trim() ? `Plan ${businessName.trim()}` : 'Plan Personalizado';
     }
     formError = '';
-    payError = '';
-    step = 'pay';
-  }
-
-  let appActivationKey = $state('');
-  let copiedKey = $state(false);
-
-  async function onPay(e: Event) {
-    e.preventDefault();
-    if (paying) return;
-    const result = simulatePayment({ holder, number: cardNumber, exp, cvv });
-    if (!result.ok) {
-      payError = result.message;
-      return;
-    }
-    payError = '';
-    paying = true;
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    reference = `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-
-    // El código de activación de la app móvil ya NO se inventa en el navegador
-    // (antes eran claves fijas OMNI-*-2026 iguales para todos: hallazgo C4). Lo genera
-    // el servidor para el negocio, una vez confirmado el pago, y se ve una sola vez
-    // en el panel: Configuración → Códigos de activación.
-    appActivationKey = '';
-
-    paying = false;
-    step = 'done';
-  }
-
-  function copyKeyToClipboard() {
-    if (!appActivationKey) return;
-    navigator.clipboard?.writeText(appActivationKey);
-    copiedKey = true;
-    setTimeout(() => { copiedKey = false; }, 3000);
-  }
-
-  function editAgain() {
-    step = 'build';
-    payError = '';
-    reference = '';
-  }
-
-  function anotherPlan() {
-    verticalId = null;
-    selected = [];
-    billing = 'monthly';
-    step = 'build';
-    planName = '';
-    businessName = '';
-    sells = '';
-    storefrontNote = '';
-    formError = '';
-    holder = '';
-    cardNumber = '';
-    exp = '';
-    cvv = '';
-    payError = '';
-    reference = '';
-    appActivationKey = '';
-    copiedKey = false;
+    // El único flujo conectado al cobro real es "Arma tu plan" de la web pública
+    // (Contratar.svelte, con Mercado Pago). Aquí ya no hay pasarela simulada con tarjeta.
+    location.href = `${WEB_URL}/?plan`;
   }
 
   function statusLabel(status: OfferingStatus): string {
@@ -327,190 +207,6 @@
     <button type="button" class="btn-outline" onclick={onBack}>Volver al acceso</button>
   </header>
 
-  {#if step === 'done'}
-    <section class="done">
-      <p class="status-pill success">Pago de prueba aprobado</p>
-      <h2>{planTitle}</h2>
-      {#if custom && (businessName.trim() || sells.trim())}
-        <p class="muted">{[businessName.trim(), sells.trim()].filter(Boolean).join(' · ')}</p>
-      {/if}
-      <p class="ref">Referencia <span class="money">{reference}</span> · {money(pesos(quote.dueCents))}</p>
-      <p class="note">Simulación local. No hubo cargo ni alta del negocio. El cobro real, cuando exista, redirige a Mercado Libre.</p>
-
-      <!-- TARJETA DE CLAVE DE ACTIVACIÓN PARA APP MÓVIL -->
-      <div class="app-activation-box">
-        <div class="activation-header">
-          <div class="activation-badge-ico">
-            <Smartphone size={22} />
-            <Key size={14} class="key-sub-ico" />
-          </div>
-          <div class="activation-titles">
-            <h3>Clave de Plantilla & Desbloqueo Móvil</h3>
-            <p>Ingresa esta clave en tu teléfono o tablet para descargar automáticamente la configuración de este plan.</p>
-          </div>
-        </div>
-
-        <div class="key-display-row">
-          <div class="key-code-pill">
-            <span class="key-label">CÓDIGO DE ACTIVACIÓN:</span>
-            {#if appActivationKey}
-              <strong class="key-string">{appActivationKey}</strong>
-            {:else}
-              <span class="key-pending">Se genera en tu panel (Configuración → Códigos de activación) cuando se confirma el pago.</span>
-            {/if}
-          </div>
-          {#if appActivationKey}
-            <button type="button" class="btn-copy-key" onclick={copyKeyToClipboard}>
-              {#if copiedKey}
-                <Check size={16} />
-                <span>¡Copiada!</span>
-              {:else}
-                <Copy size={16} />
-                <span>Copiar clave</span>
-              {/if}
-            </button>
-          {/if}
-        </div>
-
-        <div class="activation-features-list">
-          <div class="feat-item">
-            <Check size={14} color="#16a34a" />
-            <span>Descarga inmediata de servicios de <strong>{selected.includes('inventario') ? 'Inventario Físico & Báscula' : 'Caja & Mostrador'}</strong></span>
-          </div>
-          <div class="feat-item">
-            <Check size={14} color="#16a34a" />
-            <span>Configuración de usuarios ({quote.users}) y sucursales ({quote.branches}) en la app</span>
-          </div>
-        </div>
-      </div>
-
-      <h2 class="block-title">Plantillas de este pago</h2>
-      <p class="muted">Entran las plantillas cuyos servicios están cubiertos por lo que acabas de simular.</p>
-
-      <h3>Para tu negocio</h3>
-      {#if negocioTemplates.length === 0}
-        <p class="empty-line">Este pago no cubre una plantilla de giro.</p>
-      {:else}
-        <div class="tpls">
-          {#each negocioTemplates as item (item.id)}
-            {@render templateCard(item)}
-          {/each}
-        </div>
-      {/if}
-
-      <h3>Para tus clientes</h3>
-      {#if consumidorTemplates.length === 0}
-        <p class="empty-line">Este pago no cubre una plantilla de consumidor.</p>
-      {:else}
-        <div class="tpls">
-          {#each consumidorTemplates as item (item.id)}
-            {@render templateCard(item)}
-          {/each}
-        </div>
-      {/if}
-
-      <div class="summary-acts">
-        <button type="button" class="btn-outline" onclick={editAgain}>Volver a editar</button>
-        <button type="button" class="btn-solid" onclick={anotherPlan}>Armar otro plan</button>
-      </div>
-    </section>
-  {:else if step === 'pay'}
-    <div class="pay-layout">
-      <section class="summary">
-        <h2>{planTitle}</h2>
-        <p class="muted">{custom ? (customBlurb || 'Plan armado a mano, a precio de lista.') : (vertical?.blurb ?? 'Cuenta base, sin servicios extra.')}</p>
-        <ul>
-          <li>
-            <span>Escala: {quote.scaleTierName} ({quote.users} {quote.users === 1 ? 'usuario' : 'usuarios'}, {quote.branches} {quote.branches === 1 ? 'sucursal' : 'sucursales'})</span>
-            <span class="money">{money(pesos(quote.baseCents))}</span>
-          </li>
-          {#if quote.extraUsersCents > 0}
-            <li>
-              <span>Usuarios adicionales (+{Math.max(0, quote.users - (currentTier ? currentTier.users : 1))})</span>
-              <span class="money">+{money(pesos(quote.extraUsersCents))}</span>
-            </li>
-          {/if}
-          {#if quote.extraBranchesCents > 0}
-            <li>
-              <span>Sucursales adicionales (+{Math.max(0, quote.branches - (currentTier ? currentTier.branches : 1))})</span>
-              <span class="money">+{money(pesos(quote.extraBranchesCents))}</span>
-            </li>
-          {/if}
-          {#each quote.lines as line (line.id)}
-            <li>
-              <span>{line.name}</span>
-              <span class="money">{money(pesos(line.listCents))}</span>
-            </li>
-          {/each}
-        </ul>
-        {#if quote.packageDiscountCents > 0}
-          <div class="row discount">
-            <span>Descuento del giro (10 %)</span>
-            <span class="money">−{money(pesos(quote.packageDiscountCents))}</span>
-          </div>
-        {/if}
-        {#if billing === 'annual'}
-          <div class="row">
-            <span>12 meses</span>
-            <span class="money">{money(pesos(quote.annualSubtotalCents))}</span>
-          </div>
-          <div class="row discount">
-            <span>Descuento anual (15 %)</span>
-            <span class="money">−{money(pesos(quote.annualDiscountCents))}</span>
-          </div>
-          <div class="row">
-            <span>IVA 16 %</span>
-            <span class="money">{money(pesos(quote.annualTaxCents))}</span>
-          </div>
-        {:else}
-          <div class="row">
-            <span>Subtotal</span>
-            <span class="money">{money(pesos(quote.monthlySubtotalCents))}</span>
-          </div>
-          <div class="row">
-            <span>IVA 16 %</span>
-            <span class="money">{money(pesos(quote.monthlyTaxCents))}</span>
-          </div>
-        {/if}
-        <p class="due">
-          <span>{billing === 'annual' ? 'Total del año' : 'Total al mes'}</span>
-          <strong class="money">{money(pesos(quote.dueCents))}</strong>
-        </p>
-      </section>
-
-      <form class="pay-card" onsubmit={onPay} oninput={() => (payError = '')}>
-        <h2>Pago de prueba</h2>
-        <p class="note">No se cobra. Más adelante este paso redirige a Mercado Libre. El titular admite 40 caracteres, la tarjeta 16 dígitos, la vigencia MM/AA y el código 3 dígitos. Para ver un rechazo usa 4000 0000 0000 0002.</p>
-        <button type="button" class="btn-outline" onclick={fillTestPayment} style="width:100%; margin: 6px 0 10px;">Rellenar datos de prueba</button>
-        <div class="fake-card" aria-hidden="true">
-          <span>Simulación</span>
-          <strong class="money">{cardPreview}</strong>
-          <span>{holder.trim() || 'Titular'} · {exp.trim() || 'MM/AA'}</span>
-        </div>
-        <div class="field-group">
-          <label for="pay-holder">Titular</label>
-          <input id="pay-holder" value={holder} oninput={onHolder} placeholder="Ej. Cliente Prueba" autocomplete="off" maxlength={HOLDER_MAX} required />
-        </div>
-        <div class="field-group">
-          <label for="pay-number">Número de prueba</label>
-          <input id="pay-number" value={cardNumber} oninput={onCard} placeholder="4242 4242 4242 4242" inputmode="numeric" autocomplete="off" maxlength="19" required />
-        </div>
-        <div class="row2">
-          <div class="field-group">
-            <label for="pay-exp">Vigencia</label>
-            <input id="pay-exp" value={exp} oninput={onExp} placeholder="MM/AA" autocomplete="off" maxlength="5" required />
-          </div>
-          <div class="field-group">
-            <label for="pay-cvv">Código</label>
-            <input id="pay-cvv" value={cvv} oninput={onCvv} placeholder="123" inputmode="numeric" autocomplete="off" maxlength="3" required />
-          </div>
-        </div>
-        {#if payError}<p class="pay-error">{payError}</p>{/if}
-        <button class="btn-solid continue" type="submit" disabled={paying || !payReady}>{paying ? 'Simulando el pago…' : 'Simular pago'}</button>
-        <button type="button" class="btn-outline continue" onclick={editAgain}>Volver a editar</button>
-      </form>
-    </div>
-  {:else}
     <div class="layout">
       <div class="picker">
         <section>
@@ -957,7 +653,6 @@
         </button>
       </aside>
     </div>
-  {/if}
 </div>
 
 {#if showClearConfirm}

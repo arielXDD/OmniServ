@@ -362,7 +362,7 @@ func (s *Service) applySaleCreate(ctx context.Context, tenantID, actorID, device
 			INSERT INTO sales (
 			    tenant_id, shift_id, device_id, cashier_id, customer_id,
 			    ticket_number, subtotal, tax_amt, total, event_id, origin, client_time, notes
-			) VALUES ($1, $2, $3, $4, $5, nextval('ticket_number_seq'), $6, $7, $8, $9, 'offline', $10, $11)
+			) VALUES ($1, $2, $3, $4, $5, next_ticket_number($1), $6, $7, $8, $9, 'offline', $10, $11)
 			RETURNING id::text
 		`, tenantID, sp.ShiftID, deviceID, actorID, nilIfEmpty(sp.CustomerID),
 			calc.Subtotal, calc.TaxTotal, calc.Total, eventID, clientTime, sp.Notes,

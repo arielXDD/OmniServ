@@ -100,7 +100,11 @@ async function start() {
     return;
   }
   if (isHome) mount(GaleriaPlantillas, { target });
-  else if (path in legal) mount(Legal, { target, props: { page: legal[path as keyof typeof legal] } });
+  else if (path === '/primeros-pasos') {
+    // D.8: descargas por plantilla y primeros pasos.
+    const { default: Descargas } = await import('./views/Descargas.svelte');
+    mount(Descargas, { target });
+  } else if (path in legal) mount(Legal, { target, props: { page: legal[path as keyof typeof legal] } });
   else mount(NotFound, { target });
   if (path !== '/cookies') mount(AvisoCookies, { target: document.body });
 }

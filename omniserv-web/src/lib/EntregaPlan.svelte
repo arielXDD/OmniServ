@@ -47,7 +47,7 @@
 
 <section class="entrega">
   <h2>Instala y empieza</h2>
-  <p class="muted">Entra con tu correo y la contraseña de tu negocio. En el celular usa el código de activación.</p>
+  <p class="muted">Entra con tu correo y la contraseña de tu negocio. En el celular usa el código de activación. <a href="/primeros-pasos#pasos" target="_blank" rel="noopener">Primeros pasos</a></p>
   <div class="installs">
     <article class="install">
       <Monitor size={20} />
