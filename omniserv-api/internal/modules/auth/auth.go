@@ -40,6 +40,8 @@ type Service struct {
 	codeKey  []byte
 	codeMail CodeMailer
 	codeDev  bool
+	// Activar el punto de venta con el código de activación (D.37).
+	activationPepper string
 }
 
 // NewService crea el servicio de auth cargando las claves RSA desde disco.
@@ -198,6 +200,13 @@ func (s *Service) RegisterRoutes(g *echo.Group, rl ratelimit.Limiter) {
 	g.POST("/auth/login/codigo/pedir", s.handleRequestLoginCode, codeAskLimit)
 	g.POST("/auth/login/codigo", s.handleLoginWithCode, codeUseLimit)
 	g.POST("/auth/password/codigo", s.handlePasswordWithCode, codeUseLimit)
+	// D.37: activar la terminal con el código de activación y entrar con PIN.
+	terminalActivateLimit := lim("terminal_activar", byIP(10, 15*time.Minute))
+	terminalPINLimit := lim("terminal_pin", byIP(30, 5*time.Minute),
+		ratelimit.Rule{Name: "dispositivo", Limit: 15, Window: 15 * time.Minute, Key: ratelimit.ByJSONField("device_id")})
+	g.POST("/auth/terminal/activar", s.handleTerminalActivate, terminalActivateLimit)
+	g.POST("/auth/terminal/personas", s.handleTerminalPeople, terminalPINLimit)
+	g.POST("/auth/terminal/entrar", s.handleTerminalEnter, terminalPINLimit)
 	g.POST("/auth/login/mfa", s.handleLoginMFA, mfaLimit)
 	// Alta obligatoria de MFA durante el login (roles de MFA_REQUIRED_ROLES).
 	g.POST("/auth/login/mfa/setup", s.handleLoginMFASetup, mfaLimit)

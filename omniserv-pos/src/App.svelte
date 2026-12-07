@@ -4,7 +4,8 @@
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
     LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy, PackagePlus,
   } from 'lucide-svelte';
-  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, renovarSesion, enrollThisDevice, sessionHasDevice, getDeviceId, pedirCodigo, loginConCodigo, contrasenaConCodigo } from './lib/api';
+  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, renovarSesion, enrollThisDevice, sessionHasDevice, getDeviceId, pedirCodigo, loginConCodigo, contrasenaConCodigo, terminalGuardada, olvidarTerminal, activarTerminal, personasTerminal, entrarConPIN, type TerminalInfo, type TerminalPersona } from './lib/api';
+  import { isTauriEnvironment } from './lib/native';
   import { guardarFoto, leerFoto, borrarFoto, fechaFoto } from './lib/sinConexion';
   import type { LoginResponse, MFASetup } from './lib/types';
   import { NativePOS } from './lib/native';
@@ -101,7 +102,15 @@
   let mfaSetup = $state<MFASetup | null>(null);
   // D.35: por defecto se entra con un código al correo; la contraseña queda como alternativa.
   // 'olvido' pone una contraseña nueva con el código.
-  let loginModo = $state<'codigo' | 'password' | 'olvido'>('codigo');
+  // D.37: 'activacion' = escribir el código de activación (OMNI-…) de la compra o de Ajustes;
+  // 'pin' = esta terminal ya está activada: cada persona entra con su PIN.
+  let loginModo = $state<'codigo' | 'password' | 'olvido' | 'activacion' | 'pin'>(terminalGuardada() && !emailDeEnlace ? 'pin' : 'codigo');
+  let codigoActivacion = $state('');
+  let nombreTerminal = $state(isTauriEnvironment() ? 'Caja principal' : 'Navegador de caja');
+  let terminal = $state<TerminalInfo | null>(null);
+  let personaSel = $state<TerminalPersona | null>(null);
+  let pinEntrada = $state('');
+  let pinConfirma = $state('');
   let codigoEnviado = $state(false);
   let loginCodigo = $state('');
   let devCode = $state('');
@@ -227,8 +236,72 @@
     await loadAll();
   }
 
-  function cambiarModo(m: 'codigo' | 'password' | 'olvido') {
+  // ─── D.37: terminal activada con el código de activación ───
+  async function cargarPersonas() {
+    try {
+      terminal = await personasTerminal();
+    } catch (err) {
+      terminal = null;
+      if (!terminalGuardada()) { loginModo = 'activacion'; notify(err instanceof Error ? err.message : 'Vuelve a activar esta terminal', 'error'); return; }
+      if (isNetworkError(err)) notify('Sin conexión: para entrar necesitas internet.', 'error');
+      else notify(err instanceof Error ? err.message : 'No se pudo leer la terminal', 'error');
+    }
+  }
+
+  async function onActivar(e: Event) {
+    e.preventDefault();
+    enviando = true;
+    try {
+      terminal = await activarTerminal(codigoActivacion, nombreTerminal);
+      codigoActivacion = '';
+      loginModo = 'pin';
+      personaSel = null;
+      notify(`Terminal activada para ${terminal.tenant_name}`);
+    } catch (err) {
+      if (isNetworkError(err)) { notify('Sin conexión: para activar necesitas internet.', 'error'); return; }
+      notify(err instanceof Error ? err.message : 'No se pudo activar', 'error');
+    } finally {
+      enviando = false;
+    }
+  }
+
+  function elegirPersona(p: TerminalPersona) {
+    personaSel = p;
+    pinEntrada = '';
+    pinConfirma = '';
+  }
+
+  // El dueño sin PIN lo crea aquí (solo si la terminal se activó con el código del pago).
+  const creaPin = $derived(Boolean(personaSel && !personaSel.has_pin));
+
+  async function onEntrarPIN(e: Event) {
+    e.preventDefault();
+    if (!personaSel) return;
+    if (creaPin && pinEntrada !== pinConfirma) { notify('Los dos PIN no coinciden', 'error'); return; }
+    enviando = true;
+    try {
+      await completarLogin(() => entrarConPIN(personaSel!.id, pinEntrada), () => { pinEntrada = ''; pinConfirma = ''; });
+    } finally {
+      enviando = false;
+      if (!terminalGuardada()) { terminal = null; loginModo = 'activacion'; }
+    }
+  }
+
+  function desactivarTerminal() {
+    if (!confirm('¿Olvidar la activación en esta computadora? Para volver a entrar con PIN tendrás que escribir otra vez un código de activación.')) return;
+    olvidarTerminal();
+    terminal = null;
+    personaSel = null;
+    loginModo = 'codigo';
+  }
+
+  $effect(() => {
+    if (!user && loginModo === 'pin' && !terminal) cargarPersonas();
+  });
+
+  function cambiarModo(m: 'codigo' | 'password' | 'olvido' | 'activacion' | 'pin') {
     loginModo = m;
+    personaSel = null;
     codigoEnviado = false;
     loginCodigo = '';
     devCode = '';
@@ -332,6 +405,10 @@
     try { await logout(); } catch { /* sin red */ }
     borrarFoto();
     sinRed = '';
+    // En una terminal activada con código se vuelve a "¿Quién va a usarla?" (D.37).
+    terminal = null;
+    personaSel = null;
+    loginModo = terminalGuardada() ? 'pin' : 'codigo';
     user = null;
     cart = [];
     shift = null;
@@ -757,7 +834,65 @@
         <a class="btn-outline plan-link volver" href="/?demo">Ver la demostración de {PLANTILLA}</a>
       {/if}
       {#if mfaStep === 'none'}
-        {#if loginModo === 'password'}
+        {#if loginModo === 'activacion'}
+          <p class="mfa-help">
+            Escribe el <strong>código de activación</strong> (OMNI-XXXX-XXXX-XXXX) que te dieron al pagar o que generaste en
+            Ajustes. Esta computadora queda vinculada a tu negocio y después cada persona entra con su PIN.
+          </p>
+          <form onsubmit={onActivar}>
+            <label for="act-code">Código de activación</label>
+            <input id="act-code" bind:value={codigoActivacion} placeholder="OMNI-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+            <label for="act-name">Nombre de esta caja</label>
+            <input id="act-name" bind:value={nombreTerminal} maxlength="60" required />
+            <button class="btn-solid" type="submit" disabled={enviando} style="width:100%;margin-top:8px;padding:11px">
+              {enviando ? 'Activando…' : 'Activar esta computadora'}
+            </button>
+          </form>
+          <div class="login-alt">
+            <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código a mi correo</button>
+            <button type="button" class="link-btn" onclick={() => cambiarModo('password')}>Entrar con mi contraseña</button>
+          </div>
+        {:else if loginModo === 'pin'}
+          {#if !terminal}
+            <p class="mfa-help">Cargando quién puede entrar en esta caja…</p>
+          {:else if !personaSel}
+            <p class="mfa-help">Caja de <strong>{terminal.tenant_name}</strong>. ¿Quién va a usarla?</p>
+            <div class="personas">
+              {#each terminal.people as p (p.id)}
+                {@const puede = p.has_pin || (p.role === 'owner' && terminal.owner_can_set_pin)}
+                <button type="button" class="persona" disabled={!puede} onclick={() => elegirPersona(p)}>
+                  <strong>{p.name}</strong>
+                  <span>{p.role === 'owner' ? 'Dueño' : p.role === 'admin' ? 'Administrador' : p.role === 'cajero' ? 'Cajero' : p.role}{!p.has_pin ? (puede ? ' · crear PIN' : ' · sin PIN') : ''}</span>
+                </button>
+              {/each}
+            </div>
+            {#if terminal.people.some((p) => !p.has_pin && !(p.role === 'owner' && terminal?.owner_can_set_pin))}
+              <p class="mfa-help small-help">Quien diga "sin PIN" todavía no puede entrar aquí: el dueño le pone uno en Ajustes → Usuarios.</p>
+            {/if}
+          {:else}
+            <form onsubmit={onEntrarPIN}>
+              <p class="mfa-help">
+                {creaPin
+                  ? `Hola, ${personaSel.name}. Crea tu PIN de 4 a 8 dígitos: con él entras a esta caja (y a los teléfonos del negocio).`
+                  : `Hola, ${personaSel.name}. Escribe tu PIN.`}
+              </p>
+              <label for="pin-entrada">{creaPin ? 'PIN nuevo' : 'PIN'}</label>
+              <input id="pin-entrada" type="password" bind:value={pinEntrada} inputmode="numeric" pattern={'[0-9]{4,8}'} minlength="4" maxlength="8" autocomplete="off" required />
+              {#if creaPin}
+                <label for="pin-confirma">Repite el PIN</label>
+                <input id="pin-confirma" type="password" bind:value={pinConfirma} inputmode="numeric" pattern={'[0-9]{4,8}'} minlength="4" maxlength="8" autocomplete="off" required />
+              {/if}
+              <button class="btn-solid" type="submit" disabled={enviando} style="width:100%;margin-top:8px;padding:11px">
+                {creaPin ? 'Guardar PIN y entrar' : 'Entrar'}
+              </button>
+              <button type="button" class="link-btn" onclick={() => (personaSel = null)}>Elegir otra persona</button>
+            </form>
+          {/if}
+          <div class="login-alt">
+            <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código a mi correo</button>
+            <button type="button" class="link-btn" onclick={desactivarTerminal}>Olvidar la activación de esta computadora</button>
+          </div>
+        {:else if loginModo === 'password'}
           <form onsubmit={onLogin}>
             <label for="login-email">Correo</label>
             <input id="login-email" type="email" bind:value={email} autocomplete="email" required />
@@ -809,6 +944,9 @@
               <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código</button>
             {/if}
             <button type="button" class="link-btn" onclick={() => cambiarModo('password')}>Entrar con mi contraseña</button>
+            <button type="button" class="link-btn" onclick={() => cambiarModo(terminalGuardada() ? 'pin' : 'activacion')}>
+              {terminalGuardada() ? 'Entrar con mi PIN' : 'Tengo un código de activación'}
+            </button>
           </div>
         {/if}
       {:else}
@@ -1070,6 +1208,12 @@
   .login-alt { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 10px; }
   .link-btn { background: none; border: 0; padding: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
   .link-btn:hover { color: var(--text-primary, inherit); }
+  .personas { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .persona { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid var(--divider-subtle); border-radius: 4px; background: none; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+  .persona:hover:not(:disabled) { border-color: currentColor; }
+  .persona:disabled { opacity: 0.5; cursor: not-allowed; }
+  .persona span { font-size: 12px; color: var(--text-secondary); }
+  .small-help { font-size: 12px; margin-top: 8px; }
   .dev-code { font-size: 13px; margin: 4px 0 0; padding: 8px 10px; border: 1px dashed var(--divider-subtle); border-radius: 4px; }
   .dev-code strong { font-size: 16px; letter-spacing: 0.15em; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }

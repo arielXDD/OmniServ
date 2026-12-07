@@ -67,6 +67,16 @@ func hashCode(pepper []byte, body string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
+// CodeHash normaliza un código escrito por una persona y devuelve el HMAC con el que
+// se busca en activation_codes (lo usa el punto de venta de escritorio, D.37).
+func CodeHash(pepper, input string) (string, error) {
+	body, err := normalizeCode(input)
+	if err != nil {
+		return "", err
+	}
+	return hashCode([]byte(pepper), body), nil
+}
+
 // IssueCode genera un código OMNI-XXXX-XXXX-XXXX y el HMAC que guarda
 // activation_codes. El canje del teléfono usa el mismo pepper y el mismo hash.
 func IssueCode(pepper string) (formatted, hash, hint string, err error) {

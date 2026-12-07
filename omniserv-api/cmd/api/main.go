@@ -130,6 +130,12 @@ func main() {
 	} else {
 		authSvc.EnableLoginCodes(nil, cfg.App.IsDevelopment())
 	}
+	// D.37: el punto de venta se activa con el mismo código que la app de Android.
+	if p := cfg.ActivationPepper; p != "" {
+		authSvc.EnableTerminalActivation(p)
+	} else {
+		authSvc.EnableTerminalActivation("omniserv-pepper-de-desarrollo-no-usar-en-produccion")
+	}
 	authSvc.RegisterRoutes(api, limiter)
 
 	// Módulo: POS
@@ -200,7 +206,7 @@ func main() {
 	if publicURL == "" {
 		publicURL = "http://localhost:5173"
 	}
-	billing.New(billing.Options{
+	billingSvc := billing.New(billing.Options{
 		Store:         billing.NewSQLStore(pool),
 		Gateway:       gateway,
 		WebhookSecret: os.Getenv("MP_WEBHOOK_SECRET"),
@@ -210,13 +216,18 @@ func main() {
 		DevMode:       cfg.App.IsDevelopment() && gateway == nil,
 		Log:           log,
 		Mail:          billing.MailerFromEnv(),
-	}).RegisterRoutes(api, limiter)
+		// D.38: para pagar hay que iniciar sesión en "Mi cuenta" (POST /cuenta/pagar).
+		RequireAccount: true,
+	})
+	billingSvc.RegisterRoutes(api, limiter)
 	// "Mi cuenta" de la web pública: entrar con código al correo (sin contraseña).
-	billing.NewAccount(billing.AccountOptions{
+	account := billing.NewAccount(billing.AccountOptions{
 		Pool: pool, Pepper: pepper, Mail: billing.MailerFromEnv(), PublicURL: publicURL,
 		Development: cfg.App.IsDevelopment(), Log: log,
 		DNSIP: os.Getenv("SITES_DNS_IP"), DNSTarget: os.Getenv("SITES_DNS_TARGET"),
-	}).RegisterRoutes(api, limiter)
+	})
+	account.EnableCheckout(billingSvc)
+	account.RegisterRoutes(api, limiter)
 	// Funciones de la app en la membresía del negocio y "Más funciones" (D.15).
 	membership.NewService(pool, log, cfg.App.IsDevelopment() && gateway == nil).RegisterRoutes(api, authMW, tenantMW)
 	// Panel de la plataforma (PA.1): planes de cada negocio, solo superadmin.

@@ -110,7 +110,7 @@ export async function api<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if (res.status === 401 && !retried && !path.startsWith('/auth/login') && path !== '/auth/refresh') {
+  if (res.status === 401 && !retried && !path.startsWith('/auth/login') && !path.startsWith('/auth/terminal') && path !== '/auth/refresh') {
     const ok = await tryRefresh();
     if (ok) return api<T>(path, method, body, true);
   }
@@ -223,6 +223,80 @@ export function sessionHasDevice(): boolean {
 }
 
 /** Paso 2: código TOTP de una cuenta con MFA activo. */
+// ─── D.37: terminal activada con el código de activación (como la app de Android) ───
+// El código OMNI-XXXX-XXXX-XXXX vincula esta computadora o navegador al negocio; después
+// cada persona entra con su PIN. La terminal guarda su id y un secreto (solo aquí).
+const TERMINAL_KEY = 'omniserv_terminal';
+
+export interface TerminalPersona { id: string; name: string; role: string; has_pin: boolean }
+export interface TerminalInfo {
+  tenant_id: string;
+  tenant_name: string;
+  device_id: string;
+  secret?: string;
+  people: TerminalPersona[];
+  owner_can_set_pin: boolean;
+}
+interface TerminalGuardada { tenant_id: string; device_id: string; secret: string; tenant_name: string }
+
+export function terminalGuardada(): TerminalGuardada | null {
+  try {
+    const t = JSON.parse(readStorage(TERMINAL_KEY) || 'null');
+    return t && t.tenant_id && t.device_id && t.secret ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+export function olvidarTerminal(): void {
+  const t = terminalGuardada();
+  writeStorage(TERMINAL_KEY, '');
+  if (t && getDeviceId() === t.device_id) setDeviceId('');
+}
+
+export async function activarTerminal(code: string, name: string): Promise<TerminalInfo> {
+  const data = await api<TerminalInfo>('/auth/terminal/activar', 'POST', {
+    code: code.trim(),
+    name: name.trim(),
+    os: TERMINAL ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
+  });
+  writeStorage(TERMINAL_KEY, JSON.stringify({
+    tenant_id: data.tenant_id, device_id: data.device_id, secret: data.secret, tenant_name: data.tenant_name,
+  }));
+  // Queda como la terminal vinculada: las ventas sin internet se envían con ella (F2.11).
+  setDeviceId(data.device_id);
+  return data;
+}
+
+function terminalAuth() {
+  const t = terminalGuardada();
+  if (!t) throw new Error('Esta computadora no está activada con un código.');
+  return { tenant_id: t.tenant_id, device_id: t.device_id, secret: t.secret };
+}
+
+/** Quién puede entrar en esta terminal. Si la terminal fue dada de baja, se olvida. */
+export async function personasTerminal(): Promise<TerminalInfo> {
+  try {
+    return await api<TerminalInfo>('/auth/terminal/personas', 'POST', terminalAuth());
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) olvidarTerminal();
+    throw err;
+  }
+}
+
+export async function entrarConPIN(userId: string, pin: string): Promise<LoginResponse> {
+  const audience = TERMINAL ? 'pos' : 'web';
+  let data: LoginResponse;
+  try {
+    data = await api<LoginResponse>('/auth/terminal/entrar', 'POST', { ...terminalAuth(), user_id: userId, pin: pin.trim(), audience });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401 && /terminal/.test(err.message)) olvidarTerminal();
+    throw err;
+  }
+  if (!data.mfa_required && !data.mfa_setup_required) startSession(data);
+  return data;
+}
+
 // D.35: entrar con un código de 6 dígitos al correo (sin depender de la contraseña temporal).
 // En desarrollo sin SMTP el servidor devuelve el código en `dev_code` para poder probar.
 export async function pedirCodigo(email: string): Promise<{ status: string; dev_code?: string }> {
