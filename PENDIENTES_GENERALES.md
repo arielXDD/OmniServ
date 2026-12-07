@@ -48,7 +48,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 
 - [ ] F2.2: tokens de la app en almacenamiento seguro — falta la prueba en teléfono físico.
 - [ ] F2.5: datos personales: cifrar de verdad teléfono y correo de los clientes (con HMAC para buscar) o quitar esa promesa de los documentos.
-- [ ] F2.6: política de contenido (CSP) en la app de escritorio Tauri.
+- [x] F2.6: política de contenido (CSP) en la app de escritorio Tauri.
 - [ ] F2.7: mensajes de error genéricos en el resto de los módulos y `FOR UPDATE` en la rotación del refresh token.
 - [ ] F2.8: `.dockerignore`, healthcheck que funcione en la imagen distroless y `sslmode` configurable.
 - [ ] F2.9: CI con `gosec`, `gitleaks`, `go test -race`, `flutter analyze` y `flutter test`.
@@ -97,7 +97,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [ ] D.1: confirmar en Chrome y en Android que el POS web muestra "Instalar".
 - [ ] D.3: primer instalador `.exe` compilado; falta probarlo en una PC limpia y compilarlo con la URL de producción.
 - [x] D.4: la app de escritorio usa la API real y su sesión no depende de la cookie (probado en el `.exe`).
-- [ ] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
+- [x] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
 - [x] D.18: PWA sin internet de las apps por plantilla (manifest, íconos y service worker).
 - [x] D.19: el POS web instalado abre sin internet y avisa que para entrar necesita conexión.
 - [ ] D.20: decidir cómo abrir sesión en el POS sin internet (por ejemplo, con PIN en una terminal vinculada) y guardar catálogo y turno en el dispositivo.
@@ -107,6 +107,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.24: un `.exe` por plantilla como la APK de Android (instalados los cinco). Para clientes, recompilar con el dominio real.
 - [x] D.25: sin app "OmniServ POS" general: cada cliente descarga la app de su plantilla (el plan armado a mano, la más cercana) y el POS lleva el nombre del negocio.
 - [x] D.26: diseño de las apps por plantilla en la computadora (barra lateral, ventanas centradas, ticket a la vista en Mostrador).
+- [ ] D.27: PWA en iPhone y iPad (ícono, etiquetas de Safari y márgenes seguros); falta probarla en un iPhone real.
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.

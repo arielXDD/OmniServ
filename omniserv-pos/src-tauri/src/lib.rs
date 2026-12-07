@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::State;
+use tauri::{Manager, State};
 use uuid::Uuid;
 
 pub struct DbState {
@@ -403,14 +403,30 @@ fn open_cash_drawer_raw() -> Result<String, String> {
     Ok("Pulso de apertura de cajón enviado".into())
 }
 
+/// Abre la base SQLite local en la carpeta de datos de la app (D.17), p. ej.
+/// `%APPDATA%\com.omniserv.salon\omniserv_local.db`: cada plantilla tiene la suya y no depende de
+/// desde dónde se abra el programa. Antes se creaba en el directorio de trabajo; si ahí hay una y en
+/// la carpeta de datos todavía no, se copia para no perder ventas pendientes de sincronizar.
+fn abrir_base_local(dir: &std::path::Path) -> Result<Connection, Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let ruta = dir.join("omniserv_local.db");
+    let antigua = std::path::Path::new("omniserv_local.db");
+    if !ruta.exists() && antigua.is_file() {
+        std::fs::copy(antigua, &ruta)?;
+    }
+    Ok(Connection::open(ruta)?)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let conn = Connection::open("omniserv_local.db").expect("No se pudo abrir SQLite local");
-
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .manage(DbState {
-            conn: Mutex::new(conn),
+        .setup(|app| {
+            let conn = abrir_base_local(&app.path().app_data_dir()?)?;
+            app.manage(DbState {
+                conn: Mutex::new(conn),
+            });
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             init_db,

@@ -34,13 +34,42 @@ async function slugForHost(): Promise<string | null> {
  * instala como una app aparte) y el service worker que la guarda para abrir sin internet.
  * Dentro de la app de Android no hace falta: ahí la web ya viene empaquetada.
  */
+/** Nombre y color de cada app, los mismos de su manifest (public/apps/<plantilla>.webmanifest). */
+const nombresApp: Record<AppId, { nombre: string; corto: string; color: string }> = {
+  salon: { nombre: 'OmniServ Salón', corto: 'Salón', color: '#8a6a3f' },
+  restaurante: { nombre: 'OmniServ Restaurante', corto: 'Restaurante', color: '#1f2421' },
+  mostrador: { nombre: 'OmniServ Mostrador', corto: 'Mostrador', color: '#f2c40f' },
+  inventario: { nombre: 'OmniServ Inventario', corto: 'Inventario', color: '#9be16a' },
+};
+
 function instalable(id: AppId) {
+  const n = nombresApp[id];
+  document.title = n.nombre;
   // En la APK y en el .exe la web ya viene empaquetada: ni manifest ni service worker.
   if (window.OmniApp || enEscritorio()) return;
   const link = document.createElement('link');
   link.rel = 'manifest';
   link.href = `/apps/${id}.webmanifest`;
   document.head.append(link);
+  // iPhone y iPad: Safari toma el ícono de apple-touch-icon (no del manifest) y necesita estas
+  // etiquetas para abrir la app a pantalla completa con su nombre y color.
+  document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.setAttribute('href', `/apps/${id}-apple-180.png`);
+  for (const [name, content] of [
+    ['apple-mobile-web-app-capable', 'yes'],
+    ['mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-title', n.corto],
+    ['apple-mobile-web-app-status-bar-style', 'default'],
+    ['theme-color', n.color],
+  ]) {
+    const m = document.createElement('meta');
+    m.name = name;
+    m.content = content;
+    document.head.append(m);
+  }
+  // Pantalla completa en iPhone con muesca: la app se pinta bajo la barra de estado y el
+  // armazón (AppShell) deja el margen con env(safe-area-inset-*). Solo en las apps, no en el sitio.
+  const vp = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (vp && !vp.content.includes('viewport-fit')) vp.content += ', viewport-fit=cover';
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('No se pudo registrar el service worker:', err));
   }

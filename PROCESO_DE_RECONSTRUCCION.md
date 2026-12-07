@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-06 (diseño de las apps por plantilla en la computadora, D.26 ✅; antes, sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-06 (base local en la carpeta de datos D.17 ✅, CSP en Tauri F2.6 ✅, PWA en iPhone D.27 🟡; antes, diseño de las apps por plantilla en la computadora, D.26 ✅; antes, sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -24,7 +24,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | ---- | -------- | ------ | ------ |
 | **Fase 0** | Cerrar los agujeros críticos y altos que se corrigen con pocos cambios | ✅ | 9 / 9 |
 | **Fase 1** | Aislamiento real entre negocios (RLS efectiva), TLS y límites de intentos | 🟡 | 6 / 7 (F1.5 🟡) |
-| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 4 / 14 (F2.2 🟡) |
+| **Fase 2** | Endurecimiento: móvil seguro, PII, CI, infraestructura, respaldos y monitoreo | 🔧 | 5 / 14 (F2.2 🟡) |
 | **M1** | Activación de la app móvil por código de plantilla | 🟡 | 4 / 8 (M1.2 ⏸️ pagos; M1.5–M1.7 falta teléfono físico) |
 | **M2** | Núcleo offline de la app (base local cifrada, sync) | 🟡 | 2 / 7 (M2.1, M2.2, M2.4, M2.5 🟡: falta teléfono físico; M2.7 ❌) |
 | **M3** | Módulo Inventario local | 🔧 | 0 / 5 (M3.1 🟡) |
@@ -33,7 +33,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **M6** | Piloto con negocios reales | ❌ | 0 / 3 |
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 7 / 16 (faltan QA.4, QA.6, QA.9, QA.10–QA.15) |
-| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 14 / 26 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16 🟡) |
+| **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 15 / 27 (D.1, D.3, D.6, D.8, D.12, D.14, D.15, D.16, D.27 🟡) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -78,7 +78,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | F2.3 | Móvil: sin cleartext ni CAs de usuario en release; URL por flavor; keystore de release propio; `allowBackup=false`; inyectar `LICENSE_PUBKEY_B64` en el build de release (sin ella ninguna licencia es válida) | H7 | ✅ |
 | F2.4 | Pinning SPKI correcto con pin de respaldo | M3 | ✅ |
 | F2.5 | PII: cifrado real de `phone`/`email` (+ HMAC para búsqueda) o eliminar la promesa | M4 | ❌ |
-| F2.6 | CSP en Tauri | M5 | ❌ |
+| F2.6 | CSP en Tauri: `tauri.conf.json` con `default-src 'self'`, scripts solo propios, estilos propios y de Google Fonts, imágenes `data:`/`blob:`/`https:`, `connect-src` con la IPC y la API (el script de instaladores pone la API de cada compilación), `object-src 'none'` y `frame-ancestors 'none'`; `dangerousDisableAssetCspModification` solo para `style-src` (Svelte usa atributos `style`). Probado en el `.exe` de Salón: plantilla, POS, renovación de sesión e IPC sin ninguna violación; un `fetch` a otro dominio y un script inyectado quedan bloqueados | M5 | ✅ |
 | F2.7 | Mensajes de error genéricos al cliente; corregir nil pointer en `AuthJWT`; `FOR UPDATE` en rotación de refresh (el nil pointer y los errores de venta/sync ya se corrigieron en F0.1/F0.7; faltan el resto de módulos y el `FOR UPDATE`) | M6, M7, M8 | ❌ |
 | F2.8 | `.dockerignore` + healthcheck que funcione en distroless; `sslmode` configurable | M2, M10 | ❌ |
 | F2.9 | CI: `gosec`, `gitleaks`, `go test -race`, `flutter analyze`/`test`; quitar `\|\| true` del audit (gitleaks debe ignorar `omniserv-mobile/test/fixtures/*.pem`, claves solo de tests) | M11 | ❌ |
@@ -212,7 +212,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.14 | APK por plantilla para probar sin VPS (Salón, Mostrador, Restaurante, Inventario): mismo código, nombre e `applicationId` propios por plantilla, compilado en modo profile para la red local — hecho: 5 APK (general, salón, mostrador, restaurante, inventario) con `scripts/build-plantillas.sh`, paquete y nombre propios revisados con `aapt`; la web descarga la de cada plantilla (`VITE_ANDROID_PLANTILLAS_URL`). Falta instalarlas en un teléfono físico | 🟡 |
 | D.15 | Funciones separadas por módulo en la app (se muestran solo las contratadas) y sección "Más funciones" con el precio a sumar a la membresía y la solicitud de compra — hecho: API `/tenant/membership` (migración 025) probada con curl y casos de ataque; la app oculta las funciones no contratadas y muestra "Más funciones" con precio. Falta el cobro real con Mercado Pago (hoy pago simulado en desarrollo o activación manual) y probar la pantalla en un teléfono | 🟡 |
 | D.16 | Diseño de la web dentro de cada app (presentación): la app de cada plantilla abre su plantilla web empaquetada (WebView con servidor local, sin internet), con "Arma tu plan" y la pestaña "Mi negocio" con las funciones reales — hecho: 5 APK con la web adentro (156 archivos, revisado en el APK), negocios de prueba por plantilla. Probada en teléfono físico (Redmi Note 10S) el 2026-12-05, incluida la activación por código y la entrada del empleado con PIN | ✅ |
-| D.17 | Tauri: la base SQLite local (`omniserv_local.db`) se crea en el directorio de trabajo del proceso; moverla a la carpeta de datos de la app (`app_data_dir`) para que no dependa de desde dónde se abra | ❌ |
+| D.17 | Tauri: la base SQLite local (`omniserv_local.db`) se abre en la carpeta de datos de cada app (`app_data_dir`, p. ej. `%APPDATA%\com.omniserv.salon`), no en el directorio de trabajo; si hay una antigua en el directorio de trabajo, se copia la primera vez para no perder ventas pendientes. Probado abriendo el `.exe` de Salón desde otra carpeta: la base quedó en `%APPDATA%\com.omniserv.salon` y nada en la carpeta de origen | ✅ |
 | D.18 | PWA sin internet de las apps por plantilla (`/?app=salon`, `restaurante`, `mostrador`, `inventario`): `public/apps/<plantilla>.webmanifest` con nombre, colores e `id` propios (cada una se instala aparte), íconos normal y maskable generados por `omniserv-mobile/scripts/iconos/generar_iconos.py --solo-web`, y `scripts/sw.mjs` genera `dist/sw.js` al compilar. Solo se registran en modo app (no en la galería ni dentro de la APK). Probado: las 4 sin errores de instalación, el service worker controla la página y sin red abren completas | ✅ |
 | D.19 | POS web sin internet: `scripts/sw.mjs` genera el service worker (guarda la app; la API nunca se guarda), registrado solo en producción y fuera de Tauri; al intentar entrar sin red avisa que se necesita internet. Probado: sin errores de instalación y sin red abre en la pantalla de inicio de sesión con el aviso. Abrir sesión sin red queda en D.20 | ✅ |
 | D.20 | POS sin internet desde cero: hoy, si se recarga o se abre sin red, la sesión no se puede renovar (la da el servidor) y pide login. Falta decidir cómo abrir una sesión local limitada (p. ej. con el PIN del empleado en una terminal vinculada) y guardar catálogo y turno en el dispositivo (en Tauri el catálogo ya se guarda en SQLite, pero nunca se lee) | ❌ |
@@ -222,6 +222,7 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.24 | Un `.exe` por plantilla como la APK de Android: `omniserv-pos/scripts/build-plantillas-windows.mjs` genera `descargas/windows/OmniServ-<plantilla>-setup.exe` (salón, restaurante, mostrador, inventario; el general se quitó en D.25), cada uno con nombre, identificador, ícono y título propios. Adentro: la app de la plantilla en `/` (web con `VITE_APP_FIJA`, sin internet) y el POS real en `/negocio/` (Vite `base`); "Mi plan" lleva al POS (con "Más funciones") y el POS tiene "Volver a …". La web enlaza el instalador de cada plantilla con `VITE_WINDOWS_PLANTILLAS_URL`. Probado dentro del `.exe` de Salón (plantilla → Mi plan → login → Más funciones → volver) y de Inventario. Instalados los cinco juntos en la PC del usuario (2026-12-06): cada uno con su entrada en Aplicaciones instaladas y su acceso en el menú Inicio. Para clientes, recompilar con el dominio real (`--api`, `--web`) | ✅ |
 | D.25 | Sin app "OmniServ POS" general: el sitio solo vende y entrega las apps de cada plantilla. Se quita el `.exe` general del script; el plan personalizado se liga a la plantilla más cercana según sus servicios (agenda → Salón, mesas → Restaurante, solo inventario → Inventario, si no Mostrador) y descarga ese instalador; el POS en el navegador muestra el nombre del negocio en lugar de "OmniServ" | 🔧 |
 | D.26 | Diseño de las apps por plantilla en la computadora (`.exe` y web): barra lateral con el negocio y las secciones en pantallas anchas, contenido alineado, hojas como ventanas centradas, efectos al pasar el mouse; en Mostrador, ticket siempre a la vista a la derecha e íconos por categoría en lugar de iniciales. En el teléfono se conserva el diseño actual. Probado a 1280 px en las cuatro apps (Mostrador: dos productos al ticket lateral y cobro en ventana centrada) y a 390 px sin cambios en el teléfono | ✅ |
+| D.27 | PWA en iPhone y iPad: ícono `apple-180` por plantilla (cuadrado y sin transparencia; `generar_iconos.py` lo genera), etiquetas de Safari (`apple-mobile-web-app-capable`, título corto, barra de estado y `theme-color`), `viewport-fit=cover` solo en las apps y márgenes `safe-area` en el armazón; el POS se instala como "Mi negocio" con ícono sobre blanco (el negro transparente se veía como un cuadro negro). Revisado en el navegador de la computadora (etiquetas, ícono y caché sin internet); falta instalarla en un iPhone real | 🟡 |
 
 ---
 
@@ -1542,6 +1543,18 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - Restaurante no tiene secciones: su barra lateral solo lleva el negocio y "Mi plan".
 
 **Commit:** `feat(web): diseño de las apps por plantilla en la computadora`
+
+**Hecho (D.17, F2.6, D.27)**
+- `lib.rs`: `abrir_base_local()` en el `setup` de Tauri, con la base en `app_data_dir` y copia de la antigua si existe.
+- `tauri.conf.json`: CSP (ver F2.6); `build-plantillas-windows.mjs` pone en `connect-src` el origen de `--api`.
+- Web: `instalable()` agrega ícono `apple-180`, etiquetas de Safari, título de la app (también dentro del `.exe`) y `viewport-fit=cover`; `AppShell` respeta `safe-area`. POS: etiquetas de Safari e ícono opaco.
+- Verificado: `cargo check`, `pnpm check` y `pnpm build` sin errores en web y POS (el service worker guarda los íconos nuevos); `.exe` de Salón compilado y probado con Playwright por CDP (barra lateral, POS con sesión, IPC, CSP sin violaciones y bloqueando lo ajeno; base en `%APPDATA%\com.omniserv.salon`).
+
+**Pendiente / notas**
+- D.27: instalar la PWA en un iPhone real para cerrarla.
+- Recompilar los cuatro instaladores para que lleven D.25, D.26, D.17 y F2.6 (hoy solo el de Salón está al día) y reinstalarlos.
+
+**Commit:** `feat(pos,web): base local en la carpeta de datos, CSP en Tauri y PWA para iPhone`
 
 ## 7. Cómo verificar cada fase
 

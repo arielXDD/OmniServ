@@ -51,6 +51,11 @@ for (const p of elegidas) {
 }
 
 const base = JSON.parse(readFileSync(join(POS, 'src-tauri/tauri.conf.json'), 'utf8'));
+// CSP (F2.6): la de tauri.conf.json, con la API de esta compilación en connect-src.
+const csp = {
+  ...base.app.security.csp,
+  'connect-src': `'self' ipc: http://ipc.localhost ${new URL(api).origin}`,
+};
 const version = base.version;
 const run = (cmd, cwd, env = {}) => execSync(cmd, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
 
@@ -84,7 +89,7 @@ for (const p of elegidas) {
     identifier: id,
     // Relativa a src-tauri y con "/": una ruta "C:\…" la toma como dirección (esquema "c:").
     build: { frontendDist: relative(join(POS, 'src-tauri'), front).split('\\').join('/'), beforeBuildCommand: '' },
-    app: { windows: [{ ...base.app.windows[0], title: nombre }] },
+    app: { windows: [{ ...base.app.windows[0], title: nombre }], security: { ...base.app.security, csp } },
     bundle: { icon: iconos, shortDescription: nombre },
   };
   const confPath = join(dir, 'tauri.plantilla.json');

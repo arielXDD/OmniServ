@@ -128,8 +128,9 @@
 
   /* ——— Teléfono y tableta ——— */
   .side, .titulo { display: none; }
-  .top { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; }
+  /* Márgenes seguros del iPhone (muesca, barra de inicio); en el resto valen 0. */
+  .top { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
   .bag {
     flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px;
     border: 1px solid var(--line); border-radius: 999px; background: var(--paper); cursor: pointer; font-weight: 700; font-size: 0.9rem;
@@ -146,7 +147,10 @@
   .tabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
   .app :is(.tabs, .side-nav) b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; display: inline-grid; place-items: center; }
   .sub { padding: 0 0 10px; }
-  .body { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; max-width: 900px; margin: 0 auto; padding: 14px 16px 32px; }
+  .body {
+    flex: 1; min-width: 0; width: 100%; box-sizing: border-box; max-width: 900px; margin: 0 auto;
+    padding: 14px max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
   .panel { display: none; }
 
   /* ——— Computadora (D.26) ——— */

@@ -1,6 +1,6 @@
 """Íconos de la app por plantilla (D.16): un color y un dibujo por giro.
 Genera android/app/src/main/res/mipmap-*/ic_launcher[_<plantilla>].png y, para la PWA de cada
-plantilla en la web (D.18), omniserv-web/public/apps/<plantilla>-{192,512,maskable-512}.png.
+plantilla en la web (D.18), omniserv-web/public/apps/<plantilla>-{192,512,maskable-512,apple-180}.png.
 Uso (desde omniserv-mobile, con Python + playwright y Chrome):  python scripts/iconos/generar_iconos.py
 Solo los de la web:  python scripts/iconos/generar_iconos.py --solo-web
 Los dibujos son de Lucide (licencia ISC), los mismos que usa la web."""
@@ -46,11 +46,13 @@ with sync_playwright() as p:
     logo = base64.b64encode((WEB / "public/apple-touch-icon.png").read_bytes()).decode()
     trabajos["ic_launcher"] = html("#0f172a", f'<img src="data:image/png;base64,{logo}" style="width:360px;height:360px;filter:invert(1);mix-blend-mode:screen">')
     # PWA de cada plantilla: ícono normal (esquinas redondeadas) y "maskable" (cuadrado completo:
-    # Android lo recorta en círculo o gota; el dibujo cabe en la zona segura del 80 %).
+    # Android lo recorta en círculo o gota; el dibujo cabe en la zona segura del 80 %). Para el
+    # iPhone, "apple-180": cuadrado y sin transparencia (iOS redondea las esquinas y pinta de negro
+    # lo transparente).
     WEB_APPS.mkdir(parents=True, exist_ok=True)
     for k, (fondo, tinta, dibujo) in ICONOS.items():
         svg = f'<svg width="300" height="300" viewBox="0 0 24 24" fill="none" stroke="{tinta}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{lucide(dibujo)}</svg>'
-        for sufijo, px, doc in ((f"{k}-192", 192, html(fondo, svg)), (f"{k}-512", 512, html(fondo, svg)), (f"{k}-maskable-512", 512, html(fondo, svg, 0))):
+        for sufijo, px, doc in ((f"{k}-192", 192, html(fondo, svg)), (f"{k}-512", 512, html(fondo, svg)), (f"{k}-maskable-512", 512, html(fondo, svg, 0)), (f"{k}-apple-180", 180, html(fondo, svg, 0))):
             pg.set_viewport_size({"width": 512, "height": 512})
             pg.set_content(doc)
             pg.evaluate(f"document.body.style.zoom={px/512}")
