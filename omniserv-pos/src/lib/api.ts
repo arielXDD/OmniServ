@@ -12,10 +12,14 @@ export const API_BASE = `${API_ORIGIN}/api/v1`;
 const API = API_BASE;
 
 /**
- * Modo terminal (app de escritorio): sesión con audiencia `pos` y refresh en el body,
- * porque la cookie `SameSite=Lax` del dominio de la API no llega desde la app (D.4).
+ * Modo terminal: sesión con audiencia `pos` y refresh en el body, porque la cookie
+ * `SameSite=Lax` del dominio de la API no llega desde otro origen (D.4). Lo usan la app de
+ * escritorio y la PWA publicada en otro dominio, como GitHub Pages (PWA.8), que se compila
+ * con `VITE_SESION_TERMINAL=1`. Servida desde el mismo dominio de la API, la web sigue
+ * usando la cookie HttpOnly.
  */
-const TERMINAL = isTauriEnvironment();
+const ESCRITORIO = isTauriEnvironment();
+const TERMINAL = ESCRITORIO || import.meta.env.VITE_SESION_TERMINAL === '1';
 const CREDENTIALS: RequestCredentials = TERMINAL ? 'omit' : 'include';
 const REFRESH_KEY = 'omniserv_refresh_token';
 const DEVICE_KEY = 'omniserv_device_id';
@@ -217,8 +221,8 @@ export async function enrollThisDevice(pairingCode: string, deviceName: string):
     pairing_code: pairingCode.trim().toUpperCase(),
     device_name: deviceName,
     device_type: 'pos',
-    os_info: TERMINAL ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
-    app_version: TERMINAL ? 'desktop' : 'web',
+    os_info: ESCRITORIO ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
+    app_version: ESCRITORIO ? 'desktop' : 'web',
   });
   setDeviceId(res.device_id);
   return res.device_id;
@@ -272,7 +276,7 @@ export async function activarTerminal(code: string, name: string): Promise<Termi
   const data = await api<TerminalInfo>('/auth/terminal/activar', 'POST', {
     code: code.trim(),
     name: name.trim(),
-    os: TERMINAL ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
+    os: ESCRITORIO ? 'app de escritorio' : navigator.userAgent.slice(0, 120),
   });
   writeStorage(TERMINAL_KEY, JSON.stringify({
     tenant_id: data.tenant_id, device_id: data.device_id, secret: data.secret, tenant_name: data.tenant_name,

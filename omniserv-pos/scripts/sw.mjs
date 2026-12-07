@@ -11,28 +11,34 @@ import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const dist = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../dist/', import.meta.url));
-const base = readFileSync(join(dist, 'index.html'), 'utf8').match(/src="([^"]*?)assets\//)?.[1] ?? '/';
-const SUELTOS = ['index.html', 'manifest.webmanifest', 'favicon-64.png', 'apple-touch-icon.png'];
+/** Genera dist/sw.js a partir del build (se exporta aparte de swSource para las pruebas). */
+export function generar(carpeta) {
+  const dist = carpeta ? resolve(carpeta) : fileURLToPath(new URL('../dist/', import.meta.url));
+  const base = readFileSync(join(dist, 'index.html'), 'utf8').match(/src="([^"]*?)assets\//)?.[1] ?? '/';
+  const SUELTOS = ['index.html', 'manifest.webmanifest', 'favicon-64.png', 'apple-touch-icon.png'];
 
-function archivos(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? archivos(join(dir, e.name)) : [join(dir, e.name)],
-  );
+  function archivos(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? archivos(join(dir, e.name)) : [join(dir, e.name)],
+    );
+  }
+
+  const relativos = archivos(dist)
+    .map((f) => relative(dist, f).replace(/\\/g, '/'))
+    .filter((u) => u.startsWith('assets/') || u.startsWith('icons/') || SUELTOS.includes(u))
+    .sort();
+  const precache = relativos.map((u) => base + u);
+
+  const hash = createHash('sha256');
+  for (const u of relativos) hash.update(base + u).update(readFileSync(join(dist, u)));
+  const version = hash.digest('hex').slice(0, 12);
+
+  writeFileSync(join(dist, 'sw.js'), swSource({ prefijo: 'omniserv-pos', version, precache, base }));
+  console.log(`Service worker listo: ${precache.length} archivos en ${base}, versión ${version}`);
 }
 
-const relativos = archivos(dist)
-  .map((f) => relative(dist, f).replace(/\\/g, '/'))
-  .filter((u) => u.startsWith('assets/') || u.startsWith('icons/') || SUELTOS.includes(u))
-  .sort();
-const precache = relativos.map((u) => base + u);
-
-const hash = createHash('sha256');
-for (const u of relativos) hash.update(base + u).update(readFileSync(join(dist, u)));
-const version = hash.digest('hex').slice(0, 12);
-
-writeFileSync(join(dist, 'sw.js'), swSource({ prefijo: 'omniserv-pos', version, precache, base }));
-console.log(`Service worker listo: ${precache.length} archivos en ${base}, versión ${version}`);
+// Solo al ejecutarlo (`node scripts/sw.mjs`), no al importarlo desde test/pwa.test.mjs.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) generar(process.argv[2]);
 
 export function swSource({ prefijo, version, precache, base = '/' }) {
   return `// Generado por scripts/sw.mjs: no editar a mano.

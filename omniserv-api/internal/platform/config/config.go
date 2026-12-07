@@ -31,6 +31,9 @@ type AppConfig struct {
 	Port   string
 	Host   string
 	Domain string
+	// ExtraOrigins: orígenes extra permitidos por CORS (CORS_EXTRA_ORIGINS, separados por
+	// coma), p. ej. la PWA publicada en GitHub Pages: https://usuario.github.io (PWA.8).
+	ExtraOrigins []string
 }
 
 type DatabaseConfig struct {
@@ -113,6 +116,7 @@ func Load() (*Config, error) {
 		Host:   getEnv("APP_HOST", "0.0.0.0"),
 		Domain: getEnv("APP_DOMAIN", "localhost"),
 	}
+	cfg.App.ExtraOrigins = ParseOrigins(getEnv("CORS_EXTRA_ORIGINS", ""))
 
 	dbUser := requireEnv("DB_USER")
 	dbPass := requireEnv("DB_PASSWORD")
@@ -311,4 +315,21 @@ func ParseIPOrCIDR(v string) (*net.IPNet, error) {
 		bits = 128
 	}
 	return &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)}, nil
+}
+
+// ParseOrigins lee una lista de orígenes separados por coma y descarta los que no sean un
+// origen exacto (esquema https + host, sin ruta, comodines ni credenciales). En CORS con
+// credenciales un comodín o un origen mal escrito abriría la API a cualquier sitio.
+func ParseOrigins(raw string) []string {
+	var out []string
+	for _, o := range strings.Split(raw, ",") {
+		o = strings.TrimRight(strings.TrimSpace(o), "/")
+		u, err := url.Parse(o)
+		if o == "" || err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
+			u.Path != "" || u.RawQuery != "" || u.Fragment != "" || strings.Contains(o, "*") {
+			continue
+		}
+		out = append(out, u.Scheme+"://"+strings.ToLower(u.Host))
+	}
+	return out
 }
