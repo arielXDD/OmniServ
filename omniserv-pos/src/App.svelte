@@ -27,6 +27,8 @@
   const loadTienda = () => import('./views/TiendaCliente.svelte');
   const loadSitio = () => import('./views/SitioWeb.svelte');
   import SectionSkeleton from './views/SectionSkeleton.svelte';
+  import Splash from './lib/Splash.svelte';
+  import BotonInstalar from './lib/BotonInstalar.svelte';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
@@ -206,7 +208,11 @@
     missing = false;
   }
 
+  // El splash (PWA.1) se ve al menos un momento aunque la sesión cargue muy rápido.
+  const esperaSplash = () => new Promise((r) => setTimeout(r, 700));
+
   onMount(async () => {
+    const splash = esperaSplash();
     if (NativePOS.isNative()) {
       await NativePOS.init();
     }
@@ -214,6 +220,7 @@
     const estado = await renovarSesion();
     if (estado === 'sin-red' && abrirSinRed()) {
       pendingOutbox = await WebOutbox.getPendingCount();
+      await splash;
       loading = false;
       return;
     }
@@ -221,6 +228,7 @@
     if (estado === 'rechazado') borrarFoto();
     user = getUser();
     if (user) await loadAll();
+    await splash;
     loading = false;
   });
 
@@ -811,7 +819,7 @@
 {#if missing}
   <NotFound onHome={goHome} />
 {:else if loading}
-  <SectionSkeleton kind="inicio" frame />
+  <Splash {negocio} />
 {:else if showStorefront}
   {#await loadTienda()}<SectionSkeleton kind="inicio" frame />{:then { default: TiendaCliente }}
     <TiendaCliente
@@ -832,6 +840,8 @@
           <p>Punto de venta y gestión · con OmniServ</p>
         </div>
       </div>
+      <!-- Home de la PWA (PWA.1, C6): instalar antes de entrar. -->
+      <div class="instalar-login"><BotonInstalar /></div>
       {#if PLANTILLA}
         <a class="btn-outline plan-link volver" href="/?demo">Ver la demostración de {PLANTILLA}</a>
       {/if}

@@ -239,6 +239,21 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 
 ---
 
+### PWA: Aplicación Web Progresiva del POS (rúbrica C1–C12)
+
+Producto de la materia de PWA: el POS (`omniserv-pos`) como PWA publicada en GitHub Pages, con la API (sincronización y push) y el servidor SSR en el servidor. Guía para el dueño del repositorio en `doc/pwa/PUBLICAR_PWA.md`.
+
+| ID | Tarea | Rúbrica | Estado |
+| -- | ----- | ------- | ------ |
+| PWA.1 | Splash propio con el color del manifiesto y botón "Instalar app" (`beforeinstallprompt`, instrucciones en iPhone) en el inicio de sesión y en Inicio | C2, C6 | 🔧 |
+| PWA.2 | Cola de ventas sin internet en IndexedDB (migra la de localStorage) y Background Sync (`sync` en el service worker) sin duplicados | C7, C8 | ❌ |
+| PWA.3 | Network First para datos de la API de solo lectura (catálogo, sitio público) y borrado de esa caché al cerrar sesión | C4 | ❌ |
+| PWA.4 | Aviso "Hay una versión nueva" (sin `skipWaiting` automático) | C9 | ❌ |
+| PWA.5 | Escanear código con la cámara (`BarcodeDetector`) y alternativa escrita si se niega el permiso | C11 | ❌ |
+| PWA.6 | Ficha pública del negocio renderizada en el servidor (Svelte SSR) e hidratada en el navegador | C5 | ❌ |
+| PWA.7 | Notificaciones push (VAPID, RFC 8291) con título y texto del proyecto: prueba desde Ajustes y aviso de nueva solicitud del sitio | C10 | ❌ |
+| PWA.8 | Workflow de GitHub Pages, pruebas automáticas de la PWA y guía de publicación | C12 | ❌ |
+
 ## 5. Correcciones al documento `doc/estado-implementacion.md`
 
 La auditoría encontró que varias casillas marcadas como ✅ en ese documento no se cumplen en el código. Mientras la reconstrucción avanza, **este documento es la referencia del estado real**.
@@ -1680,6 +1695,19 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - La APK no se recompiló (ver D.14): la guía nueva del teléfono queda en el código para el equipo de Android.
 
 **Commit:** `docs(pos,mobile): manuales de usuario con el flujo de clave y PIN (D.40)`
+
+### 2026-12-07 — PWA completa del POS para la rúbrica C1–C12
+
+**Plan de la sesión**
+- PWA.1 a PWA.8 en orden, un commit por tarea, en la rama `feat/pwa-completa` (el usuario no es dueño del repositorio: el dueño fusiona y activa GitHub Pages).
+
+**Hecho**
+- (en curso)
+
+**Pendiente / notas**
+- (en curso)
+
+**Commit:** (en curso)
 
 ## 7. Cómo verificar cada fase
 

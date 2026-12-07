@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Overview, Appointment, Shift, Tab } from '../lib/types';
   import { money, timeHm, payLabel, payClass, apptClass } from '../lib/format';
+  import BotonInstalar from '../lib/BotonInstalar.svelte';
 
   // conAgenda: el plan incluye agenda (D.36: sin ella no se muestran citas en "Hoy").
   let { overview, appointments, shift, conAgenda = true, onGoto, onOpenShift }: {
@@ -33,6 +34,8 @@
 </script>
 
 <div class="page ops">
+  <!-- Home de la PWA (PWA.1, C6): instalar la app desde la pantalla de inicio del negocio. -->
+  <div class="instalar-home"><BotonInstalar compacto /></div>
   <section class="gate" class:ok={!!shift} class:blocked={!shift}>
     <div>
       <p class="kicker">{shift ? 'Listo para cobrar' : 'Caja cerrada'}</p>
@@ -169,6 +172,8 @@
 </div>
 
 <style>
+  .instalar-home { display: flex; justify-content: flex-end; }
+  .instalar-home:empty { display: none; }
   .ops { gap: 22px; }
   .gate {
     display: flex;
