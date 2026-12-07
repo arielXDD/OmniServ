@@ -4,7 +4,8 @@
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
     LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy, PackagePlus,
   } from 'lucide-svelte';
-  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, enrollThisDevice, sessionHasDevice } from './lib/api';
+  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, renovarSesion, enrollThisDevice, sessionHasDevice, getDeviceId } from './lib/api';
+  import { guardarFoto, leerFoto, borrarFoto, fechaFoto } from './lib/sinConexion';
   import type { LoginResponse, MFASetup } from './lib/types';
   import { NativePOS } from './lib/native';
   import { WebOutbox, isNetworkError } from './lib/outbox';
@@ -31,14 +32,16 @@
   let tab = $state<Tab>('inicio');
   let showStorefront = $state(false);
   // Plantillas y "Arma tu plan" viven en omniserv-web, aparte del POS.
-  const WEB_URL = import.meta.env.VITE_WEB_URL || 'http://localhost:5173';
+  // Sitio público. Con VITE_WEB_URL=/ (modo presentación, D.30) web y POS comparten dirección.
+  const WEB_URL = (import.meta.env.VITE_WEB_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const WEB_INICIO = WEB_URL || '/';
   let toast = $state<{ msg: string; type: 'success' | 'error' } | null>(null);
   let loading = $state(true);
   let dataReady = $state(false);
 
   // En el .exe de una plantilla (D.24) el POS vive en /negocio/ (Vite `base`); en el resto, en /.
   const BASE = import.meta.env.BASE_URL;
-  /** Plantilla del .exe ("OmniServ Salón"…): muestra "Volver a la plantilla". Vacío en el navegador. */
+  /** Plantilla del .exe ("OmniServ Salón"…): el .exe abre aquí (D.29) y ofrece "Ver la demostración" de la plantilla. Vacío en el navegador. */
   const PLANTILLA = import.meta.env.VITE_PLANTILLA_NOMBRE || '';
   function isAppPath(path: string) {
     const rel = path.startsWith(BASE) ? path.slice(BASE.length - 1) : path;
@@ -48,6 +51,8 @@
   let missing = $state(!isAppPath(location.pathname));
 
   let pendingOutbox = $state(0);
+  /** D.20: abierto sin internet con los datos guardados de la última vez (fecha ISO), o ''. */
+  let sinRed = $state('');
 
 
   let catalog = $state<CatalogItem[]>([]);
@@ -99,12 +104,15 @@
 
   async function loadAll() {
     if (!getUser() && !user) return;
+    // Si alguna lectura falla por falta de red, no se sobrescribe la copia sin conexión (D.20).
+    let faltoRed = false;
     const wrap = async <T,>(p: Promise<T>, fallback: T): Promise<T> => {
-      try { return await p; } catch { return fallback; }
+      try { return await p; } catch (err) { if (isNetworkError(err)) faltoRed = true; return fallback; }
     };
     try {
       shift = await api<Shift>('/pos/shifts/current');
-    } catch {
+    } catch (err) {
+      if (isNetworkError(err)) faltoRed = true;
       shift = null;
     }
     const cat = await wrap(api<{ items: CatalogItem[] }>('/sync/catalog'), { items: [] });
@@ -133,6 +141,40 @@
     tenant = await wrap(api<TenantSettings>('/tenant'), null);
     if (tenant && user) user = { ...user, modules: tenant.modules };
     dataReady = true;
+    if (!faltoRed && user) guardarFoto<DatosSinRed>(user, { tenant, shift, catalog, customers, appointments, inventory });
+  }
+
+  type DatosSinRed = { tenant: TenantSettings | null; shift: Shift | null; catalog: CatalogItem[]; customers: Customer[]; appointments: Appointment[]; inventory: InventoryRow[] };
+
+  /** D.20: sin internet, abre con la última copia del negocio. Devuelve false si no hay copia. */
+  function abrirSinRed(): boolean {
+    const f = leerFoto<DatosSinRed>();
+    if (!f) return false;
+    ({ tenant, shift, catalog, customers, appointments, inventory } = f.datos);
+    user = f.user;
+    sinRed = f.guardada;
+    dataReady = true;
+    tab = 'pos';
+    return true;
+  }
+
+  /** Al volver el internet: renueva la sesión, envía las ventas guardadas y recarga. */
+  async function reconectar() {
+    if (!sinRed) return;
+    const estado = await renovarSesion();
+    if (estado === 'sin-red') return;
+    sinRed = '';
+    if (estado === 'rechazado') {
+      user = null;
+      borrarFoto();
+      notify('Volvió el internet, pero tu sesión venció: inicia sesión. Las ventas guardadas se enviarán después.', 'error');
+      return;
+    }
+    user = getUser();
+    pendingOutbox = await WebOutbox.getPendingCount();
+    if (pendingOutbox > 0) await syncOutboxQueue();
+    else await loadAll();
+    notify('Volvió el internet: datos al día.');
   }
 
   function goHome() {
@@ -144,15 +186,15 @@
     if (NativePOS.isNative()) {
       await NativePOS.init();
     }
-    const restored = await tryRefresh();
-    if (restored) {
-      // refresh no devuelve user; el access token basta para cargar datos
-      const u = getUser();
-      if (!u) {
-        // claims no están en memoria; login fresco si no hay user
-        // no hay /me — el usuario debe entrar de nuevo si no hay sesión completa
-      }
+    window.addEventListener('online', reconectar);
+    const estado = await renovarSesion();
+    if (estado === 'sin-red' && abrirSinRed()) {
+      pendingOutbox = await WebOutbox.getPendingCount();
+      loading = false;
+      return;
     }
+    // Sesión rechazada (vencida o cerrada en otro lado): la copia ya no vale.
+    if (estado === 'rechazado') borrarFoto();
     user = getUser();
     if (user) await loadAll();
     loading = false;
@@ -217,7 +259,10 @@
   }
 
   async function onLogout() {
-    await logout();
+    // Sin internet el servidor no se entera, pero la sesión local se cierra igual.
+    try { await logout(); } catch { /* sin red */ }
+    borrarFoto();
+    sinRed = '';
     user = null;
     cart = [];
     shift = null;
@@ -312,7 +357,7 @@
           await WebOutbox.enqueue('sale.create', salePayload);
           pendingOutbox = await WebOutbox.getPendingCount();
           notify(
-            sessionHasDevice()
+            sessionHasDevice() || getDeviceId()
               ? 'Sin conexión: venta guardada en esta terminal; se enviará al sincronizar'
               : 'Sin conexión: venta guardada. Vincula esta terminal en Ajustes para poder enviarla',
             'success',
@@ -569,6 +614,16 @@
     }
   }
 
+  /** Vincular esta terminal en un paso (dueño o administrador): genera el código y lo usa aquí mismo. */
+  async function enrollThisQuick(name: string) {
+    try {
+      const res = await api<{ pairing_code: string }>('/auth/devices/pairing', 'POST', { name, type: 'pos' });
+      await enrollThis(res.pairing_code, name);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'No se pudo vincular la terminal', 'error');
+    }
+  }
+
   // M1.8: desvincular un dispositivo. La app del teléfono borra sus datos al siguiente contacto.
   async function revokeDevice(id: string, reason: string) {
     try {
@@ -630,7 +685,7 @@
         </div>
       </div>
       {#if PLANTILLA}
-        <a class="btn-outline plan-link volver" href="/">← Volver a {PLANTILLA}</a>
+        <a class="btn-outline plan-link volver" href="/?demo">Ver la demostración de {PLANTILLA}</a>
       {/if}
       {#if mfaStep === 'none'}
         <form onsubmit={onLogin}>
@@ -671,7 +726,7 @@
       {/if}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <a class="btn-outline plan-link" style="flex:1" href="{WEB_URL}/?plan">Arma tu plan</a>
-        <a class="btn-outline plan-link" style="flex:1" href={WEB_URL}>Ver Plantillas 🎨</a>
+        <a class="btn-outline plan-link" style="flex:1" href={WEB_INICIO}>Ver Plantillas 🎨</a>
       </div>
     </div>
   </div>
@@ -717,12 +772,12 @@
       </div>
       <div class="side-foot">
         {#if PLANTILLA}
-          <a class="nav-item" href="/" style="color:var(--text-main);font-weight:600;margin-bottom:4px">← Volver a {PLANTILLA}</a>
+          <a class="nav-item" href="/?demo" style="color:var(--text-main);font-weight:600;margin-bottom:4px">Ver la demostración</a>
         {/if}
         <a class="nav-item" href="{WEB_URL}/?plan" target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sliders size={15} /> Arma tu plan / Contratar 📋
         </a>
-        <a class="nav-item" href={WEB_URL} target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
+        <a class="nav-item" href={WEB_INICIO} target="_blank" rel="noopener" style="color:var(--text-main);font-weight:600;margin-bottom:4px">
           <Sparkles size={15} /> Plantillas y Portales 🎨
         </a>
         <button class="nav-item" onclick={() => (showStorefront = true)} style="color:var(--text-main);font-weight:600;margin-bottom:6px">
@@ -742,6 +797,12 @@
 
     </aside>
     <main>
+      {#if sinRed}
+        <div class="sin-red" role="status">
+          <strong>Sin conexión</strong>
+          <span>Trabajas con los datos guardados el {fechaFoto(sinRed).replace(/\.$/, '')}. Las ventas se guardan en este equipo y se envían solas al volver el internet{pendingOutbox ? ` (${pendingOutbox} pendientes)` : ''}.</span>
+        </div>
+      {/if}
       {#if tab !== 'pos'}
         <header>
           <div>
@@ -799,7 +860,7 @@
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
-          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} onEnrollThis={enrollThis} />
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} onEnrollThis={enrollThis} onEnrollQuick={enrollThisQuick} />
         {:else if tab === 'sitio'}
           {#await loadSitio() then { default: SitioWeb }}<SitioWeb webUrl={WEB_URL} />{/await}
         {:else if tab === 'tienda'}
@@ -953,4 +1014,21 @@
   .hdr-actions { display: flex; align-items: center; gap: 12px; }
   .body { flex: 1; overflow: hidden; }
   .toast { position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff; padding: 11px 16px; font-size: 13px; font-weight: 600; border-radius: 2px; z-index: 20; }
+  /* Celular (PWA en /negocio/): el menú lateral pasa a una barra superior que se desliza
+     de lado y el contenido usa todo el ancho. */
+  @media (max-width: 760px) {
+    .shell { flex-direction: column; height: 100dvh; }
+    aside { width: 100%; flex: none; justify-content: flex-start; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-right: none; border-bottom: 1px solid var(--divider-subtle); }
+    aside > div:first-child { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .brand-side { flex: none; padding: 0 8px 0 0; border-bottom: none; }
+    .brand-side h1 { font-size: 15px; }
+    .nav-label, .store { display: none; }
+    nav, .side-foot { flex-direction: row; flex: none; margin-top: 0; gap: 4px; }
+    .side-foot { overflow-x: auto; padding-top: 6px; scrollbar-width: none; }
+    aside :global(.nav-item) { white-space: nowrap; width: auto; margin-bottom: 0 !important; }
+    header { height: auto; min-height: 52px; padding: 8px 14px; gap: 8px; }
+    .toast { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  }
+  .sin-red { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: #fff4e5; color: #8a4b00; font-size: 13px; border: 1px solid #f3d2a2; }
+  .sin-red strong { font-weight: 800; }
 </style>

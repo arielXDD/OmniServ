@@ -87,6 +87,12 @@ async function start() {
   // En el .exe de una plantilla (D.24) la web se compila con VITE_APP_FIJA=<plantilla>: abre
   // siempre esa app, sin galería.
   const appId = import.meta.env.VITE_APP_FIJA || new URLSearchParams(location.search).get('app');
+  // D.29: el .exe es el POS del negocio del cliente: abre su negocio (o su inicio de sesión) en
+  // /negocio/. La demostración de la plantilla queda en /?demo ("Ver la demostración").
+  if (import.meta.env.VITE_APP_FIJA && enEscritorio() && isHome && !new URLSearchParams(location.search).has('demo')) {
+    location.replace('/negocio/');
+    return;
+  }
   if (isHome && appId && (appIds as string[]).includes(appId)) {
     instalable(appId as AppId);
     const { default: AppMovil } = await import('./apps/AppMovil.svelte');

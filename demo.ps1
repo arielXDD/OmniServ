@@ -6,9 +6,14 @@
 #   .\demo.ps1 -Apk     además compila el APK de demostración (descargas\omniserv-demo.apk)
 #   .\demo.ps1 -Tunel   además abre un túnel HTTPS público (cloudflared) a la API, por si
 #                       la red del lugar no deja que los equipos se vean entre sí
+#   .\demo.ps1 -Presentacion
+#                       en lugar de los servidores de desarrollo compila la web y el POS como en
+#                       producción y los sirve en una sola dirección (http://localhost:5173):
+#                       sitio en /, POS instalable en /negocio/, .exe en /descargas. Con -Tunel
+#                       el túnel apunta a esa dirección, para abrirla en el celular por HTTPS.
 #
 # Ver doc/demo-en-vivo.md. No usar para clientes reales: es solo para presentar.
-param([switch]$Apk, [switch]$Tunel)
+param([switch]$Apk, [switch]$Tunel, [switch]$Presentacion)
 # Sin 'Stop': en PowerShell 5.1 convierte la salida de error de docker en excepción; se revisa $LASTEXITCODE.
 $root = $PSScriptRoot
 
@@ -37,8 +42,18 @@ if ($LASTEXITCODE -ne 0) { throw 'docker compose falló.' }
 
 # 2. API, web pública y POS, cada uno en su ventana (ciérralas para apagar la demo)
 if (-not (Wait-Url 'http://localhost:8080/health' 1)) { Start-Window 'OmniServ API' 'omniserv-api' 'go run ./cmd/api' }
-if (-not (Wait-Url 'http://localhost:5173' 1)) { Start-Window 'OmniServ Web' 'omniserv-web' 'pnpm dev --host' }
-if (-not (Wait-Url 'http://localhost:5174' 1)) { Start-Window 'OmniServ POS' 'omniserv-pos' 'pnpm dev --host' }
+if ($Presentacion) {
+  # D.30: una sola dirección como en producción (requiere cerrar antes cualquier "pnpm dev" en 5173).
+  Push-Location (Join-Path $root 'omniserv-web')
+  try {
+    node scripts/presentacion.mjs
+    if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación del modo presentación.' }
+  } finally { Pop-Location }
+  if (-not (Wait-Url 'http://localhost:5173' 1)) { Start-Window 'OmniServ Presentacion' 'omniserv-web' 'pnpm preview --host' }
+} else {
+  if (-not (Wait-Url 'http://localhost:5173' 1)) { Start-Window 'OmniServ Web' 'omniserv-web' 'pnpm dev --host' }
+  if (-not (Wait-Url 'http://localhost:5174' 1)) { Start-Window 'OmniServ POS' 'omniserv-pos' 'pnpm dev --host' }
+}
 
 Write-Host 'Esperando a la API...'
 if (-not (Wait-Url 'http://localhost:8080/health' 120)) { throw 'La API no respondió en 2 minutos: revisa la ventana "OmniServ API".' }
@@ -64,7 +79,8 @@ if (Test-Path $adb) {
 # 5. Túnel HTTPS opcional (dirección nueva en cada arranque)
 if ($Tunel) {
   if (Get-Command cloudflared -ErrorAction SilentlyContinue) {
-    Start-Window 'OmniServ Tunel' '.' 'cloudflared tunnel --url http://localhost:8080'
+    $destino = if ($Presentacion) { 'http://localhost:5173' } else { 'http://localhost:8080' }
+    Start-Window 'OmniServ Tunel' '.' "cloudflared tunnel --url $destino"
     Write-Host 'Túnel abierto: copia la dirección https://....trycloudflare.com de la ventana "OmniServ Tunel".'
   } else {
     Write-Host 'Falta cloudflared. Instálalo con: winget install --id Cloudflare.cloudflared' -ForegroundColor Yellow
@@ -86,7 +102,11 @@ if (-not (Get-NetFirewallRule -DisplayName 'OmniServ demo' -ErrorAction Silently
 Write-Host ''
 Write-Host '=== OmniServ listo para la demostración ===' -ForegroundColor Green
 Write-Host "  Web pública : http://localhost:5173   (otros equipos: http://${ip}:5173)"
-Write-Host "  POS / panel : http://localhost:5174   (otros equipos: http://${ip}:5174)"
+if ($Presentacion) {
+  Write-Host "  POS / panel : http://localhost:5173/negocio/   (otros equipos: http://${ip}:5173/negocio/)"
+} else {
+  Write-Host "  POS / panel : http://localhost:5174   (otros equipos: http://${ip}:5174)"
+}
 if ($usb) { Write-Host '  App móvil   : celular por USB listo, déjalo en http://localhost:8080' -ForegroundColor Green }
 Write-Host "  App por Wi-Fi: toca la dirección subrayada (localhost:8080) y escribe  ${ip}:8080"
 Write-Host '  Usuario demo: admin@demo.com / OmniServ2026!'

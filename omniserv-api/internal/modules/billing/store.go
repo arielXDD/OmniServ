@@ -56,6 +56,7 @@ type ProvisionInput struct {
 	CodeHint     string
 	Template     string
 	Modules      []string
+	WebModules   []string // solo para tenants.modules (ver Quote.WebModules)
 	Plan         string
 	Secret       []byte
 }

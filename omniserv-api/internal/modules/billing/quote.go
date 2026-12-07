@@ -75,7 +75,10 @@ type Quote struct {
 	DueCents    int
 	TenantPlan  string
 	CoreModules []string
-	Template    string
+	// WebModules son funciones solo del negocio (sitio y tienda en línea): van a
+	// tenants.modules pero no al código de activación de la app móvil.
+	WebModules []string
+	Template   string
 }
 
 func roundHalfUp(v float64) int {
@@ -158,6 +161,7 @@ func buildQuote(in QuoteInput) (Quote, bool) {
 		DueCents:    due,
 		TenantPlan:  tier.tenantPlan,
 		CoreModules: coreModules(seen),
+		WebModules:  webModules(seen),
 		Template:    template,
 	}, true
 }
@@ -184,4 +188,13 @@ func coreModules(selected map[string]struct{}) []string {
 		}
 	}
 	return out
+}
+
+// webModules: el escaparate (sitio del negocio y tienda en línea, módulo "escaparate")
+// se cobra en el plan y activa el editor del sitio en el POS (/site).
+func webModules(selected map[string]struct{}) []string {
+	if _, ok := selected["escaparate"]; ok {
+		return []string{"escaparate"}
+	}
+	return nil
 }

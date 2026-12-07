@@ -77,4 +77,26 @@ func TestCoreModules(t *testing.T) {
 			t.Fatalf("módulos %v", q.CoreModules)
 		}
 	}
+	if len(q.WebModules) != 0 {
+		t.Fatalf("sin escaparate no hay módulos web: %v", q.WebModules)
+	}
+}
+
+// El escaparate pagado activa el sitio del negocio, pero no entra al código móvil.
+func TestWebModulesEscaparate(t *testing.T) {
+	q, ok := buildQuote(QuoteInput{
+		Billing: "monthly", ScaleTier: "alacarta", Users: 1, Branches: 1,
+		ServiceIDs: []string{"caja", "escaparate"},
+	})
+	if !ok {
+		t.Fatal("cotización rechazada")
+	}
+	if len(q.WebModules) != 1 || q.WebModules[0] != "escaparate" {
+		t.Fatalf("módulos web %v", q.WebModules)
+	}
+	for _, m := range q.CoreModules {
+		if m == "escaparate" {
+			t.Fatalf("el escaparate no va al código de activación: %v", q.CoreModules)
+		}
+	}
 }

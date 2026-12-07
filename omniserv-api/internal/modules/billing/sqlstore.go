@@ -86,6 +86,23 @@ func (s *SQLStore) Provision(ctx context.Context, in ProvisionInput) (string, bo
 		}
 		return "", false, err
 	}
+	// Las funciones web del plan (escaparate) se suman al negocio; el código de
+	// activación conserva solo los módulos de la app móvil. Idempotente: un webhook
+	// repetido no duplica nada.
+	if len(in.WebModules) > 0 {
+		err = s.db.WithTenant(ctx, tenantID, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `
+				UPDATE tenants SET modules = ARRAY(
+					SELECT DISTINCT m FROM unnest(modules || $2::text[]) AS m ORDER BY m
+				)
+				WHERE id = $1 AND NOT (modules @> $2::text[])
+			`, tenantID, in.WebModules)
+			return err
+		})
+		if err != nil {
+			return "", false, err
+		}
+	}
 	return tenantID, created, nil
 }
 

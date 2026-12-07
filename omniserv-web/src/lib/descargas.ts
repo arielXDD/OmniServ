@@ -66,7 +66,8 @@ export function androidUrlFor(templateId?: string): string {
 // por plantilla (OmniServ-<app>-setup.exe) en descargas/windows/. Con
 // VITE_WINDOWS_PLANTILLAS_URL=/descargas/windows cada plantilla descarga el suyo. No hay
 // instalador general: sin esa variable la web dice "En preparación".
-const windowsPlantillasUrl: string = (import.meta.env.VITE_WINDOWS_PLANTILLAS_URL || '').replace(/\/+$/, '');
+// En la PC (pnpm dev) el servidor sirve ../descargas igual que Caddy (D.28, vite.config.ts).
+const windowsPlantillasUrl: string = (import.meta.env.VITE_WINDOWS_PLANTILLAS_URL || (import.meta.env.DEV ? '/descargas/windows' : '')).replace(/\/+$/, '');
 
 /** Hay un .exe por plantilla publicado. */
 export const windowsPorPlantilla = Boolean(windowsPlantillasUrl);

@@ -337,7 +337,7 @@ func (p *Platform) handleUpdate(c *echo.Context) error {
 			newStatus = *req.Status
 		}
 		if req.Plan != nil {
-			newPlan, newModules = quote.TenantPlan, quote.CoreModules
+			newPlan, newModules = quote.TenantPlan, append(append([]string{}, quote.CoreModules...), quote.WebModules...)
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO tenant_settings (tenant_id, branding) VALUES ($1, $2)
 				ON CONFLICT (tenant_id) DO UPDATE SET branding = tenant_settings.branding || EXCLUDED.branding

@@ -18,8 +18,10 @@
 
   const kindLabel: Record<string, string> = { contacto: 'Contacto', pedido: 'Pedido', apartado: 'Apartado', cotizacion: 'Cotización', reserva: 'Reserva' };
   const shown = $derived(filter === 'nueva' ? reqs.filter((r) => r.status === 'nueva') : reqs);
-  const siteUrl = $derived(slug ? `${webUrl}/?sitio=${slug}` : '');
-  const editorUrl = $derived(`${webUrl}/?editor=blanco`);
+  // Con la web en el mismo dominio (modo presentación, webUrl vacío) se muestra la dirección completa.
+  const webBase = webUrl || location.origin;
+  const siteUrl = $derived(slug ? `${webBase}/?sitio=${slug}` : '');
+  const editorUrl = `${webBase}/?editor=blanco`;
   const when = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const detail = (p: Record<string, unknown>) => {
     const parts: string[] = [];

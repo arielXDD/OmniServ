@@ -99,6 +99,9 @@
     <div class="tpls">{#each negocio as t (t.id)}{@render card(t)}{/each}</div>
   {/if}
   <h3>Para tus clientes</h3>
+  {#if serviceIds.includes('escaparate')}
+    <p class="muted">Tu sitio y tu tienda en línea se editan y se publican en <a href={posUrl} target="_blank" rel="noopener">tu negocio</a>, sección "Sitio web". Estas plantillas muestran cómo se ven.</p>
+  {/if}
   {#if consumidor.length === 0}
     <p class="empty">Este plan no cubre una plantilla de consumidor.</p>
   {:else}

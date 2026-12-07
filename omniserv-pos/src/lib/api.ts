@@ -123,19 +123,33 @@ export async function api<T>(
 }
 
 export async function tryRefresh(): Promise<boolean> {
+  return (await renovarSesion()) === 'ok';
+}
+
+/**
+ * Renueva la sesión y dice por qué no se pudo (D.20): 'sin-red' (no hubo respuesta: el POS
+ * puede abrir con los datos guardados) o 'rechazado' (no hay sesión o el servidor la negó).
+ */
+export async function renovarSesion(): Promise<'ok' | 'sin-red' | 'rechazado'> {
+  const stored = TERMINAL ? readStorage(REFRESH_KEY) : '';
+  if (TERMINAL && !stored) return 'rechazado';
+  let data: Response;
   try {
-    const stored = TERMINAL ? readStorage(REFRESH_KEY) : '';
-    if (TERMINAL && !stored) return false;
-    const data = await fetch(`${API}/auth/refresh`, {
+    data = await fetch(`${API}/auth/refresh`, {
       method: 'POST',
       credentials: CREDENTIALS,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(TERMINAL ? { refresh_token: stored } : {}),
     });
+  } catch {
+    return 'sin-red';
+  }
+  try {
     if (!data.ok) {
       // Refresh rechazado (revocado, expirado o reusado): no reintentar con el mismo.
       if (data.status === 401) storeRefresh('');
-      return false;
+      // Caddy sin la API detrás (502/503/504) también cuenta como "sin red".
+      return data.status >= 502 && data.status <= 504 ? 'sin-red' : 'rechazado';
     }
     const json = (await data.json()) as { access_token: string; refresh_token?: string };
     accessToken = json.access_token;
@@ -145,10 +159,15 @@ export async function tryRefresh(): Promise<boolean> {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (me.ok) currentUser = (await me.json()) as User;
-    return currentUser !== null;
+    return currentUser !== null ? 'ok' : 'rechazado';
   } catch {
-    return false;
+    return 'sin-red';
   }
+}
+
+/** ¿Hay una sesión que se pueda renovar? En el .exe, el refresh guardado; en la web, la cookie (no se ve). */
+export function haySesionGuardada(): boolean {
+  return TERMINAL ? Boolean(readStorage(REFRESH_KEY)) : true;
 }
 
 /**

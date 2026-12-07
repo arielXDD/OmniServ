@@ -3,13 +3,17 @@
 // así la PWA abre sin internet. La versión es el hash de esos archivos:
 // cada build distinto instala una caché nueva y borra la anterior.
 // Mismo esquema que omniserv-web/scripts/sw.mjs.
+//
+// Uso: node scripts/sw.mjs [carpeta]   (por defecto dist/). La ruta base (/ en producción,
+// /negocio/ en el modo presentación, D.30) se lee del index.html compilado.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const SUELTOS = ['/index.html', '/manifest.webmanifest', '/favicon-64.png', '/apple-touch-icon.png'];
+const dist = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../dist/', import.meta.url));
+const base = readFileSync(join(dist, 'index.html'), 'utf8').match(/src="([^"]*?)assets\//)?.[1] ?? '/';
+const SUELTOS = ['index.html', 'manifest.webmanifest', 'favicon-64.png', 'apple-touch-icon.png'];
 
 function archivos(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -17,23 +21,25 @@ function archivos(dir) {
   );
 }
 
-const precache = archivos(dist)
-  .map((f) => '/' + relative(dist, f).replace(/\\/g, '/'))
-  .filter((u) => u.startsWith('/assets/') || u.startsWith('/icons/') || SUELTOS.includes(u))
+const relativos = archivos(dist)
+  .map((f) => relative(dist, f).replace(/\\/g, '/'))
+  .filter((u) => u.startsWith('assets/') || u.startsWith('icons/') || SUELTOS.includes(u))
   .sort();
+const precache = relativos.map((u) => base + u);
 
 const hash = createHash('sha256');
-for (const u of precache) hash.update(u).update(readFileSync(join(dist, u)));
+for (const u of relativos) hash.update(base + u).update(readFileSync(join(dist, u)));
 const version = hash.digest('hex').slice(0, 12);
 
-writeFileSync(join(dist, 'sw.js'), swSource({ prefijo: 'omniserv-pos', version, precache }));
-console.log(`Service worker listo: ${precache.length} archivos, versión ${version}`);
+writeFileSync(join(dist, 'sw.js'), swSource({ prefijo: 'omniserv-pos', version, precache, base }));
+console.log(`Service worker listo: ${precache.length} archivos en ${base}, versión ${version}`);
 
-export function swSource({ prefijo, version, precache }) {
+export function swSource({ prefijo, version, precache, base = '/' }) {
   return `// Generado por scripts/sw.mjs: no editar a mano.
 const CACHE = '${prefijo}-${version}';
 const RUNTIME = '${prefijo}-runtime';
 const PRECACHE = ${JSON.stringify(precache)};
+const BASE = '${base}';
 const FUENTES = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
@@ -76,10 +82,10 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/health') return;
   if (req.mode === 'navigate') {
     // Páginas: primero la red (siempre la versión publicada); sin red, la página guardada.
-    e.respondWith(fetch(req).catch(async () => (await caches.match(req, { ignoreSearch: true })) || caches.match('/index.html')));
+    e.respondWith(fetch(req).catch(async () => (await caches.match(req, { ignoreSearch: true })) || caches.match(BASE + 'index.html')));
     return;
   }
-  if (url.pathname.startsWith('/assets/')) { e.respondWith(cacheFirst(req)); return; }
+  if (url.pathname.startsWith(BASE + 'assets/')) { e.respondWith(cacheFirst(req)); return; }
   e.respondWith(staleWhileRevalidate(req));
 });
 `;

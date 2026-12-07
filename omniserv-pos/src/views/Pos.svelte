@@ -371,5 +371,13 @@
     height: 48px;
     font-size: 16px;
   }
+  /* Celular: productos arriba y ticket abajo, cada uno con su propio desplazamiento. */
+  @media (max-width: 760px) {
+    .pos { flex-direction: column; }
+    .floor { padding: 12px; }
+    .toolbar { flex-wrap: wrap; }
+    .toolbar input { flex-basis: 100%; }
+    .ticket { width: 100%; max-height: 58%; border-left: none; border-top: 2px solid #0f172a; }
+  }
 </style>
 

@@ -315,7 +315,7 @@ func (s *Service) provision(ctx context.Context, orderID, paymentID string, amou
 	_, created, err := s.store.Provision(ctx, ProvisionInput{
 		OrderID: orderID, PaymentID: paymentID, AmountCents: amountCents,
 		PasswordHash: string(hash), CodeHash: codeHash, CodeHint: hint,
-		Template: quote.Template, Modules: quote.CoreModules, Plan: quote.TenantPlan, Secret: blob,
+		Template: quote.Template, Modules: quote.CoreModules, WebModules: quote.WebModules, Plan: quote.TenantPlan, Secret: blob,
 	})
 	if err != nil {
 		if errors.Is(err, errAmountMismatch) {

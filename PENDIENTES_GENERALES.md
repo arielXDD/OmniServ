@@ -100,7 +100,7 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.17: guardar la base SQLite de la app de escritorio en su carpeta de datos, no en el directorio de trabajo.
 - [x] D.18: PWA sin internet de las apps por plantilla (manifest, íconos y service worker).
 - [x] D.19: el POS web instalado abre sin internet y avisa que para entrar necesita conexión.
-- [ ] D.20: decidir cómo abrir sesión en el POS sin internet (por ejemplo, con PIN en una terminal vinculada) y guardar catálogo y turno en el dispositivo.
+- [x] D.20: el POS abre sin internet con la última sesión y los datos guardados, vende a la cola y sincroniza al volver la red (cerrar sesión borra la copia).
 - [x] D.21: manual de usuario dentro del POS (Ayuda y manual) y en PDF.
 - [x] D.22: QR de transferencia con varias cuentas editables en las apps por plantilla que cobran (Salón, Restaurante, Mostrador).
 - [x] D.23: "Más funciones" en el POS de Windows y web (agregar y quitar funciones con su precio).
@@ -108,6 +108,13 @@ Sin esto no se puede entregar a clientes. Todo lo demás de la salida a producci
 - [x] D.25: sin app "OmniServ POS" general: cada cliente descarga la app de su plantilla (el plan armado a mano, la más cercana) y el POS lleva el nombre del negocio.
 - [x] D.26: diseño de las apps por plantilla en la computadora (barra lateral, ventanas centradas, ticket a la vista en Mostrador).
 - [ ] D.27: PWA en iPhone y iPad (ícono, etiquetas de Safari y márgenes seguros); falta probarla en un iPhone real.
+- [x] D.28: la web de la PC sirve `descargas/` en `/descargas`, como Caddy en producción.
+- [ ] D.29: el `.exe` abre directo el negocio (con demostración como opción); falta abrir uno instalado.
+- [x] D.30: modo presentación (`demo.ps1 -Presentacion`, con `-Tunel` para el celular por HTTPS).
+- [x] D.31: el escaparate pagado se activa al contratar (antes el cliente no podía publicar su sitio).
+- [x] D.32: POS legible en el celular (barra superior y ticket abajo).
+- [ ] D.33: decidir si el precio del catálogo incluye IVA y unificar cálculo, ticket y tienda (hoy $199 se cobra $230.84).
+- [ ] D.34: folio del ticket consecutivo por negocio (hoy es global).
 - [ ] D.5: firma de código del instalador de Windows y actualización automática (`tauri-plugin-updater` con su llave).
 - [ ] D.7: activación por QR o enlace (`omniserv://activar?codigo=…`) en la pantalla final del pago y en el correo de bienvenida.
 - [ ] D.8: página pública de "Descargas" y guía "Primeros pasos" por plan.
