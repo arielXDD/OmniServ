@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { ActivationCode, Device, PaymentAccount, Staff, TenantSettings } from '../lib/types';
-  import { api, getDeviceId, sessionHasDevice } from '../lib/api';
+  import { api, getDeviceId, sessionHasDevice, pedirCodigo, contrasenaConCodigo } from '../lib/api';
   import QRCode from 'qrcode';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
 
   let {
-    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin, onEnrollThis, onEnrollQuick,
+    devices, lastCode, staff, tenant, onPair, onRevokeDevice, onSaveTenant, onCreateUser, onPatchUser, onSetPin, onEnrollThis, onEnrollQuick, miCorreo = '', onPasswordChanged,
   }: {
     devices: Device[];
     lastCode: string | null;
@@ -22,7 +22,47 @@
     onEnrollThis: (code: string, name: string) => Promise<void>;
     /** Genera el código y vincula en un paso (dueño o administrador). */
     onEnrollQuick: (name: string) => Promise<void>;
+    /** Correo con el que se entró (si se conoce), para "Cambiar mi contraseña". */
+    miCorreo?: string;
+    /** Tras cambiar la contraseña las sesiones se cierran: hay que volver a entrar. */
+    onPasswordChanged?: () => void;
   } = $props();
+
+  // ─── Cambiar mi contraseña con un código al correo (D.35) ───────────────
+  let pwEmail = $state(miCorreo);
+  let pwEnviado = $state(false);
+  let pwDevCode = $state('');
+  let pwCodigo = $state('');
+  let pwNueva = $state('');
+  let pwMsg = $state('');
+  let pwError = $state('');
+
+  async function pwPedir(e?: Event) {
+    e?.preventDefault();
+    pwError = ''; pwMsg = '';
+    try {
+      const r = await pedirCodigo(pwEmail);
+      pwDevCode = r.dev_code ?? '';
+      pwEnviado = true;
+      pwMsg = pwDevCode ? '' : 'Te enviamos un código a tu correo.';
+    } catch (err) {
+      pwError = err instanceof Error ? err.message : 'No se pudo enviar el código';
+    }
+  }
+
+  async function pwGuardar(e: Event) {
+    e.preventDefault();
+    pwError = '';
+    try {
+      await contrasenaConCodigo(pwEmail, pwCodigo, pwNueva);
+      pwEnviado = false; pwCodigo = ''; pwNueva = ''; pwDevCode = '';
+      alert('Contraseña cambiada. Por seguridad se cerraron las sesiones: vuelve a entrar con la nueva.');
+      onPasswordChanged?.();
+    } catch (err) {
+      pwCodigo = '';
+      pwError = err instanceof Error ? err.message : 'No se pudo cambiar la contraseña';
+    }
+  }
 
   // ─── Esta terminal (F2.11) ──────────────────────────────────────────────
   // Las ventas hechas sin conexión solo se pueden enviar desde una terminal vinculada.
@@ -393,6 +433,25 @@
       {/each}
     </tbody>
   </table>
+
+  <h3>Mi contraseña</h3>
+  <p class="muted small">Te mandamos un código a tu correo y con él pones una contraseña nueva. También puedes entrar siempre con un código, sin contraseña.</p>
+  {#if !pwEnviado}
+    <form class="inline" onsubmit={pwPedir}>
+      <input type="email" bind:value={pwEmail} placeholder="Tu correo" autocomplete="email" required />
+      <button class="btn-outline" type="submit">Cambiar mi contraseña</button>
+    </form>
+  {:else}
+    {#if pwDevCode}<p class="small">Modo de prueba (sin correo configurado). Tu código es <strong>{pwDevCode}</strong></p>{/if}
+    <form class="inline" onsubmit={pwGuardar}>
+      <input bind:value={pwCodigo} placeholder="Código de 6 dígitos" inputmode="numeric" pattern={'[0-9]{6}'} maxlength="6" autocomplete="one-time-code" required />
+      <input type="password" bind:value={pwNueva} placeholder="Contraseña nueva (mín. 8)" minlength="8" maxlength="72" autocomplete="new-password" required />
+      <button class="btn-solid" type="submit">Guardar</button>
+      <button class="btn-outline" type="button" onclick={() => { pwEnviado = false; pwDevCode = ''; pwCodigo = ''; }}>Cancelar</button>
+    </form>
+  {/if}
+  {#if pwMsg}<p class="small">{pwMsg}</p>{/if}
+  {#if pwError}<p class="error-text">{pwError}</p>{/if}
 
   <h3>Esta terminal</h3>
   {#if thisLinked}

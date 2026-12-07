@@ -223,6 +223,35 @@ export function sessionHasDevice(): boolean {
 }
 
 /** Paso 2: código TOTP de una cuenta con MFA activo. */
+// D.35: entrar con un código de 6 dígitos al correo (sin depender de la contraseña temporal).
+// En desarrollo sin SMTP el servidor devuelve el código en `dev_code` para poder probar.
+export async function pedirCodigo(email: string): Promise<{ status: string; dev_code?: string }> {
+  return api<{ status: string; dev_code?: string }>('/auth/login/codigo/pedir', 'POST', { email: email.trim() });
+}
+export async function loginConCodigo(email: string, code: string): Promise<LoginResponse> {
+  const audience = TERMINAL ? 'pos' : 'web';
+  const deviceId = getDeviceId();
+  const body = { email: email.trim(), code: code.trim(), audience };
+  let data: LoginResponse;
+  try {
+    data = await api<LoginResponse>('/auth/login/codigo', 'POST', deviceId ? { ...body, device_id: deviceId } : body);
+  } catch (err) {
+    // Igual que login(): una terminal dada de baja entra sin ella. El código ya se usó, así que
+    // aquí no se puede reintentar: se borra la terminal y se pide entrar con un código nuevo.
+    if (deviceId && err instanceof ApiError && err.status === 403) {
+      setDeviceId('');
+      throw new Error('Esta terminal ya no está vinculada. Pide un código nuevo para entrar.');
+    }
+    throw err;
+  }
+  if (!data.mfa_required && !data.mfa_setup_required) startSession(data);
+  return data;
+}
+// Pone una contraseña nueva con el código ("¿Olvidaste tu contraseña?" y "Cambiar mi contraseña").
+// Cierra las sesiones abiertas de esa cuenta.
+export async function contrasenaConCodigo(email: string, code: string, nueva: string): Promise<void> {
+  await api('/auth/password/codigo', 'POST', { email: email.trim(), code: code.trim(), new_password: nueva });
+}
 export async function loginMFA(mfaToken: string, code: string): Promise<LoginResponse> {
   const data = await api<LoginResponse>('/auth/login/mfa', 'POST', { mfa_token: mfaToken, code });
   startSession(data);

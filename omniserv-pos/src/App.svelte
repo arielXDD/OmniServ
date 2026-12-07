@@ -4,7 +4,7 @@
     Home, ShoppingCart, Calendar, Users, Package, BarChart2, Settings,
     LogOut, Sparkles, Store, Sliders, Globe, LifeBuoy, PackagePlus,
   } from 'lucide-svelte';
-  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, renovarSesion, enrollThisDevice, sessionHasDevice, getDeviceId } from './lib/api';
+  import { api, login, loginMFA, loginMFASetup, loginMFAActivate, logout, getUser, tryRefresh, renovarSesion, enrollThisDevice, sessionHasDevice, getDeviceId, pedirCodigo, loginConCodigo, contrasenaConCodigo } from './lib/api';
   import { guardarFoto, leerFoto, borrarFoto, fechaFoto } from './lib/sinConexion';
   import type { LoginResponse, MFASetup } from './lib/types';
   import { NativePOS } from './lib/native';
@@ -85,13 +85,23 @@
   let activeTicket = $state<TicketResponse | null>(null);
 
   // Credenciales demo precargadas solo en desarrollo (hallazgo H6).
-  let email = $state(import.meta.env.DEV ? 'admin@demo.com' : '');
+  // "Entrar a mi negocio" desde el sitio llega con ?email= para no volver a escribirlo (D.35).
+  const emailDeEnlace = new URLSearchParams(location.search).get('email')?.trim() ?? '';
+  let email = $state(emailDeEnlace || (import.meta.env.DEV ? 'admin@demo.com' : ''));
   let password = $state(import.meta.env.DEV ? 'OmniServ2026!' : '');
   // Login en dos pasos (MFA): 'code' = pedir código; 'setup' = alta obligatoria.
   let mfaStep = $state<'none' | 'code' | 'setup'>('none');
   let mfaToken = $state('');
   let mfaCode = $state('');
   let mfaSetup = $state<MFASetup | null>(null);
+  // D.35: por defecto se entra con un código al correo; la contraseña queda como alternativa.
+  // 'olvido' pone una contraseña nueva con el código.
+  let loginModo = $state<'codigo' | 'password' | 'olvido'>('codigo');
+  let codigoEnviado = $state(false);
+  let loginCodigo = $state('');
+  let devCode = $state('');
+  let nuevaPass = $state('');
+  let enviando = $state(false);
   let shiftModal = $state(false);
   let closeModal = $state(false);
   let openingAmount = $state('2000.00');
@@ -212,10 +222,63 @@
     await loadAll();
   }
 
+  function cambiarModo(m: 'codigo' | 'password' | 'olvido') {
+    loginModo = m;
+    codigoEnviado = false;
+    loginCodigo = '';
+    devCode = '';
+    nuevaPass = '';
+  }
+
+  async function onPedirCodigo(e?: Event) {
+    e?.preventDefault();
+    if (!email.trim()) { notify('Escribe tu correo', 'error'); return; }
+    enviando = true;
+    try {
+      const r = await pedirCodigo(email);
+      devCode = r.dev_code ?? '';
+      codigoEnviado = true;
+      loginCodigo = '';
+      notify(devCode ? 'Código generado (modo de prueba: se muestra abajo)' : 'Te enviamos un código a tu correo');
+    } catch (err) {
+      if (isNetworkError(err)) { notify('Sin conexión: para iniciar sesión necesitas internet.', 'error'); return; }
+      notify(err instanceof Error ? err.message : 'No se pudo enviar el código', 'error');
+    } finally {
+      enviando = false;
+    }
+  }
+
+  async function onEntrarConCodigo(e: Event) {
+    e.preventDefault();
+    await completarLogin(() => loginConCodigo(email, loginCodigo), () => { loginCodigo = ''; });
+  }
+
+  async function onOlvido(e: Event) {
+    e.preventDefault();
+    enviando = true;
+    try {
+      await contrasenaConCodigo(email, loginCodigo, nuevaPass);
+      const nueva = nuevaPass;
+      cambiarModo('password');
+      password = nueva;
+      notify('Listo: tu contraseña nueva ya funciona. Toca "Iniciar sesión".');
+    } catch (err) {
+      if (isNetworkError(err)) { notify('Sin conexión: necesitas internet para cambiar la contraseña.', 'error'); return; }
+      notify(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña', 'error');
+    } finally {
+      enviando = false;
+    }
+  }
+
   async function onLogin(e: Event) {
     e.preventDefault();
+    await completarLogin(() => login(email, password));
+  }
+
+  // Lo común a entrar con contraseña o con código: verificación en dos pasos y abrir la sesión.
+  async function completarLogin(entrar: () => Promise<LoginResponse>, alFallar?: () => void) {
     try {
-      const data = await login(email, password);
+      const data = await entrar();
       if (data.mfa_required && data.mfa_token) {
         mfaToken = data.mfa_token;
         mfaStep = 'code';
@@ -234,6 +297,7 @@
         notify('Sin conexión: para iniciar sesión necesitas internet. Con la sesión ya abierta, las ventas sin conexión se guardan y se envían después.', 'error');
         return;
       }
+      alFallar?.();
       notify(err instanceof Error ? err.message : 'Credenciales inválidas', 'error');
     }
   }
@@ -688,13 +752,60 @@
         <a class="btn-outline plan-link volver" href="/?demo">Ver la demostración de {PLANTILLA}</a>
       {/if}
       {#if mfaStep === 'none'}
-        <form onsubmit={onLogin}>
-          <label for="login-email">Correo</label>
-          <input id="login-email" type="email" bind:value={email} required />
-          <label for="login-password">Contraseña</label>
-          <input id="login-password" type="password" bind:value={password} required />
-          <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
-        </form>
+        {#if loginModo === 'password'}
+          <form onsubmit={onLogin}>
+            <label for="login-email">Correo</label>
+            <input id="login-email" type="email" bind:value={email} autocomplete="email" required />
+            <label for="login-password">Contraseña</label>
+            <input id="login-password" type="password" bind:value={password} autocomplete="current-password" required />
+            <button class="btn-solid" type="submit" style="width:100%;margin-top:8px;padding:11px">Iniciar sesión</button>
+          </form>
+          <div class="login-alt">
+            <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código a mi correo</button>
+            <button type="button" class="link-btn" onclick={() => cambiarModo('olvido')}>¿Olvidaste tu contraseña?</button>
+          </div>
+        {:else}
+          <p class="mfa-help">
+            {loginModo === 'olvido'
+              ? 'Te mandamos un código a tu correo y con él pones una contraseña nueva.'
+              : 'Escribe el correo con el que contrataste tu plan. Te mandamos un código de 6 dígitos para entrar; no necesitas contraseña.'}
+          </p>
+          <form onsubmit={onPedirCodigo}>
+            <label for="login-email">Correo</label>
+            <input id="login-email" type="email" bind:value={email} autocomplete="email" required readonly={codigoEnviado} />
+            {#if !codigoEnviado}
+              <button class="btn-solid" type="submit" disabled={enviando} style="width:100%;margin-top:8px;padding:11px">
+                {enviando ? 'Enviando…' : 'Enviarme un código'}
+              </button>
+            {/if}
+          </form>
+          {#if codigoEnviado}
+            <form onsubmit={loginModo === 'olvido' ? onOlvido : onEntrarConCodigo}>
+              {#if devCode}
+                <p class="dev-code">Modo de prueba (sin correo configurado). Tu código es <strong>{devCode}</strong></p>
+              {:else}
+                <p class="mfa-help">Revisa tu correo (y la carpeta de spam). El código vence en 10 minutos.</p>
+              {/if}
+              <label for="login-code">Código de 6 dígitos</label>
+              <input id="login-code" bind:value={loginCodigo} inputmode="numeric" autocomplete="one-time-code" pattern={'[0-9]{6}'} maxlength="6" required />
+              {#if loginModo === 'olvido'}
+                <label for="login-new-password">Contraseña nueva (mínimo 8 caracteres)</label>
+                <input id="login-new-password" type="password" bind:value={nuevaPass} autocomplete="new-password" minlength="8" maxlength="72" required />
+              {/if}
+              <button class="btn-solid" type="submit" disabled={enviando} style="width:100%;margin-top:8px;padding:11px">
+                {loginModo === 'olvido' ? 'Guardar contraseña nueva' : 'Entrar'}
+              </button>
+              <button type="button" class="link-btn" onclick={() => onPedirCodigo()} disabled={enviando}>Mandar otro código</button>
+              <button type="button" class="link-btn" onclick={() => { codigoEnviado = false; devCode = ''; loginCodigo = ''; }}>Usar otro correo</button>
+            </form>
+          {/if}
+          <div class="login-alt">
+            {#if loginModo === 'olvido'}
+              <button type="button" class="link-btn" onclick={() => cambiarModo('codigo')}>Entrar con un código</button>
+            {/if}
+            <button type="button" class="link-btn" onclick={() => cambiarModo('password')}>Entrar con mi contraseña</button>
+          </div>
+        {/if}
       {:else}
         <form onsubmit={onMFASubmit}>
           {#if mfaStep === 'setup' && mfaSetup}
@@ -714,7 +825,7 @@
             bind:value={mfaCode}
             inputmode="numeric"
             autocomplete="one-time-code"
-            pattern="[0-9]{6}"
+            pattern={'[0-9]{6}'}
             maxlength="6"
             required
           />
@@ -860,7 +971,7 @@
         {:else if tab === 'reportes'}
           <Reportes {overview} {salesHistory} canVoid={user.role === 'owner' || user.role === 'admin'} onVoid={voidSale} onPrintTicket={printTicketById} />
         {:else if tab === 'config'}
-          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} onEnrollThis={enrollThis} onEnrollQuick={enrollThisQuick} />
+          <Config {devices} lastCode={lastPairing} {staff} {tenant} onPair={createPairing} onRevokeDevice={revokeDevice} onSaveTenant={saveTenant} onCreateUser={createUser} onPatchUser={patchUser} onSetPin={setUserPin} onEnrollThis={enrollThis} onEnrollQuick={enrollThisQuick} miCorreo={email} onPasswordChanged={onLogout} />
         {:else if tab === 'sitio'}
           {#await loadSitio() then { default: SitioWeb }}<SitioWeb webUrl={WEB_URL} />{/await}
         {:else if tab === 'tienda'}
@@ -951,6 +1062,11 @@
   .mfa-help { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0; }
   .mfa-secret { display: block; padding: 10px; border: 1px solid var(--divider-subtle); border-radius: 4px; font-size: 14px; letter-spacing: 1px; word-break: break-all; text-align: center; user-select: all; }
   .mfa-link { font-size: 12px; text-align: center; }
+  .login-alt { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 10px; }
+  .link-btn { background: none; border: 0; padding: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
+  .link-btn:hover { color: var(--text-primary, inherit); }
+  .dev-code { font-size: 13px; margin: 4px 0 0; padding: 8px 10px; border: 1px dashed var(--divider-subtle); border-radius: 4px; }
+  .dev-code strong { font-size: 16px; letter-spacing: 0.15em; }
   .login-card label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px; }
   .volver { margin: 0 0 12px; }
   .plan-link { width: 100%; margin-top: 14px; padding: 10px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

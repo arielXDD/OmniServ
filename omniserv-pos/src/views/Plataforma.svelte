@@ -217,7 +217,7 @@
           <code class="secret">{mfaSetup.secret}</code>
         {/if}
         <label for="pa-code">Código de 6 dígitos</label>
-        <input id="pa-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+        <input id="pa-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" pattern={'[0-9]{6}'} maxlength="6" required />
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="btn-solid" type="submit" disabled={busy}>{step === 'login' ? 'Entrar' : 'Verificar'}</button>
