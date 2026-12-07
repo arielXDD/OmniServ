@@ -40,6 +40,9 @@ Fecha: 2026-11-22. Tareas relacionadas en `PROCESO_DE_RECONSTRUCCION.md`: secci�
 - **"¿Olvidaste tu contraseña?"** (en el login) y **Ajustes → "Mi contraseña"** ponen una contraseña nueva con el código; al cambiarla se cierran las sesiones abiertas de esa cuenta.
 - La verificación en dos pasos y la terminal vinculada se comprueban igual con código o con contraseña.
 - Reglas del código: vence en 10 minutos, sirve una vez, se borra al quinto intento fallido y solo se guarda su HMAC (migración 027). Límites: 5 códigos por correo por hora y 10 intentos por correo cada 15 minutos.
+- **Pagar pide sesión (D.38):** en "Arma tu plan", "Continuar al pago" pide primero entrar a "Mi cuenta" (correo + código). El pago se hace con el correo de esa sesión (`POST /api/v1/cuenta/pagar`); `/billing/checkout` sin sesión responde 401.
+- **Código de activación + PIN (D.37):** el código `OMNI-…` que se muestra al pagar activa una computadora en el POS del navegador, la PWA o el `.exe` ("Tengo un código de activación"). Cada activación ocupa un lugar (tantos como usuarios del plan). Después la pantalla muestra "¿Quién eres?" y cada persona entra con su PIN de 4 dígitos; el dueño crea el suyo la primera vez y pone el de los empleados en Ajustes → Usuarios. Cinco PIN equivocados bloquean esa computadora 5 minutos. "Olvidar la activación de esta computadora" la desactiva (migración 028).
+- **Servidor y compañeros:** aplicar las migraciones 026, 027 y 028.
 - **Sin SMTP:** en desarrollo (y en la laptop de la presentación) el código aparece en pantalla como "Modo de prueba". En producción sin SMTP las rutas responden 503: antes de tener clientes reales hay que configurar el correo (`SMTP_*`).
 
 ### Canales, en orden de prioridad

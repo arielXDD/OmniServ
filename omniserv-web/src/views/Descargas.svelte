@@ -19,7 +19,7 @@
 
   const pasos: { titulo: string; texto: string }[] = [
     { titulo: 'Arma tu plan y paga', texto: 'En "Arma tu plan" elige tu giro o los servicios que necesitas. Tu correo queda como la llave de tu negocio: con él entras desde cualquier lado, sin volver a pagar.' },
-    { titulo: 'Entra a tu negocio', texto: 'Ábrelo en el navegador ("Entrar a mi negocio") o instala la app de tu plantilla para Windows. Escribe tu correo, toca "Enviarme un código" y escribe los 6 dígitos. No necesitas contraseña; si quieres una, ponla en Ajustes → Mi contraseña.' },
+    { titulo: 'Entra a tu negocio', texto: 'Ábrelo en el navegador ("Entrar a mi negocio") o instala la app de tu plantilla para Windows. Escribe tu correo, toca "Enviarme un código" y escribe los 6 dígitos. No necesitas contraseña; si quieres una, ponla en Ajustes → Mi contraseña. En una caja compartida usa el código de activación (OMNI-…) que te dimos al pagar: activas esa computadora una vez y luego cada quien entra con su PIN.' },
     { titulo: 'Vincula esta computadora', texto: 'En Ajustes toca "Vincular esta terminal en un paso" y vuelve a entrar. Así las ventas que hagas sin internet se envían solas al volver la conexión.' },
     { titulo: 'Da de alta tus productos', texto: 'En Inventario escribe nombre, precio y existencias. Aparecen al momento en Cobrar.' },
     { titulo: 'Abre el turno y cobra', texto: 'Abre el turno con el fondo de caja, toca los productos y cobra en efectivo, tarjeta o transferencia. El ticket se imprime o se copia.' },

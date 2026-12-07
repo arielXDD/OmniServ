@@ -573,7 +573,7 @@
           </div>
           <div class="activation-titles">
             <h3>Clave de plantilla y desbloqueo móvil</h3>
-            <p>Ingresa esta clave en tu teléfono o tablet para descargar automáticamente la configuración de este plan.</p>
+            <p>Ingresa esta clave en tu teléfono, tablet o computadora (app de Windows o "Entrar a mi negocio" → "Tengo un código de activación"). Activa ese equipo; luego cada persona entra con su PIN de 4 dígitos.</p>
           </div>
         </div>
 

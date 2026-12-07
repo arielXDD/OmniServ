@@ -48,7 +48,7 @@
 
 <section class="entrega">
   <h2>Instala y empieza</h2>
-  <p class="muted">Entra con tu correo{email ? ` (${email})` : ''}: te mandamos un código de 6 dígitos y no necesitas contraseña. Es el mismo acceso en el navegador, en Windows y en Android. <a href="/primeros-pasos#pasos" target="_blank" rel="noopener">Primeros pasos</a></p>
+  <p class="muted">Entra con tu correo{email ? ` (${email})` : ''}: te mandamos un código de 6 dígitos y no necesitas contraseña. Es el mismo acceso en el navegador, en Windows y en Android. Para una caja compartida, activa la computadora con el código de activación y entra con un PIN de 4 dígitos. <a href="/primeros-pasos#pasos" target="_blank" rel="noopener">Primeros pasos</a></p>
   <div class="installs">
     <article class="install">
       <Monitor size={20} />
