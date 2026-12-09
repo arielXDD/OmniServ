@@ -1728,7 +1728,7 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - `doc/pwa/PUBLICAR_PWA.md` con la nota de la decisión; PWA.8 pasa a ⏸️ hasta tener VPS.
 
 **Pendiente / notas**
-- En la portada de H14 faltan la materia de la PWA y el nombre del profesor (resaltados en amarillo).
+- Portada de H14 completa: materia Aplicaciones Web Progresivas, profesor Daniel Martínez Trejo.
 - Con el VPS: agregar el servidor SSR a `docker-compose.prod.yml` y verificar C4, C5, C8, C10 y C11 con la API real.
 
 **Commit:** `docs: justificación del despliegue de la PWA en VPS (PWA.8)`
