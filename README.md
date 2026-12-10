@@ -24,8 +24,25 @@
 
 ---
 
+## Demo en línea (PWA)
+
+| | |
+| --- | --- |
+| **App publicada (PWA del punto de venta)** | https://arielxdd.github.io/OmniServ/ |
+| Servidor: API, ficha SSR, sincronización y push | https://omniserv-wyag.onrender.com |
+| Ficha SSR del negocio demo | https://omniserv-wyag.onrender.com/ficha/demo-salon |
+| Cuenta demo | `admin@demo.com` / `OmniServ2026!` (botón **Entrar con mi contraseña**) |
+| Reporte final de la PWA (C1–C12) | [`doc/H15_Reporte_Final_PWA.pdf`](doc/H15_Reporte_Final_PWA.pdf) |
+
+La PWA estática se publica en **GitHub Pages** con el workflow [`pwa-pages.yml`](.github/workflows/pwa-pages.yml). El servidor corre en **Render** (plan gratuito, [`deploy/render/`](deploy/render/)).
+
+> El servidor gratuito se duerme tras 15 minutos sin uso: la primera visita tarda cerca de 1 minuto. Los datos de la demo vuelven a su estado inicial cada vez que despierta.
+
+---
+
 ## Contenido
 
+- [Demo en línea (PWA)](#demo-en-línea-pwa)
 - [Qué es OmniServ](#qué-es-omniserv)
 - [Capturas](#capturas)
 - [Funcionalidades](#funcionalidades)
@@ -258,6 +275,8 @@ REST bajo `/api/v1`. Grupos principales:
 | [`doc/distribucion-y-datos.md`](doc/distribucion-y-datos.md) | Cómo se entregan las apps y dónde viven los datos |
 | [`doc/demo-en-vivo.md`](doc/demo-en-vivo.md) | Demostración con la laptop como servidor |
 | [`doc/recomendacion-stack-y-seguridad.md`](doc/recomendacion-stack-y-seguridad.md) | Decisiones de arquitectura |
+| [`doc/H15_Reporte_Final_PWA.pdf`](doc/H15_Reporte_Final_PWA.pdf) | Reporte final de la PWA: correspondencia, plataformas, configuración, evidencia C1–C12, T01–T12, casos de prueba y commits |
+| [`doc/pwa/DESPLEGAR_RENDER.md`](doc/pwa/DESPLEGAR_RENDER.md) | Publicar la demo: Render (servidor) + GitHub Pages (PWA) |
 | [`doc/academico/`](doc/academico/) | Entregables académicos: presentación, canvas, calendario, pruebas |
 
 ---

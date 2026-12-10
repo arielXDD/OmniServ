@@ -1,0 +1,118 @@
+{
+  "c1": {
+    "domContentLoaded_ms": 462,
+    "carga_ms": 557,
+    "botonInstalar": true
+  },
+  "c2": {
+    "url": "https://arielxdd.github.io/OmniServ/manifest.webmanifest",
+    "errores": [],
+    "instalable_errores": [],
+    "manifest": {
+      "name": "Mi negocio · punto de venta",
+      "short_name": "Mi negocio",
+      "description": "Punto de venta y gestión de tu negocio, con OmniServ.",
+      "lang": "es",
+      "id": "./",
+      "start_url": "./",
+      "scope": "./",
+      "display": "standalone",
+      "background_color": "#faf9f6",
+      "theme_color": "#0f172a",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/maskable-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "maskable"
+        },
+        {
+          "src": "icons/maskable-512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "maskable"
+        }
+      ]
+    }
+  },
+  "c3": {
+    "scope": "https://arielxdd.github.io/OmniServ/",
+    "estado": "activated",
+    "script": "https://arielxdd.github.io/OmniServ/sw.js"
+  },
+  "c4": [
+    {
+      "cache": "omniserv-pos-da4a3d6f74a9",
+      "entradas": 18,
+      "ejemplos": [
+        "/OmniServ/apple-touch-icon.png",
+        "/OmniServ/assets/SitioWeb-5yjx6Txi.css",
+        "/OmniServ/assets/SitioWeb-CXEjCSB4.js",
+        "/OmniServ/assets/TiendaCliente-B1etlEG3.js"
+      ]
+    },
+    {
+      "cache": "omniserv-pos-datos",
+      "entradas": 5,
+      "ejemplos": [
+        "/api/v1/sync/catalog",
+        "/api/v1/appointments",
+        "/api/v1/customers",
+        "/api/v1/inventory"
+      ]
+    },
+    {
+      "cache": "omniserv-pos-runtime",
+      "entradas": 1,
+      "ejemplos": [
+        "/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2"
+      ]
+    }
+  ],
+  "c7": {
+    "db": "omniserv-pwa",
+    "version": 1,
+    "stores": [
+      "kv",
+      "outbox"
+    ],
+    "kv_claves": [
+      "access_token",
+      "api_base"
+    ],
+    "outbox": 0,
+    "localStorage": [
+      "omniserv_refresh_token",
+      "omniserv_pos_negocio",
+      "omniserv_pos_sin_conexion"
+    ]
+  },
+  "c11": "Escribe el código\n\nEl permiso de la cámara está negado para este sitio.\n\nBuscar",
+  "c10": {
+    "suscrito": false,
+    "endpoint": null,
+    "permiso": "granted",
+    "notificaciones": []
+  },
+  "c3_offline": {
+    "online": false,
+    "texto": "Demo Salon & Spa\n\nCaja cerrada\n\nMOSTRADOR\n\nCobrar\nAgenda\n\nGESTIÓN\n\nHoy\nClientes\nInventario\nReportes\n"
+  },
+  "c5": {
+    "hidratada": "si",
+    "titulo": "Demo Salon",
+    "horario": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "dispositivo": "01a26164-c263-7249-8bf3-6199df4411bc",
+  "aviso": "Sin conexión: venta guardada en esta terminal; se enviará al sincronizar",
+  "outbox_sin_red": [
+    {
+      "tipo": "sale.create",
+      "id": "68cdee60-eb49-4a6e-89f7-affbc36a0e7d"
+    }
+  ],
+  "sync_disparado": "ok",
+  "outbox_con_red": 0,
+  "background_sync": []
+}

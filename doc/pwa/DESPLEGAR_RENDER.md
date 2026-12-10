@@ -10,9 +10,9 @@ Render, como sugirió el profesor.
 | Pieza | Dónde | URL |
 | --- | --- | --- |
 | PWA del POS (estática) | GitHub Pages | `https://arielxdd.github.io/OmniServ/` |
-| Servidor: API + ficha SSR + push + base de datos | Render (Web Service gratuito, Docker) | `https://<servicio>.onrender.com` |
-| La misma PWA, servida por Render | Render | `https://<servicio>.onrender.com/` |
-| Ficha SSR del negocio demo | Render | `https://<servicio>.onrender.com/ficha/demo-salon` |
+| Servidor: API + ficha SSR + push + base de datos | Render (Web Service gratuito, Docker) | `https://omniserv-wyag.onrender.com` |
+| La misma PWA, servida por Render | Render | `https://omniserv-wyag.onrender.com/` |
+| Ficha SSR del negocio demo | Render | `https://omniserv-wyag.onrender.com/ficha/demo-salon` |
 
 **Cuenta demo:** `admin@demo.com` / `OmniServ2026!` (en el POS: "Entrar con mi contraseña").
 
@@ -110,9 +110,9 @@ Se revisó todo el historial: no hay contraseñas, tokens ni llaves privadas rea
 
 Comprobar:
 
-- `https://<servicio>.onrender.com/salud` muestra `ok`;
-- `https://<servicio>.onrender.com/ficha/demo-salon` muestra la ficha del salón;
-- `https://<servicio>.onrender.com/` abre el POS y deja entrar con la cuenta demo.
+- `https://omniserv-wyag.onrender.com/salud` muestra `ok`;
+- `https://omniserv-wyag.onrender.com/ficha/demo-salon` muestra la ficha del salón;
+- `https://omniserv-wyag.onrender.com/` abre el POS y deja entrar con la cuenta demo.
 
 *Alternativa:* **+ New** → **Blueprint** con el repositorio lee `render.yaml` y llena todo solo
 (Render pide conectar la cuenta de GitHub para esta opción).
@@ -120,8 +120,8 @@ Comprobar:
 ## 3. Qué entregar al profesor
 
 - **URL de la app publicada:** `https://arielxdd.github.io/OmniServ/`. Como respaldo con el mismo
-  servidor: `https://<servicio>.onrender.com/`.
-- **Servidor:** `https://<servicio>.onrender.com` (ficha SSR en `/ficha/demo-salon`).
+  servidor: `https://omniserv-wyag.onrender.com/`.
+- **Servidor:** `https://omniserv-wyag.onrender.com` (ficha SSR en `/ficha/demo-salon`).
 - **Repositorio:** `https://github.com/arielXDD/OmniServ` (público).
 - **Cuenta demo** y la nota de que el servidor gratuito tarda ~1 min en despertar.
 

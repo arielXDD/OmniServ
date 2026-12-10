@@ -1,0 +1,14 @@
+✔ manifest instalable: standalone, rutas relativas y nombre (1.8514ms)
+✔ manifest con íconos 192 y 512 (normales y maskable) (3.5791ms)
+✔ splash: background_color del manifest = --bg-main de la app (sin destello) (2.2889ms)
+✔ index.html enlaza el manifest y trae metadatos de iOS (1.2292ms)
+✔ SW: registra install, activate, fetch, message, sync, push y notificationclick (18.7022ms)
+✔ SW (C9): instalar NO activa solo; precarga y espera a "Actualizar" (3.3068ms)
+✔ SW (C4): BORRAR_DATOS vacía la caché de datos de la API al cerrar sesión (0.8338ms)
+✔ SW (C4): estrategias por tipo de petición (0.7855ms)
+✔ SW (C10): push muestra la notificación con el ícono de la app y abre la URL (1.0965ms)
+✔ SW (C10): push sin datos muestra un aviso genérico (2.1134ms)
+✔ SW (C7): la sincronización solo atiende la etiqueta de la cola de ventas (2.3058ms)
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0

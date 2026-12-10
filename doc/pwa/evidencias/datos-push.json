@@ -1,0 +1,13 @@
+{
+  "c10": {
+    "suscrito": true,
+    "endpoint": "fcm.googleapis.com",
+    "permiso": "granted",
+    "notificaciones": [
+      {
+        "titulo": "OmniServ · Demo Salon & Spa",
+        "cuerpo": "Las notificaciones de tu punto de venta están activas."
+      }
+    ]
+  }
+}
