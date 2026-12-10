@@ -68,6 +68,9 @@ func New(cfg *config.Config, log *zap.Logger) *Server {
 	// App de escritorio (Tauri 2): su ventana carga desde estos orígenes propios y llama a
 	// la API por su URL completa (D.4). Usa token Bearer, no cookies.
 	corsOrigins = append(corsOrigins, tauriOrigins...)
+	// PWA publicada en otro dominio (GitHub Pages, PWA.8): usa token Bearer y refresh en el
+	// body (modo terminal), así que no depende de cookies de terceros.
+	corsOrigins = append(corsOrigins, cfg.App.ExtraOrigins...)
 	e.Use(echomw.CORSWithConfig(echomw.CORSConfig{
 		AllowOrigins:     corsOrigins,
 		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},

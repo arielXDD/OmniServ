@@ -22,6 +22,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/modules/membership"
 	"github.com/ariel/omniserv-api/internal/modules/pos"
 	"github.com/ariel/omniserv-api/internal/modules/reports"
+	"github.com/ariel/omniserv-api/internal/modules/push"
 	"github.com/ariel/omniserv-api/internal/modules/sites"
 	"github.com/ariel/omniserv-api/internal/modules/sync"
 	"github.com/ariel/omniserv-api/internal/modules/tenant"
@@ -31,6 +32,7 @@ import (
 	"github.com/ariel/omniserv-api/internal/platform/middleware"
 	"github.com/ariel/omniserv-api/internal/platform/ratelimit"
 	"github.com/ariel/omniserv-api/internal/platform/server"
+	"github.com/ariel/omniserv-api/internal/platform/webpush"
 )
 
 func main() {
@@ -167,8 +169,21 @@ func main() {
 	tenantSvc := tenant.NewService(pool, log)
 	tenantSvc.RegisterRoutes(api, authMW, tenantMW)
 
+	// Notificaciones push de la PWA (PWA.7). Sin llaves VAPID el módulo queda apagado (503).
+	var pushSender *webpush.Sender
+	if pub, priv := os.Getenv("VAPID_PUBLIC_KEY"), os.Getenv("VAPID_PRIVATE_KEY"); pub != "" && priv != "" {
+		pushSender, err = webpush.NewSender(pub, priv, getenvDefault("VAPID_SUBJECT", "mailto:soporte@omniserv.mx"))
+		if err != nil {
+			log.Fatal("llaves VAPID inválidas", zap.Error(err))
+		}
+	} else {
+		log.Warn("VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY vacías: notificaciones push desactivadas (go run ./cmd/vapid)")
+	}
+	pushSvc := push.NewService(pool, pushSender, getenvDefault("PWA_PUBLIC_URL", os.Getenv("APP_PUBLIC_URL")), log)
+	pushSvc.RegisterRoutes(api, authMW, tenantMW, limiter)
+
 	// Sitio web del negocio (editor por bloques), sus imágenes y solicitudes de clientes.
-	sites.NewService(pool, log).RegisterRoutes(api, authMW, tenantMW, limiter)
+	sites.NewService(pool, log).ConAvisos(pushSvc).RegisterRoutes(api, authMW, tenantMW, limiter)
 
 	// Módulo: Activación de la app móvil por código de plantilla (M1)
 	pepper := cfg.ActivationPepper
@@ -273,4 +288,12 @@ func main() {
 	}
 
 	log.Info("OmniServ API apagado correctamente")
+}
+
+// getenvDefault devuelve la variable de entorno o el valor por defecto si está vacía.
+func getenvDefault(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

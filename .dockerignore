@@ -1,0 +1,12 @@
+# Contexto de deploy/render/Dockerfile (se construye desde la raíz): solo lo que la demo usa.
+*
+!omniserv-api
+!omniserv-pos
+!deploy/render
+omniserv-api/keys
+omniserv-pos/node_modules
+omniserv-pos/dist
+omniserv-pos/dist-ssr
+omniserv-pos/src-tauri
+**/.env
+**/.env.*

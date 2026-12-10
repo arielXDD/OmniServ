@@ -31,12 +31,25 @@ var (
 )
 
 type Service struct {
-	db  *db.Pool
-	log *zap.Logger
+	db     *db.Pool
+	log    *zap.Logger
+	avisos Avisador
+}
+
+// Avisador recibe cada solicitud nueva del sitio publicado (PWA.7: notificación push al
+// dueño). Debe volver de inmediato; el envío corre en segundo plano.
+type Avisador interface {
+	AvisarSolicitudSitio(slug, tipo, nombre string)
 }
 
 func NewService(pool *db.Pool, log *zap.Logger) *Service {
 	return &Service{db: pool, log: log.Named("sites")}
+}
+
+// ConAvisos conecta las notificaciones de solicitudes nuevas.
+func (s *Service) ConAvisos(a Avisador) *Service {
+	s.avisos = a
+	return s
 }
 
 func (s *Service) RegisterRoutes(g *echo.Group, authMW, tenantMW echo.MiddlewareFunc, rl ratelimit.Limiter) {
@@ -363,5 +376,8 @@ func (s *Service) publicRequest(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusNotFound, "sitio no encontrado")
 	}
 	folio := strings.ToUpper((*id)[:6])
+	if s.avisos != nil {
+		s.avisos.AvisarSolicitudSitio(slug, req.Kind, req.Name)
+	}
 	return c.JSON(http.StatusCreated, map[string]string{"folio": folio})
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Plus, Minus, Trash2, Banknote, CreditCard } from 'lucide-svelte';
+  import { Plus, Minus, Trash2, Banknote, CreditCard, ScanLine } from 'lucide-svelte';
+  import EscanerCodigo from '../lib/EscanerCodigo.svelte';
   import type { CatalogItem, CartLine, Shift, Customer, PaymentAccount } from '../lib/types';
   import { money } from '../lib/format';
   import QrTransferencia from '../lib/QrTransferencia.svelte';
@@ -28,8 +29,30 @@
   const xferAcc = $derived(accounts[Math.min(xferIdx, accounts.length - 1)]);
 
   let q = $state('');
+  let escaner = $state(false);
+  let avisoCodigo = $state('');
+
+  // PWA.5 (C11): el código leído (cámara o escrito) agrega el producto con ese SKU; si no
+  // existe, queda como búsqueda para elegirlo a mano.
+  function alLeerCodigo(codigo: string) {
+    escaner = false;
+    const c = codigo.trim().toLowerCase();
+    const item = catalog.find((i) => i.is_active && (i.sku || '').toLowerCase() === c);
+    if (item && shift) {
+      onAdd(item);
+      avisoCodigo = `Agregado: ${item.name}`;
+    } else {
+      q = codigo;
+      avisoCodigo = item ? 'Abre el turno para cobrar.' : `No hay producto con el código ${codigo}.`;
+    }
+    setTimeout(() => (avisoCodigo = ''), 3000);
+  }
   const items = $derived(
-    catalog.filter((i) => i.is_active && (!q || i.name.toLowerCase().includes(q.toLowerCase()))),
+    catalog.filter(
+      (i) =>
+        i.is_active &&
+        (!q || i.name.toLowerCase().includes(q.toLowerCase()) || (i.sku || '').toLowerCase() === q.trim().toLowerCase()),
+    ),
   );
 
   function lineTotal(c: CartLine): number {
@@ -56,6 +79,9 @@
   <div class="floor">
     <div class="toolbar">
       <input bind:value={q} placeholder="Buscar servicio o producto" aria-label="Buscar catálogo" />
+      <button class="close-shift escanear" type="button" onclick={() => (escaner = true)} title="Escanear código con la cámara">
+        <ScanLine size={16} /> Escanear
+      </button>
       {#if pendingOutboxCount > 0}
         <button class="outbox-badge" type="button" onclick={onSyncOutbox} title="Sincronizar eventos pendientes con el servidor">
           🔄 Sync ({pendingOutboxCount} pendientes)
@@ -66,6 +92,8 @@
         <button class="close-shift" type="button" onclick={onCloseShift}>Cerrar turno</button>
       {/if}
     </div>
+    {#if avisoCodigo}<p class="aviso-codigo" role="status">{avisoCodigo}</p>{/if}
+    {#if escaner}<EscanerCodigo onCodigo={alLeerCodigo} onCerrar={() => (escaner = false)} />{/if}
     {#if !items.length}
       <p class="empty-state">Nada en catálogo para mostrar.</p>
     {:else}
@@ -171,6 +199,8 @@
 {/if}
 
 <style>
+  .escanear { display: inline-flex; align-items: center; gap: 6px; }
+  .aviso-codigo { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #ecfdf5; color: #065f46; font-size: 0.88rem; }
   .xfer-back { position: fixed; inset: 0; background: rgba(20, 18, 14, 0.55); display: grid; place-items: center; z-index: 50; padding: 16px; }
   .xfer-card { background: #fff; border-radius: 12px; padding: 24px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: center; }
   .xfer-card h3 { margin: 0; }

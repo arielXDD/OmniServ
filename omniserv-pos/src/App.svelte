@@ -27,6 +27,10 @@
   const loadTienda = () => import('./views/TiendaCliente.svelte');
   const loadSitio = () => import('./views/SitioWeb.svelte');
   import SectionSkeleton from './views/SectionSkeleton.svelte';
+  import Splash from './lib/Splash.svelte';
+  import BotonInstalar from './lib/BotonInstalar.svelte';
+  import { borrarCacheDatos } from './lib/pwa.svelte';
+  import { desactivarPush } from './lib/push';
   import NotFound from './views/NotFound.svelte';
 
   let user = $state<User | null>(null);
@@ -206,14 +210,28 @@
     missing = false;
   }
 
+  // El splash (PWA.1) se ve al menos un momento aunque la sesión cargue muy rápido.
+  const esperaSplash = () => new Promise((r) => setTimeout(r, 700));
+
   onMount(async () => {
+    const splash = esperaSplash();
     if (NativePOS.isNative()) {
       await NativePOS.init();
     }
     window.addEventListener('online', reconectar);
+    // Background Sync (PWA.2): el service worker avisa cuando envió la cola en segundo plano.
+    navigator.serviceWorker?.addEventListener('message', async (ev) => {
+      if (ev.data?.type !== 'COLA_ENVIADA') return;
+      pendingOutbox = await WebOutbox.getPendingCount();
+      const { aplicadas = 0, duplicadas = 0, rechazadas = 0 } = ev.data;
+      if (aplicadas + duplicadas > 0) notify(`Se enviaron ${aplicadas + duplicadas} ventas guardadas sin conexión.`);
+      if (rechazadas > 0) notify(`${rechazadas} ventas guardadas fueron rechazadas por el servidor.`, 'error');
+      if (user && !sinRed) await loadAll();
+    });
     const estado = await renovarSesion();
     if (estado === 'sin-red' && abrirSinRed()) {
       pendingOutbox = await WebOutbox.getPendingCount();
+      await splash;
       loading = false;
       return;
     }
@@ -221,6 +239,7 @@
     if (estado === 'rechazado') borrarFoto();
     user = getUser();
     if (user) await loadAll();
+    await splash;
     loading = false;
   });
 
@@ -402,8 +421,11 @@
 
   async function onLogout() {
     // Sin internet el servidor no se entera, pero la sesión local se cierra igual.
+    // PWA.7: este navegador deja de recibir avisos del negocio al cerrar sesión.
+    try { await desactivarPush(); } catch { /* sin red o sin suscripción */ }
     try { await logout(); } catch { /* sin red */ }
     borrarFoto();
+    borrarCacheDatos(); // PWA.3: los datos del negocio guardados por el service worker
     sinRed = '';
     // En una terminal activada con código se vuelve a "¿Quién va a usarla?" (D.37).
     terminal = null;
@@ -811,7 +833,7 @@
 {#if missing}
   <NotFound onHome={goHome} />
 {:else if loading}
-  <SectionSkeleton kind="inicio" frame />
+  <Splash {negocio} />
 {:else if showStorefront}
   {#await loadTienda()}<SectionSkeleton kind="inicio" frame />{:then { default: TiendaCliente }}
     <TiendaCliente
@@ -832,6 +854,8 @@
           <p>Punto de venta y gestión · con OmniServ</p>
         </div>
       </div>
+      <!-- Home de la PWA (PWA.1, C6): instalar antes de entrar. -->
+      <div class="instalar-login"><BotonInstalar /></div>
       {#if PLANTILLA}
         <a class="btn-outline plan-link volver" href="/?demo">Ver la demostración de {PLANTILLA}</a>
       {/if}

@@ -80,3 +80,15 @@ func TestParseIPOrCIDR(t *testing.T) {
 		}
 	}
 }
+
+// PWA.8: solo orígenes https exactos; nada de comodines, rutas ni http.
+func TestParseOrigins(t *testing.T) {
+	got := ParseOrigins(" https://Usuario.github.io/ ,http://malo.com,https://*.github.io,https://x.com/ruta,https://a:b@x.com,, https://pwa.ejemplo.com:8443")
+	want := []string{"https://usuario.github.io", "https://pwa.ejemplo.com:8443"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("ParseOrigins = %v, quería %v", got, want)
+	}
+	if len(ParseOrigins("")) != 0 {
+		t.Fatal("vacío debe dar lista vacía")
+	}
+}

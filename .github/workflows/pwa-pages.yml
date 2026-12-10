@@ -1,0 +1,107 @@
+# Publica la PWA del POS (omniserv-pos) en GitHub Pages (PWA.8).
+#
+# Lo activa el dueño del repositorio una sola vez (guía: doc/pwa/PUBLICAR_PWA.md):
+#   1. Settings → Pages → Source: "GitHub Actions".
+#   2. Settings → Secrets and variables → Actions → Variables:
+#        PWA_API_URL = https://api.tudominio.com   (API con CORS_EXTRA_ORIGINS=https://<usuario>.github.io)
+#        PWA_BASE    = (opcional) ruta base; por defecto /<nombre-del-repo>/
+#   3. Actions → "PWA en GitHub Pages" → Run workflow.
+#
+# Pages solo sirve archivos estáticos: la ficha con SSR (server/ssr.mjs), la API, la
+# sincronización y el push viven en el servidor (ver la guía).
+name: PWA en GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'omniserv-pos/**'
+      - '.github/workflows/pwa-pages.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Una publicación a la vez; no se cancela una que ya está subiendo.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Revisar, probar y compilar
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omniserv-pos
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm (versión de packageManager)
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: omniserv-pos/package.json
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: omniserv-pos/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Revisión de tipos (svelte-check)
+        run: pnpm check
+
+      - name: Pruebas de la PWA (manifest, splash y service worker)
+        run: pnpm test
+
+      - name: Compilar para Pages
+        env:
+          VITE_API_URL: ${{ vars.PWA_API_URL }}
+          # Otro dominio que la API: la sesión usa token Bearer y refresh en el body,
+          # sin cookies de terceros (ver src/lib/api.ts).
+          VITE_SESION_TERMINAL: '1'
+          BASE: ${{ vars.PWA_BASE || format('/{0}/', github.event.repository.name) }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::warning title=Falta PWA_API_URL::La PWA se publica (instalable y sin internet), pero no podrá iniciar sesión hasta definir la variable PWA_API_URL."
+          elif [[ "$VITE_API_URL" != https://* ]]; then
+            echo "::error title=PWA_API_URL inválida::Debe empezar con https:// (una PWA en https no puede llamar a una API http)."
+            exit 1
+          fi
+          pnpm exec vite build --base "$BASE"
+          node scripts/sw.mjs
+          # Pages no conoce las rutas de la app (/plataforma, enlaces directos): 404.html = la app.
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+          # El manifiesto de Vite solo lo usa el servidor SSR; no se publica.
+          rm -rf dist/.vite
+          echo "### PWA compilada" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Ruta base: \`$BASE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API: \`${VITE_API_URL:-(sin definir)}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preparar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: omniserv-pos/dist
+
+  deploy:
+    name: Publicar
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -2,7 +2,7 @@
 
 Plan de trabajo y bitácora de la reconstrucción de seguridad del sistema y de la nueva app móvil por plantillas.
 Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, commit `0d37a1c`).
-Última actualización: 2026-12-07 (manuales de usuario con el flujo de clave y PIN D.40 ✅; antes, flujo del negocio con cuenta del sitio, cuenta del negocio, clave y PIN D.39 ✅; antes, iniciar sesión antes de pagar D.38 ✅, código de activación + PIN en POS web, PWA y `.exe` D.37 ✅, el POS muestra el plan contratado D.36 ✅; antes, entrar al POS y al `.exe` con un código al correo D.35 ✅, ensayo como cliente nuevo con el `.exe` descargado, nueva D.36; antes, `.exe` instalado abre el negocio D.29 ✅, folio por negocio QA.6 ✅, página de descargas y primeros pasos D.8 ✅, sin tarjeta de prueba 4242, D.1 🟡 en Chrome de la PC; antes, ensayo como cliente: POS sin internet D.20 ✅, descargas en la PC D.28 ✅, modo presentación y túnel D.30 ✅, escaparate pagado D.31 ✅, POS en el celular D.32 ✅, D.29 🟡, nuevas D.33 y D.34; antes, base local en la carpeta de datos D.17 ✅, CSP en Tauri F2.6 ✅, PWA en iPhone D.27 🟡; antes, diseño de las apps por plantilla en la computadora, D.26 ✅; antes, sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
+Última actualización: 2026-12-10 (servidor de la demo en Render, plan gratuito, como pidió el profesor: PWA.9 🟡 probada en local con los límites de Render, PWA.8 vuelve a 🟡; falta que el equipo cree el servicio en Render y el dueño active Pages; antes, justificación de por qué la PWA requiere VPS y no solo GitHub Pages, H14; PWA.8 ⏸️; antes, PWA del POS para la rúbrica C1–C12: PWA.1, PWA.4 y PWA.6 ✅, PWA.2, PWA.3, PWA.5, PWA.7 y PWA.8 🟡, listo para que el dueño active GitHub Pages; antes, manuales de usuario con el flujo de clave y PIN D.40 ✅; antes, flujo del negocio con cuenta del sitio, cuenta del negocio, clave y PIN D.39 ✅; antes, iniciar sesión antes de pagar D.38 ✅, código de activación + PIN en POS web, PWA y `.exe` D.37 ✅, el POS muestra el plan contratado D.36 ✅; antes, entrar al POS y al `.exe` con un código al correo D.35 ✅, ensayo como cliente nuevo con el `.exe` descargado, nueva D.36; antes, `.exe` instalado abre el negocio D.29 ✅, folio por negocio QA.6 ✅, página de descargas y primeros pasos D.8 ✅, sin tarjeta de prueba 4242, D.1 🟡 en Chrome de la PC; antes, ensayo como cliente: POS sin internet D.20 ✅, descargas en la PC D.28 ✅, modo presentación y túnel D.30 ✅, escaparate pagado D.31 ✅, POS en el celular D.32 ✅, D.29 🟡, nuevas D.33 y D.34; antes, base local en la carpeta de datos D.17 ✅, CSP en Tauri F2.6 ✅, PWA en iPhone D.27 🟡; antes, diseño de las apps por plantilla en la computadora, D.26 ✅; antes, sin app general: cada cliente recibe la app de su plantilla, D.25 ✅; antes, Más funciones en el POS: D.23 ✅; un `.exe` por plantilla: D.24 ✅; antes, QR de transferencia en las apps por plantilla: D.22 ✅; antes, manual de usuario del POS: D.21 ✅, nueva D.22; antes, PWA sin internet: D.18 y D.19 ✅, nueva D.20; antes, primer `.exe` compilado: D.4 y F2.11 ✅ probadas en la app de escritorio, D.3 🟡, nueva D.17; antes, QA.16 resuelta, F2.11 y D.4 en 🟡: API real en la app de escritorio y terminal vinculada; D.3 ⏸️ por el Control de aplicaciones de Windows; antes, QA.16 registrada; antes, apps por plantilla como producto terminado: salón tipo gestor de tareas, restaurante con cuadro de mesas, sin barra inferior y con "Mi plan" arriba; activación por código probada en el teléfono y D.16 terminada; manual de las apps y videos de "Arma tu plan" para la presentación; diseño de la web dentro de cada app D.16; APK por plantilla sin VPS D.14 y "Más funciones" con precios en la membresía D.15; antes, QR de cobro por transferencia con varias cuentas, manual de usuario, apps de plantillas en el móvil y demostración en vivo; antes, reporte final de Desarrollo Móvil Integral con hallazgos QA.10–QA.12 y evaluación comparativa con QA.13–QA.15).
 
 **Regla de este documento:** cada vez que se empieza una sesión de trabajo se agrega una entrada en la [Bitácora](#6-bitácora-de-sesiones) con qué se va a hacer. Al terminar se anota qué se hizo, qué quedó pendiente y el commit. Las tablas de tareas se actualizan en la misma sesión.
 
@@ -34,6 +34,7 @@ Base: `doc/auditoria-seguridad-y-plan-movil.md` (auditoría del 2026-09-24, comm
 | **PA** | Panel de administración de la plataforma (planes por negocio) | 🔧 | 3 / 5 |
 | **QA** | Errores encontrados en el ensayo con datos de práctica y en la prueba de la app | 🔧 | 8 / 16 (faltan QA.4, QA.9, QA.10–QA.15) |
 | **D** | Distribución e instalables (web instalable, Windows, Android) | 🔧 | 29 / 40 (D.1, D.3, D.6, D.12, D.14, D.15, D.27 🟡; D.33 ⏸️) |
+| **PWA** | PWA del POS para la rúbrica C1–C12 (GitHub Pages + servidor) | 🟡 | 3 / 9 (PWA.2, PWA.3, PWA.5, PWA.7, PWA.8 y PWA.9 🟡: esperan el servicio en Render y Pages activado; guía en `doc/pwa/DESPLEGAR_RENDER.md`) |
 
 **Orden de trabajo:** Fase 0 → Fase 1 → (Fase 2 en paralelo con M1 y M2) → M5 → M3 → M4 → M6.
 
@@ -238,6 +239,22 @@ Plan y razones en `doc/distribucion-y-datos.md`. Una app por plataforma; el cód
 | D.40 | Manuales de usuario al día con el flujo de D.39 (pedido del usuario) — Hecho (2026-12-07): "Ayuda" del POS (web, PWA y `.exe`) con secciones nuevas "Contratar tu plan y recibir tu clave", "Activar esta computadora con tu clave", "Entrar: ¿Quién eres? y tu PIN", instaladores por plantilla y problemas comunes de clave, PIN y contraseñas; guía de la app del teléfono con "Activa el teléfono con tu clave" y "Entra con tu PIN"; texto de la pantalla de activación del teléfono; `doc/Manual_de_usuario_OmniServ_POS.pdf` regenerado desde la Ayuda. Verificado: `pnpm check` sin errores, `flutter analyze` sin errores, el PDF muestra las 15 secciones | ✅ |
 
 ---
+
+### PWA: Aplicación Web Progresiva del POS (rúbrica C1–C12)
+
+Producto de la materia de PWA: el POS (`omniserv-pos`) como PWA publicada en GitHub Pages, con la API (sincronización y push) y el servidor SSR en el servidor. Guía para el dueño del repositorio en `doc/pwa/PUBLICAR_PWA.md`.
+
+| ID | Tarea | Rúbrica | Estado |
+| -- | ----- | ------- | ------ |
+| PWA.1 | Splash propio con el color del manifiesto y botón "Instalar app" (`beforeinstallprompt`, instrucciones en iPhone) en el inicio de sesión y en Inicio — Verificado (2026-12-07): Chrome headless en `/OmniServ/` sin errores de instalación y con el botón visible; prueba automática del color del splash | C2, C6 | ✅ |
+| PWA.2 | Cola de ventas sin internet en IndexedDB (migra la de localStorage) y Background Sync (`sync` en el service worker) sin duplicados — Hecho: `idb.ts`, `outbox.ts`, `sync` en el SW con `event_id` fijo; prueba automática del evento `sync`. Falta: venta real sin red → pestaña cerrada → llega una vez a la API (necesita la API publicada) | C7, C8 | 🟡 |
+| PWA.3 | Network First para datos de la API de solo lectura (catálogo, sitio público) y borrado de esa caché al cerrar sesión — Hecho y con pruebas automáticas (estrategias, solo GET, `BORRAR_DATOS`). Falta verlo con la API real (caché `-datos` llena y vacía al salir) | C4 | 🟡 |
+| PWA.4 | Aviso "Hay una versión nueva" (sin `skipWaiting` automático) — Verificado (2026-12-07): con la app abierta se publicó otra versión; el SW nuevo quedó en espera, salió el aviso y solo al tocar Actualizar cambió la versión (la caché vieja se borró). Prueba automática: `install` no llama `skipWaiting` | C9 | ✅ |
+| PWA.5 | Escanear código con la cámara (`BarcodeDetector`) y alternativa escrita si se niega el permiso — Hecho (`EscanerCodigo.svelte`, botón Escanear en Vender). Falta probarlo en un teléfono Android (cámara + lector) y negando el permiso | C11 | 🟡 |
+| PWA.6 | Ficha pública del negocio renderizada en el servidor (Svelte SSR) e hidratada en el navegador — Verificado (2026-12-07) con una API simulada: HTML completo sin JS, hidratación (`data-hidratada="si"`, "Ver horario"), XSS escapado, 404 y recorrido de rutas bloqueado | C5 | ✅ |
+| PWA.7 | Notificaciones push (VAPID, RFC 8291) con título y texto del proyecto: prueba desde Ajustes y aviso de nueva solicitud del sitio — Hecho: `webpush` (pruebas de cifrado, firma VAPID y envío), migración 031 probada en Postgres (sube, baja y vuelve a subir; la RLS no deja ver ni tomar la suscripción de otro negocio). Falta: entrega real a un navegador con llaves VAPID en el servidor | C10 | 🟡 |
+| PWA.8 | Workflow de GitHub Pages, pruebas automáticas de la PWA y guía de publicación — Hecho: `.github/workflows/pwa-pages.yml`, `pnpm test` (11 pruebas), `CORS_EXTRA_ORIGINS`, `VITE_SESION_TERMINAL`, `doc/pwa/PUBLICAR_PWA.md`. Verificado el build de Pages en local (`/OmniServ/`: SW activo, instalable, abre sin red y `/plataforma` por 404.html). Falta: que el dueño active Pages y corra el workflow — ⏸️ 2026-12-08: por indicación del profesor no se publica en Pages; se documentó por qué hace falta un VPS (`doc/H14_Justificacion_Despliegue_PWA_VPS.docx`). 2026-12-10: el profesor pidió la URL publicada y sugirió Render para el servidor; se reanuda con PWA.9 | C12 | 🟡 |
+| PWA.9 | Servidor de la demo en Render (plan gratuito): un contenedor con PostgreSQL, Redis, API, ficha SSR, push y la PWA (`deploy/render/`, `render.yaml`) — Hecho: imagen con la base ya migrada y con datos demo, secretos nuevos en cada arranque, API en `production` con `omniserv_app` (RLS), proxy de `/api` con la IP real; `push.ts` se vuelve a suscribir si cambia la llave VAPID. Probado en local con `--memory=512m --cpus=0.1`: arranque en ~40 s, ~90 MB, CORS de `arielxdd.github.io`, login, terminal vinculada, `/sync/batch` sin duplicados, VAPID, ficha SSR, solicitud desde la ficha y la PWA instalable con login en Chrome. Falta: crear el servicio en Render y verificar en línea | C5, C8, C10, C12 | 🟡 |
 
 ## 5. Correcciones al documento `doc/estado-implementacion.md`
 
@@ -1680,6 +1697,61 @@ Bcc:` recibe 400; los límites cortan los intentos de más. Playwright 14/14: pa
 - La APK no se recompiló (ver D.14): la guía nueva del teléfono queda en el código para el equipo de Android.
 
 **Commit:** `docs(pos,mobile): manuales de usuario con el flujo de clave y PIN (D.40)`
+
+### 2026-12-07 — PWA completa del POS para la rúbrica C1–C12
+
+**Plan de la sesión**
+- PWA.1 a PWA.8 en orden, un commit por tarea, en la rama `feat/pwa-completa` (el usuario no es dueño del repositorio: el dueño fusiona y activa GitHub Pages).
+
+**Hecho**
+- PWA.1 a PWA.8 implementadas, un commit por tarea (ver la tabla "Commits por fase" en `doc/pwa/PUBLICAR_PWA.md`).
+- PWA.7: Web Push sin dependencias (VAPID ES256 + aes128gcm), rutas `/push/*`, aviso de solicitudes del sitio a dueños y administradores, Ajustes → Notificaciones. Migración 031 probada en un Postgres temporal (up/down/up y aislamiento RLS entre negocios).
+- PWA.8: workflow `pwa-pages.yml` (check, pruebas, build con `--base /<repo>/`, `404.html`, deploy). `CORS_EXTRA_ORIGINS` en la API (solo orígenes https exactos, con prueba) y `VITE_SESION_TERMINAL=1` para la sesión desde otro dominio (Bearer + refresh en el body, como el `.exe`). Pruebas `pnpm test` del manifest, splash y service worker en sandbox. Variables nuevas en `.env.example` y `docker-compose.prod.yml`.
+- Verificado con Chrome headless (DevTools) sirviendo `dist/` bajo `/OmniServ/` como Pages: SW activo con 18 archivos precargados, 0 errores de instalación, abre sin red, y el flujo de versión nueva (PWA.4) completo.
+
+**Pendiente / notas**
+- El dueño del repo debe fusionar la rama, poner Pages en "GitHub Actions", crear la variable `PWA_API_URL` y correr el workflow (guía: `doc/pwa/PUBLICAR_PWA.md`).
+- Con la API publicada (https, `CORS_EXTRA_ORIGINS` y llaves VAPID): probar PWA.2 (venta sin red que llega una vez), PWA.3 (caché de datos) y PWA.7 (notificación real); PWA.5 en un Android.
+- El navegador integrado del editor no registra service workers (ni uno de una línea): las pruebas de SW se hicieron con Chrome headless.
+- `ci.yml` instala pnpm 9 con `pnpm/action-setup@v3` mientras `package.json` pide `pnpm@11.8.0`; si ese job falla por la versión, usar `package_json_file` como en `pwa-pages.yml`.
+- T01–T12: la guía "Actividad Fallas" no está en el repo; la guía de publicación deja la lista para cruzarla.
+
+**Commit:** `e16b585` feat(api,pos): notificaciones push… (PWA.7) · `feat(pos,api): publicación de la PWA en GitHub Pages con pruebas y guía (PWA.8)`
+
+### 2026-12-08 — Justificación del despliegue de la PWA en VPS (H14)
+
+**Plan de la sesión**
+- PWA.8: el profesor pidió documentar por qué la PWA no puede funcionar completa en GitHub Pages (hace falta un VPS) y dejar constancia de que la PWA está lista.
+
+**Hecho**
+- `doc/H14_Justificacion_Despliegue_PWA_VPS.docx` y `.pdf` (formato de los H): límites oficiales de GitHub Pages (solo estático, no para negocios en línea ni SaaS, datos sensibles, 1 GB / 100 GB), qué características necesitan servidor (C5, C8, C10 y la sesión), por qué un VPS y no Railway/Render ni túnel, tabla C1–C12 con su evidencia, commits por fase, requisitos del VPS y pasos de despliegue.
+- Verificado con Chrome headless: al abrir la PWA se crea IndexedDB `omniserv-pwa` v1 con `outbox` y `kv` (C7).
+- `doc/pwa/PUBLICAR_PWA.md` con la nota de la decisión; PWA.8 pasa a ⏸️ hasta tener VPS.
+
+**Pendiente / notas**
+- Portada de H14 completa: materia Aplicaciones Web Progresivas, profesor Daniel Martínez Trejo.
+- Con el VPS: agregar el servidor SSR a `docker-compose.prod.yml` y verificar C4, C5, C8, C10 y C11 con la API real.
+
+**Commit:** `docs: justificación del despliegue de la PWA en VPS (PWA.8)`
+
+### 2026-12-10 — Servidor de la demo de la PWA en Render
+
+**Plan de la sesión**
+- PWA.9 (nueva): el profesor rechazó la justificación del VPS como sustituto; pide la URL publicada, el repositorio revisable y el servidor en línea, con un servicio gratuito como Render.
+
+**Hecho**
+- `deploy/render/Dockerfile`, `preparar-base.sh`, `arranque.sh` y `sitio-demo.sql`, `render.yaml` y `.dockerignore`.
+- `omniserv-pos/server/ssr.mjs`: `PROXY_API=1` (reenvía `/api` y `/health` con la IP real del cliente), `SERVIR_PWA=1` (PWA con rutas de la app, sin caché en `index.html` y `sw.js`), `API_PUBLICA` para el formulario de la ficha y `/salud` que espera a la API.
+- `omniserv-pos/src/lib/push.ts`: si la llave VAPID del servidor cambió, cancela la suscripción vieja y crea otra.
+- `doc/pwa/DESPLEGAR_RENDER.md`: pasos para Render (equipo) y GitHub (dueño del repositorio).
+- Verificado en local con los límites del plan gratuito (prueba de punta a punta y Chrome sin ventana); `pnpm check` sin errores y `pnpm test` 11/11.
+
+**Pendiente / notas**
+- El equipo crea el Web Service en Render; el dueño hace público el repositorio, fusiona la rama, activa Pages, define `PWA_API_URL` y corre el workflow.
+- Después: verificar en línea, capturar evidencia C1–C12 y armar el reporte PDF con las 7 secciones que pidió el profesor.
+- En 0.1 CPU el login tarda ~9 s (Argon2); los datos de la demo vuelven al inicio cada vez que Render despierta.
+
+**Commit:** `feat(deploy): demo de la PWA en Render con API, ficha SSR y push (PWA.9)`
 
 ## 7. Cómo verificar cada fase
 
