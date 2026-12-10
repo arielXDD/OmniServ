@@ -14,7 +14,11 @@
 //   API_URL  origen de la API (sin /api/v1). Por defecto http://localhost:8080
 //   PWA_URL  URL pública de la PWA del punto de venta (enlace "Abre tu punto de venta")
 //   PORT     puerto (por defecto 8090)
-import { createServer } from 'node:http';
+//   API_PUBLICA  origen de la API que usa el NAVEGADOR (formulario de contacto). Por defecto
+//            API_URL; con PROXY_API=1 queda vacío: la ficha llama a /api/v1 en su mismo origen.
+//   PROXY_API=1   reenvía /api/* y /health a API_URL (un solo dominio, como en Render).
+//   SERVIR_PWA=1  además sirve la PWA del POS (dist/) en / con service worker y rutas de la app.
+import { createServer, request as pedir } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
@@ -26,6 +30,9 @@ const SSR = join(RAIZ, 'dist-ssr', 'entry-server.js');
 const API_URL = String(process.env.API_URL || 'http://localhost:8080').replace(/\/+$/, '');
 const PWA_URL = String(process.env.PWA_URL || '/');
 const PORT = Number(process.env.PORT || 8090);
+const PROXY_API = process.env.PROXY_API === '1';
+const SERVIR_PWA = process.env.SERVIR_PWA === '1';
+const API_PUBLICA = String(process.env.API_PUBLICA ?? (PROXY_API ? '' : API_URL)).replace(/\/+$/, '');
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
 if (!existsSync(SSR)) {
@@ -50,7 +57,11 @@ const cssDe = (clave, vistos = new Set()) => {
 const JS = '/' + entrada.file;
 const CSS = [...new Set(cssDe('src/ssr/entry-client.ts'))].map((f) => '/' + f);
 
-const TIPOS = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TIPOS = {
+  '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json',
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.txt': 'text/plain',
+};
 
 const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // JSON dentro de <script>: sin "</" para que nadie cierre la etiqueta desde los datos.
@@ -112,7 +123,7 @@ async function servirFicha(res, slug) {
   }
   const ficha = {
     slug,
-    apiBase: `${API_URL}/api/v1`,
+    apiBase: `${API_PUBLICA}/api/v1`,
     posUrl: PWA_URL,
     publicado: datos.published_at || '',
     page: datos.page && Array.isArray(datos.page.blocks) ? datos.page : { blocks: [] },
@@ -138,14 +149,72 @@ async function servirArchivo(res, ruta) {
   }
 }
 
+// IP del cliente para la API (límites de intentos y auditoría). Render pasa por Cloudflare,
+// que pone CF-Connecting-IP (no se puede falsear desde fuera); si no está, el último salto
+// de X-Forwarded-For (el que agregó el balanceador) y, al final, la conexión directa.
+function ipCliente(req) {
+  const cf = req.headers['cf-connecting-ip'];
+  if (typeof cf === 'string' && cf) return cf.trim();
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return xff.length ? xff[xff.length - 1] : req.socket.remoteAddress || '';
+}
+
+// Reenvía la petición tal cual (método, cuerpo y respuesta en streaming) a la API interna.
+function reenviarAPI(req, res) {
+  const destino = new URL(req.url || '/', API_URL);
+  const cabeceras = { ...req.headers, host: destino.host, 'x-forwarded-for': ipCliente(req), 'x-forwarded-proto': 'https' };
+  const p = pedir(destino, { method: req.method, headers: cabeceras }, (r) => {
+    res.writeHead(r.statusCode || 502, r.headers);
+    r.pipe(res);
+  });
+  p.on('error', () => {
+    if (!res.headersSent) enviar(res, 503, JSON.stringify({ message: 'la API está arrancando; intenta en unos segundos' }), 'application/json');
+    else res.destroy();
+  });
+  req.pipe(p);
+}
+
+// PWA del POS (dist/): archivos tal cual; las rutas de la app (/, /plataforma…) caen en index.html.
+// index.html, sw.js y el manifest sin caché del navegador: así el aviso de versión nueva funciona.
+async function servirPWA(res, ruta) {
+  const seguro = normalize(decodeURIComponent(ruta)).replace(/^([/\\])+/, '');
+  if (seguro.includes('..') || seguro.startsWith('.vite')) return enviar(res, 404, 'No encontrado', 'text/plain');
+  const sinCache = { 'Cache-Control': 'no-cache' };
+  if (seguro && extname(seguro)) {
+    try {
+      const datos = await readFile(join(DIST, seguro));
+      const fijo = /^(icons|plantillas)[/\\]/.test(seguro);
+      return enviar(res, 200, datos, TIPOS[extname(seguro)] || 'application/octet-stream', fijo ? { 'Cache-Control': 'public, max-age=86400' } : sinCache);
+    } catch {
+      return enviar(res, 404, 'No encontrado', 'text/plain');
+    }
+  }
+  enviar(res, 200, await readFile(join(DIST, 'index.html')), TIPOS['.html'], sinCache);
+}
+
+async function apiLista() {
+  try {
+    const r = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(3000) });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 const servidor = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
+    if (PROXY_API && (url.pathname.startsWith('/api/') || url.pathname === '/health')) return reenviarAPI(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') return enviar(res, 405, 'Método no permitido', 'text/plain');
-    if (url.pathname === '/salud') return enviar(res, 200, 'ok', 'text/plain');
+    if (url.pathname === '/salud') {
+      // Con la API detrás, "ok" solo cuando ella responde (Render espera esto para dar tráfico).
+      if (PROXY_API && !(await apiLista())) return enviar(res, 503, 'la API está arrancando', 'text/plain');
+      return enviar(res, 200, 'ok', 'text/plain');
+    }
     const m = url.pathname.match(/^\/ficha\/([^/]+)\/?$/);
     if (m) return await servirFicha(res, decodeURIComponent(m[1]).toLowerCase());
     if (url.pathname.startsWith('/assets/')) return await servirArchivo(res, url.pathname);
+    if (SERVIR_PWA) return await servirPWA(res, url.pathname);
     enviar(res, 404, '<h1>No encontrado</h1><p>Usa /ficha/&lt;negocio&gt;</p>');
   } catch (err) {
     console.error(err);
@@ -154,5 +223,5 @@ const servidor = createServer(async (req, res) => {
 });
 
 servidor.listen(PORT, () => {
-  console.log(`Ficha SSR en http://localhost:${PORT}/ficha/<negocio> (API: ${API_URL})`);
+  console.log(`Ficha SSR en http://localhost:${PORT}/ficha/<negocio> (API: ${API_URL}${PROXY_API ? ', reenviando /api' : ''}${SERVIR_PWA ? ', sirviendo la PWA' : ''})`);
 });

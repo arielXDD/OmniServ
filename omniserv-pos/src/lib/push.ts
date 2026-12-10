@@ -18,7 +18,13 @@ function llaveABytes(b64url: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-async function registro(): Promise<ServiceWorkerRegistration | null> {
+function mismaLlave(actual: ArrayBuffer | null, nueva: Uint8Array): boolean {
+  if (!actual) return false;
+  const a = new Uint8Array(actual);
+  return a.length === nueva.length && a.every((b, i) => b === nueva[i]);
+}
+
+async function registro():Promise<ServiceWorkerRegistration | null> {
   if (!soportado()) return null;
   return (await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)) ?? null;
 }
@@ -39,9 +45,16 @@ export async function activarPush(): Promise<EstadoPush> {
   const permiso = await Notification.requestPermission();
   if (permiso !== 'granted') return permiso === 'denied' ? 'negado' : 'inactivo';
   const { public_key } = await api<{ public_key: string }>('/push/clave');
+  const llave = llaveABytes(public_key);
   let sub = await reg.pushManager.getSubscription();
+  // Si el servidor cambió su llave VAPID (p. ej. la demo de Render la genera al arrancar),
+  // la suscripción vieja ya no sirve: se cancela y se crea otra con la llave actual.
+  if (sub && !mismaLlave(sub.options.applicationServerKey, llave)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
   if (!sub) {
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llaveABytes(public_key) });
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave });
   }
   await api('/push/suscripciones', 'POST', sub.toJSON());
   return 'activo';

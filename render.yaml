@@ -1,0 +1,22 @@
+# Blueprint de Render: demo de OmniServ para la PWA (PWA.9).
+# Render → New → Blueprint → este repositorio → Apply. Guía: doc/pwa/DESPLEGAR_RENDER.md
+#
+# Un solo servicio web gratuito con PostgreSQL, Redis, la API, la ficha SSR y la PWA del POS
+# (deploy/render/Dockerfile). Los datos demo se vuelven a crear en cada arranque.
+services:
+  - type: web
+    name: omniserv-pwa
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      # La PWA publicada en GitHub Pages llama a esta API desde otro dominio.
+      - key: CORS_EXTRA_ORIGINS
+        value: https://arielxdd.github.io
+      # A dónde llevan la ficha ("Abre tu punto de venta") y las notificaciones push.
+      - key: PWA_PUBLIC_URL
+        value: https://arielxdd.github.io/OmniServ/

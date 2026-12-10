@@ -1,5 +1,7 @@
 # Publicar y probar la PWA del POS (GitHub Pages + servidor)
 
+> **2026-12-10:** el servidor de la demo va en Render (plan gratuito), como pidió el profesor. Pasos para Render y para el dueño del repositorio en GitHub: [`DESPLEGAR_RENDER.md`](DESPLEGAR_RENDER.md).
+
 > **Decisión (2026-12-08):** el profesor indicó documentar por qué la PWA no puede funcionar completa solo en GitHub Pages: hace falta un **VPS** para la API, la base de datos, el SSR, la sincronización y el push. La justificación está en `doc/H14_Justificacion_Despliegue_PWA_VPS.docx` (y `.pdf`). Esta guía queda lista para cuando exista el VPS; el workflow de Pages es opcional.
 
 Guía para el **dueño del repositorio** (`arielXDD/OmniServ`): solo quien administra el repo puede activar GitHub Pages y crear variables de Actions. Todo lo demás ya está en el código.
