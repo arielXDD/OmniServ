@@ -80,7 +80,8 @@ PORT="$PUERTO" API_URL=http://127.0.0.1:8080 PROXY_API=1 SERVIR_PWA=1 \
   PWA_URL="$PWA_PUBLIC_URL" node server/ssr.mjs &
 
 echo "✅ Demo lista en ${URL_PUBLICA}  (POS: /  ·  ficha SSR: /ficha/demo-salon  ·  API: /api/v1)"
-echo "   Cuenta demo: admin@demo.com / ${SEED_OWNER_PASSWORD:-OmniServ2026!}"
+# La contraseña no se escribe en el código ni en el log (GitGuardian la marca como secreto).
+echo "   Cuenta demo: admin@demo.com (contraseña en doc/pwa/DESPLEGAR_RENDER.md)"
 wait -n
 echo "Un proceso terminó; se reinicia el contenedor."
 exit 1
